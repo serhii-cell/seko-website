@@ -99,6 +99,7 @@ const columns: {
           </p>
         </div>
       </div>
+      <div class="frame-rails" aria-hidden="true" />
     </footer>
   )
 }
@@ -186,15 +187,60 @@ const columns: {
       padding-block: calc(var(--section-space-xlarge) / 2);
       background-color: var(--dark-950);
       color: var(--text);
+      position: relative;
     }
 
+    /* The page's frame rails (as .frame-rails in patterns.css draws them in
+       a section), carried on down both sides of the footer. */
+    .footer_wrap > .frame-rails {
+      --_rail-offset: max(
+        var(--site-margin),
+        (100% - var(--max-width-frame)) / 2
+      );
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      &::before,
+      &::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--_rail-offset);
+        width: var(--border-width);
+        background-image: repeating-linear-gradient(
+          to bottom,
+          var(--stroke) 0 var(--dash),
+          transparent 0 calc(var(--dash) * 2)
+        );
+      }
+      &::after {
+        left: auto;
+        right: var(--_rail-offset);
+      }
+    }
+
+    /* Framed like the sections above: the rails carry on down both sides
+       and the content sits inside them by the same inset. */
     .footer_inner {
+      --_frame-inset: var(--space-7);
       width: var(--site-width);
       max-width: var(--max-width-frame);
       margin-inline: auto;
+      padding-inline: var(--_frame-inset);
       display: flex;
       flex-direction: column;
       gap: var(--section-space-small);
+      @media (width < 48rem) {
+        --_frame-inset: var(--site-gutter);
+      }
+    }
+
+    /* The line above the links runs from rail to rail. */
+    .footer_inner > .footer_divider {
+      width: auto;
+      margin-inline: calc((var(--_frame-inset) - var(--border-width)) * -1);
     }
 
     .footer_top {
@@ -385,13 +431,45 @@ const columns: {
         width: 10rem;
         flex: none;
       }
+
+      .footer_team,
+      .footer_nav {
+        column-gap: var(--space-7);
+      }
     }
 
     @media (width >= 64rem) {
+      /* A query container, so the split below can be measured in its
+         width. */
+      .footer_inner {
+        container-type: inline-size;
+      }
+
       .footer_top {
+        --_split: calc(240 / 1736 * 100cqw);
         grid-template-columns: minmax(0, 932fr) minmax(28rem, 564fr);
         grid-template-areas: none;
-        column-gap: calc(240 / 1736 * 100%);
+        column-gap: var(--_split);
+      }
+
+      /* A dashed line down the middle of the gap, from the footer's top
+         edge to the line above the links, so the two meet. */
+      .footer_schedule {
+        position: relative;
+        align-self: stretch;
+        &::before {
+          content: "";
+          position: absolute;
+          top: calc(var(--section-space-xlarge) / -2);
+          bottom: calc(var(--section-space-small) * -1);
+          left: calc(var(--_split) / -2);
+          width: var(--border-width);
+          background-image: repeating-linear-gradient(
+            to bottom,
+            var(--stroke) 0 var(--dash),
+            transparent 0 calc(var(--dash) * 2)
+          );
+        }
       }
 
       .footer_brand {
