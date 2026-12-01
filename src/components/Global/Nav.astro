@@ -17,6 +17,12 @@ const links = [
   { label: "Payment model", href: "#pricing" },
   { label: "Testimonials", href: "#testimonials" },
 ];
+
+/* Under the links in the side menu, as in the footer. */
+const socials: { label: string; href?: string }[] = [
+  { label: "Instagram" },
+  { label: "Facebook" },
+];
 ---
 
 {
@@ -55,9 +61,28 @@ const links = [
             type="button"
             aria-label="Menu"
             aria-expanded="false"
-            aria-controls="nav-menu"
+            aria-controls="nav-side"
+            data-sidenav-toggle
+            data-sidenav-button
           >
-            <span class="nav_toggle_icon" />
+            <span class="nav_toggle_text" aria-hidden="true">
+              <span class="nav_toggle_label" data-sidenav-label>
+                Menu
+              </span>
+              <span class="nav_toggle_label" data-sidenav-label>
+                Close
+              </span>
+            </span>
+            <span class="nav_toggle_icon" data-sidenav-icon aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none">
+                <path d="M7.333 16V0h1.334v16H7.333Z" fill="currentColor" />
+                <path d="M16 8.667H0V7.333h16v1.334Z" fill="currentColor" />
+                <path
+                  d="M6 7.333h1.333V6c0 .737-.597 1.333-1.333 1.333ZM10 7.333H8.667V6c0 .737.597 1.333 1.333 1.333ZM6 8.667h1.333V10c0-.737-.597-1.333-1.333-1.333ZM10 8.667H8.667V10c0-.737.597-1.333 1.333-1.333Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
           </button>
           <nav class="nav_menu" id="nav-menu" aria-label="Main">
             <div class="nav_menu_inner">
@@ -86,6 +111,74 @@ const links = [
           </div>
         </div>
       </header>
+      {/* Below 64rem the links open in Osmo's Side Navigation with Wipe
+          Effect, drawn in the site's frame: the bar turns solid over it,
+          the column hangs from the bar's rule against the end rail, and
+          three panels wipe in from that rail before the links rise in. */}
+      <div
+        class="sidenav_wrap"
+        id="nav-side"
+        data-sidenav-wrap
+        data-nav-state="closed"
+      >
+        <div class="sidenav_overlay" data-sidenav-overlay data-sidenav-toggle />
+        <div class="sidenav_clip">
+          <nav
+            class="sidenav_menu"
+            aria-label="Main"
+            data-sidenav-menu
+            data-lenis-prevent
+          >
+            <div class="sidenav_bg" aria-hidden="true">
+              <div class="sidenav_panel" data-sidenav-panel />
+              <div class="sidenav_panel" data-sidenav-panel />
+              <div class="sidenav_panel" data-sidenav-panel />
+            </div>
+            <div class="sidenav_inner dashed dashed-inline" data-sidenav-line>
+              <ul class="sidenav_list" role="list">
+                {links.map((link, index) => (
+                  <li class="sidenav_item dashed dashed-bottom" data-sidenav-line>
+                    <a class="sidenav_link" href={link.href} data-sidenav-link>
+                      <span class="sidenav_heading">{link.label}</span>
+                      <span class="sidenav_eyebrow text-style-label">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div class="sidenav_details dashed dashed-top" data-sidenav-line>
+                <div class="sidenav_detail">
+                  <p class="sidenav_caption text-style-label" data-sidenav-fade>
+                    Socials
+                  </p>
+                  <div class="sidenav_socials">
+                    {socials.map(({ label, href }) => (
+                      <a
+                        class="sidenav_label"
+                        href={href}
+                        target={href?.startsWith("http") ? "_blank" : undefined}
+                        rel={href?.startsWith("http") ? "noopener" : undefined}
+                        data-sidenav-fade
+                      >
+                        {label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+                <div class="sidenav_detail">
+                  <p class="sidenav_caption text-style-label" data-sidenav-fade>
+                    Local time
+                  </p>
+                  <span class="sidenav_label" data-sidenav-fade>
+                    <time class="nav_clock_time">--:-- --</time>, Ukraine
+                  </span>
+                </div>
+              </div>
+            </div>
+          </nav>
+        </div>
+      </div>
     </Fragment>
   )
 }
@@ -96,13 +189,6 @@ const links = [
     .nav_toggle {
       display: none;
     }
-    .nav_menu {
-      grid-template-rows: 1fr;
-      visibility: visible;
-    }
-    .nav_menu_inner {
-      opacity: 1;
-    }
     .nav_clock {
       visibility: hidden;
     }
@@ -111,6 +197,7 @@ const links = [
 
 <script>
   import { onPage } from "@/utils/lifecycle.ts";
+  import { gsap } from "@/utils/gsap.ts";
 
   const kyiv = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Kyiv",
@@ -122,8 +209,9 @@ const links = [
   onPage(() => {
     const nav = document.querySelector<HTMLElement>(".nav_wrap");
     if (!nav) return;
-    const toggle = nav.querySelector<HTMLButtonElement>(".nav_toggle");
-    const time = nav.querySelector<HTMLTimeElement>(".nav_clock_time");
+    const toggle = nav.querySelector<HTMLButtonElement>("[data-sidenav-button]");
+    const side = document.querySelector<HTMLElement>("[data-sidenav-wrap]");
+    const times = document.querySelectorAll<HTMLTimeElement>(".nav_clock_time");
     const logo = nav.querySelector<HTMLAnchorElement>(".nav_logo");
     const cleanups: (() => void)[] = [];
     const listen = (
@@ -137,7 +225,7 @@ const links = [
     };
 
     /* The live Kyiv clock, ticking on the second. */
-    if (time) {
+    if (times.length) {
       let timer = 0;
       let shown = "";
       const tick = () => {
@@ -145,8 +233,10 @@ const links = [
         const label = kyiv.format(now).replace(/\s+/g, " ");
         if (label !== shown) {
           shown = label;
-          time.textContent = label;
-          time.dateTime = now.toISOString();
+          for (const time of times) {
+            time.textContent = label;
+            time.dateTime = now.toISOString();
+          }
         }
         timer = window.setTimeout(tick, 60000 - (now.getTime() % 60000) + 5);
       };
@@ -165,27 +255,39 @@ const links = [
       });
     }
 
-    /* Scroll-spy: the link whose section crosses the line 40% down the
-       screen is marked current. */
-    const spied = [...nav.querySelectorAll<HTMLAnchorElement>(".nav_link")]
-      .map((link) => {
-        const id = link.hash.slice(1);
-        const section = id ? document.getElementById(id) : null;
-        return section ? { link, section } : null;
-      })
-      .filter((entry) => entry !== null);
-    let current: HTMLAnchorElement | null = null;
+    /* Scroll-spy: the section that crosses the line 40% down the screen
+       marks its links, in the bar and in the side menu, as current. */
+    const linked = [
+      ...document.querySelectorAll<HTMLAnchorElement>(
+        ".nav_link, .sidenav_link",
+      ),
+    ];
+    const sections = [
+      ...new Set(
+        linked
+          .map((link) => link.hash.slice(1))
+          .filter(Boolean)
+          .map((id) => document.getElementById(id))
+          .filter((section) => section !== null),
+      ),
+    ];
+    let current: HTMLElement | null = null;
     const spy = () => {
       const line = innerHeight * 0.4;
-      let active: HTMLAnchorElement | null = null;
-      for (const { link, section } of spied) {
+      let active: HTMLElement | null = null;
+      for (const section of sections) {
         const { top, bottom } = section.getBoundingClientRect();
-        if (top <= line && bottom > line) active = link;
+        if (top <= line && bottom > line) active = section;
       }
       if (active === current) return;
-      current?.removeAttribute("aria-current");
-      active?.setAttribute("aria-current", "location");
       current = active;
+      for (const link of linked) {
+        if (active && link.hash === `#${active.id}`) {
+          link.setAttribute("aria-current", "location");
+        } else if (link.getAttribute("aria-current") === "location") {
+          link.removeAttribute("aria-current");
+        }
+      }
     };
 
     /* Off the top of the page the bar stays, on a solid backdrop, so it
@@ -193,7 +295,7 @@ const links = [
     let frame = 0;
     const onScroll = () => {
       nav.classList.toggle("solid", scrollY > 0);
-      if (spied.length > 0 && !frame) {
+      if (sections.length > 0 && !frame) {
         frame = requestAnimationFrame(() => {
           frame = 0;
           spy();
@@ -206,48 +308,128 @@ const links = [
     spy();
     cleanups.push(() => cancelAnimationFrame(frame));
 
-    if (toggle) {
-      const setOpen = (open: boolean) => {
+    /* Osmo's Side Navigation with Wipe Effect: the panels wipe in one after
+       another, the links rise in behind them and the socials fade up last.
+       Closing slides the whole menu back out. */
+    if (toggle && side) {
+      const overlay = side.querySelector("[data-sidenav-overlay]");
+      const menu = side.querySelector("[data-sidenav-menu]");
+      const panels = side.querySelectorAll("[data-sidenav-panel]");
+      const sideLinks = side.querySelectorAll("[data-sidenav-link]");
+      const fades = side.querySelectorAll("[data-sidenav-fade]");
+      const lines = side.querySelectorAll("[data-sidenav-line]");
+      const labels = toggle.querySelectorAll("[data-sidenav-label]");
+      const icon = toggle.querySelector("[data-sidenav-icon]");
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      const ctx = gsap.context(() => {});
+      let tl: gsap.core.Timeline | null = null;
+
+      const isOpen = () => side.dataset.navState === "open";
+
+      const mark = (open: boolean) => {
+        side.dataset.navState = open ? "open" : "closed";
         nav.classList.toggle("open", open);
         toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? "Close menu" : "Menu");
       };
 
-      listen(toggle, "click", () => {
-        setOpen(toggle.getAttribute("aria-expanded") !== "true");
-      });
+      const openNav = () => {
+        mark(true);
+        tl?.kill();
+        ctx.add(() => {
+          tl = gsap.timeline({ defaults: { ease: "osmo", duration: 1 } });
+          tl.set(side, { display: "block" }).set(menu, { xPercent: 0 }, "<");
+          if (still.matches) {
+            tl.set(panels, { xPercent: 0 })
+              .set(labels, { yPercent: -100 })
+              .set(icon, { rotate: 315 })
+              .set([sideLinks, fades], { yPercent: 0, rotate: 0, autoAlpha: 1 })
+              .set(lines, { "--draw": 1 })
+              .fromTo([overlay, menu], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 });
+            return;
+          }
+          tl.set(menu, { autoAlpha: 1 })
+            .fromTo(labels, { yPercent: 0 }, { yPercent: -100, stagger: 0.2 })
+            .fromTo(icon, { rotate: 0 }, { rotate: 315 }, "<")
+            .fromTo(overlay, { autoAlpha: 0 }, { autoAlpha: 1 }, "<")
+            .fromTo(
+              panels,
+              { xPercent: 101 },
+              { xPercent: 0, stagger: 0.16, duration: 0.85 },
+              "<",
+            )
+            .fromTo(
+              sideLinks,
+              { yPercent: 140, rotate: 10 },
+              { yPercent: 0, rotate: 0, stagger: 0.07 },
+              "<+=0.5",
+            )
+            /* The rules between the links draw across, as the site's do. */
+            .fromTo(
+              lines,
+              { "--draw": 0 },
+              { "--draw": 1, stagger: 0.07, duration: 1.3 },
+              "<",
+            )
+            .fromTo(
+              fades,
+              { autoAlpha: 0, yPercent: 50 },
+              { autoAlpha: 1, yPercent: 0, stagger: 0.05 },
+              "<+=0.3",
+            );
+        });
+      };
 
-      nav.querySelectorAll("a").forEach((link) => {
-        listen(link, "click", () => setOpen(false));
-      });
+      const closeNav = (instant = false) => {
+        if (!isOpen()) return;
+        mark(false);
+        tl?.kill();
+        ctx.add(() => {
+          tl = gsap.timeline({ defaults: { ease: "osmo", duration: 0.9 } });
+          if (instant) {
+            tl.set(labels, { yPercent: 0 })
+              .set(icon, { rotate: 0 })
+              .set(side, { display: "none" });
+            return;
+          }
+          tl.to(overlay, { autoAlpha: 0 })
+            .to(
+              menu,
+              still.matches ? { autoAlpha: 0, duration: 0.3 } : { xPercent: 120 },
+              "<",
+            )
+            .to(labels, { yPercent: 0 }, "<")
+            .to(icon, { rotate: 0 }, "<")
+            .set(side, { display: "none" });
+        });
+      };
+
+      for (const trigger of document.querySelectorAll("[data-sidenav-toggle]")) {
+        listen(trigger, "click", () => (isOpen() ? closeNav() : openNav()));
+      }
+
+      /* A link, in the menu or the bar, closes it on the way to its
+         section. */
+      for (const link of [...side.querySelectorAll("a"), ...nav.querySelectorAll("a")]) {
+        listen(link, "click", () => closeNav());
+      }
 
       listen(document, "keydown", (event) => {
-        if (
-          (event as KeyboardEvent).key === "Escape" &&
-          nav.classList.contains("open")
-        ) {
-          setOpen(false);
-          toggle.focus();
-        }
+        if ((event as KeyboardEvent).key !== "Escape" || !isOpen()) return;
+        closeNav();
+        toggle.focus();
       });
 
-      listen(document, "click", (event) => {
-        const target = event.target;
-        if (!nav.classList.contains("open") || !(target instanceof Node)) return;
-        if (!nav.contains(target)) setOpen(false);
-      });
-
-      /* Tabbing past the last link closes the menu behind it. */
-      listen(nav, "focusout", (event) => {
-        const next = (event as FocusEvent).relatedTarget;
-        if (!nav.classList.contains("open") || !(next instanceof Node)) return;
-        if (!nav.contains(next)) setOpen(false);
-      });
-
+      /* At 64rem the links are back in the bar. */
       listen(matchMedia("(width >= 64rem)"), "change", (event) => {
-        if ((event as MediaQueryListEvent).matches) setOpen(false);
+        if ((event as MediaQueryListEvent).matches) closeNav(true);
       });
 
-      cleanups.push(() => setOpen(false));
+      cleanups.push(() => {
+        closeNav(true);
+        ctx.revert();
+        mark(false);
+      });
     }
 
     return () => {
@@ -384,117 +566,234 @@ const links = [
       }
     }
 
+    /* Osmo's Menu / Close button: the label rolls up to Close and the
+       plus turns into a cross. */
     .nav_toggle {
-      --_icon-width: 1.125rem;
-      --_bar-gap: 0.3125rem;
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      justify-content: center;
       justify-self: end;
-      width: 2.5rem;
-      height: 2.5rem;
-      background-color: var(--background);
-      border: var(--border-width) solid var(--stroke);
-      border-radius: var(--radius-round);
+      gap: 0.625rem;
+      padding: var(--space-3) 0 var(--space-3) var(--space-3);
+      background: none;
+      border: 0;
+      border-radius: 0.125rem;
+      color: var(--text);
+      font: inherit;
+      font-size: var(--text-main);
+      font-weight: var(--primary-medium);
+      cursor: pointer;
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--brand-500);
+        outline-offset: 0;
+      }
+    }
+
+    .nav_toggle_text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      height: 1.5em;
+      overflow: hidden;
+    }
+
+    .nav_toggle_label {
+      display: block;
+      line-height: 1.5;
+    }
+
+    .nav_toggle_icon {
+      display: flex;
+      width: 1em;
+      height: 1em;
       color: var(--brand-500);
-      transition: border-color var(--hover-duration) var(--hover-ease);
+      & svg {
+        width: 100%;
+      }
+    }
+
+    /* The links sit in the bar only from 64rem; below, they're in the side
+       menu. */
+    .nav_menu {
+      display: none;
+    }
+
+    /* The side menu, below 64rem. The bar stays on top, solid, so its
+       rule and rails run on over the menu; the column hangs from that rule
+       against the end rail (between both rails on a phone). */
+    .sidenav_wrap {
+      /* Below 64rem the frame never reaches its max width, so the rails sit
+         at the site margin. */
+      --_rail: var(--site-margin);
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      display: none;
+      height: 100dvh;
+    }
+
+    .nav_wrap.open .nav_backdrop {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .sidenav_overlay {
+      position: absolute;
+      inset: 0;
+      background-color: color-mix(in srgb, var(--dark-950) 70%, transparent);
+      cursor: pointer;
+    }
+
+    /* The column runs to the screen's edge in the page colour, its content
+       and rails kept inside the frame; on a phone it fills the width. */
+    .sidenav_clip {
+      position: absolute;
+      top: var(--nav-height);
+      bottom: 0;
+      right: 0;
+      width: calc(min(35rem, 100% - var(--_rail) * 2) + var(--_rail));
+      overflow: hidden;
+      @media (width < 48rem) {
+        width: 100%;
+      }
+    }
+
+    .sidenav_menu {
+      position: relative;
+      height: 100%;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    .sidenav_bg {
+      position: absolute;
+      inset: 0;
+    }
+
+    /* Green, then grey, then the page's own colour. */
+    .sidenav_panel {
+      position: absolute;
+      inset: 0;
+      background-color: var(--background);
+      &:nth-child(1) {
+        background-color: var(--brand-500);
+      }
+      &:nth-child(2) {
+        background-color: var(--dark-700);
+      }
+    }
+
+    /* Inset like the bar, so the links line up under the logo on a phone
+       and under Book a Call's column on a tablet. */
+    .sidenav_inner {
+      --_inset: var(--space-7);
+      position: relative;
+      margin-inline-end: var(--_rail);
+      @media (width < 48rem) {
+        margin-inline-start: var(--_rail);
+      }
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-10);
+      min-height: 100%;
+      @media (width < 48rem) {
+        --_inset: var(--site-gutter);
+      }
+    }
+
+    .sidenav_list {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* Each link a row of its own between rules, the number at its end. */
+    .sidenav_item {
+      position: relative;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .sidenav_link {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      width: 100%;
+      padding: var(--space-5) calc(var(--_inset) + var(--border-width));
+      color: var(--light-100);
+      text-decoration: none;
+      transition: color var(--hover-duration) var(--hover-ease);
       @media (hover: hover) {
         &:hover {
-          border-color: var(--brand-500);
+          color: var(--brand-500);
+        }
+      }
+      &[aria-current] {
+        color: var(--brand-500);
+      }
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--brand-500);
+        outline-offset: calc(var(--focus-width) * -1);
+      }
+    }
+
+    .sidenav_heading {
+      font-size: clamp(2rem, 8vw, 3rem);
+      font-weight: var(--primary-medium);
+      line-height: 1;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    .sidenav_eyebrow {
+      color: var(--brand-500);
+    }
+
+    /* Socials and the Kyiv clock side by side under a rule. */
+    .sidenav_details {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-6);
+      padding: var(--space-6) calc(var(--_inset) + var(--border-width));
+    }
+
+    .sidenav_detail {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-4);
+    }
+
+    .sidenav_socials {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-6);
+    }
+
+    .sidenav_label {
+      margin: 0;
+      color: var(--light-100);
+      font-variant-numeric: tabular-nums;
+      font-size: var(--text-main);
+      line-height: 1.4;
+      text-decoration: none;
+      &:is(a[href]) {
+        transition: color var(--hover-duration) var(--hover-ease);
+        @media (hover: hover) {
+          &:hover {
+            color: var(--brand-500);
+          }
         }
       }
     }
 
-    .nav_toggle_icon {
-      position: relative;
-      display: block;
-      width: var(--_icon-width);
-      height: var(--border-width);
-      &::before,
-      &::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        width: 100%;
-        height: var(--border-width);
-        background-color: currentcolor;
-        transition: transform var(--open-duration) var(--open-ease);
-      }
-      &::before {
-        transform: translateY(calc(var(--_bar-gap) / -2));
-      }
-      &::after {
-        transform: translateY(calc(var(--_bar-gap) / 2));
-      }
-    }
-
-    .nav_wrap.open .nav_toggle_icon {
-      &::before {
-        transform: translateY(calc(var(--_bar-gap) / 2)) rotate(45deg);
-      }
-      &::after {
-        transform: translateY(calc(var(--_bar-gap) / -2)) rotate(-45deg);
-      }
-    }
-
-    /* Below 64rem the menu drops down from the bar. */
-    .nav_menu {
-      position: absolute;
-      top: 100%;
-      inset-inline: 0;
-      display: grid;
-      grid-template-rows: 0fr;
-      visibility: hidden;
-      max-height: calc(100svh - var(--nav-height));
-      overflow-x: clip;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      background-color: var(--background);
-      border: var(--border-width) solid var(--stroke);
-      transition:
-        grid-template-rows var(--open-duration) var(--open-ease),
-        visibility var(--open-duration) var(--open-ease);
-    }
-
-    .nav_menu_inner {
-      overflow: hidden;
-      opacity: 0;
-      transition: opacity var(--open-duration) var(--open-ease);
-    }
-
-    .nav_wrap.open .nav_menu {
-      grid-template-rows: 1fr;
-      visibility: visible;
-    }
-
-    .nav_wrap.open .nav_menu_inner {
-      opacity: 1;
-      overflow-y: auto;
-    }
-
-    .nav_links {
-      display: flex;
-      flex-direction: column;
-      padding: var(--space-2) var(--_inset) var(--space-4);
-      font-size: var(--text-main);
-      & > li + li {
-        border-top: var(--border-width) solid var(--stroke);
-      }
-    }
-
-    .nav_link {
-      display: block;
-      padding-block: var(--space-3);
-      color: var(--brand-500);
-      line-height: var(--line-height-huge);
-      text-decoration: none;
-      transition:
-        color var(--hover-duration) var(--hover-ease),
-        background-color var(--hover-duration) var(--hover-ease),
-        border-color var(--hover-duration) var(--hover-ease);
-      &[aria-current] {
-        color: var(--brand-300);
-      }
+    .sidenav_caption {
+      margin: 0;
+      color: color-mix(in lab, var(--light-100) 40%, transparent);
     }
 
     .nav_backdrop {
@@ -521,28 +820,19 @@ const links = [
       }
 
       .nav_menu {
-        position: static;
         display: block;
-        visibility: visible;
-        max-height: none;
-        overflow: visible;
-        background: none;
-        border: 0;
-        transition: none;
-      }
-
-      .nav_menu_inner {
-        overflow: visible;
-        opacity: 1;
       }
 
       .nav_links {
-        flex-direction: row;
+        display: flex;
         gap: 0.75rem;
+        margin: 0;
         padding: 0;
-        & > li + li {
-          border-top: 0;
-        }
+        list-style: none;
+      }
+
+      .sidenav_wrap {
+        display: none;
       }
 
       /* Outlined; Current marks the section in view. */
@@ -556,6 +846,8 @@ const links = [
         color: var(--text);
         font-size: 0.8125rem;
         font-weight: var(--primary-medium);
+        line-height: var(--line-height-huge);
+        text-decoration: none;
         white-space: nowrap;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
