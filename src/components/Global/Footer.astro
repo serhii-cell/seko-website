@@ -24,17 +24,6 @@ const columns: {
   links: { label: string; href?: string }[];
 }[] = [
   {
-    heading: "Links",
-    links: [
-      { label: "Work", href: "/#work" },
-      { label: "Services", href: "/#services" },
-    ],
-  },
-  {
-    heading: "Company",
-    links: [{ label: "About" }, { label: "Contact us", href: "#contact" }],
-  },
-  {
     heading: "Legal",
     links: [{ label: "Privacy policy" }, { label: "Terms and conditions" }],
   },
@@ -58,15 +47,54 @@ const columns: {
                 aria-label={SITE_NAME}
               />
             </div>
-            <div class="footer_divider dashed dashed-top" aria-hidden="true" />
-            <dl class="footer_team">
-              {team.map(({ role, name }) => (
-                <div class="footer_credit">
-                  <dt class="footer_role text-style-label">{role}</dt>
-                  <dd class="footer_name">{name}</dd>
-                </div>
-              ))}
-            </dl>
+            <div class="footer_info">
+              <dl class="footer_team">
+                {team.map(({ role, name }) => (
+                  <div class="footer_credit">
+                    <dt class="footer_role text-style-label">{role}</dt>
+                    <dd class="footer_name">{name}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div
+                class="footer_divider dashed dashed-top"
+                aria-hidden="true"
+              />
+              <div class="footer_links">
+                <nav class="footer_nav" aria-label="Footer">
+                  {columns.map(({ heading, links }) => (
+                    <div class="footer_column">
+                      <Heading tag="h2" variant="label" class="footer_heading">
+                        {heading}
+                      </Heading>
+                      <ul class="footer_list" role="list">
+                        {links.map(({ label, href }) => (
+                          <li>
+                            <a
+                              class="footer_link"
+                              href={href}
+                              target={
+                                href?.startsWith("http") ? "_blank" : undefined
+                              }
+                              rel={
+                                href?.startsWith("http")
+                                  ? "noopener"
+                                  : undefined
+                              }
+                            >
+                              <FlipText>{label}</FlipText>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </nav>
+                <p class="footer_copyright text-style-label">
+                  ©{new Date().getFullYear()} {SITE_NAME}
+                </p>
+              </div>
+            </div>
           </div>
           <div class="footer_schedule">
             <div class="footer_schedule_head">
@@ -81,30 +109,6 @@ const columns: {
             <CalEmbed link={BOOKING_LINK} class="footer_calendar" />
           </div>
         </div>
-        <div class="footer_divider dashed dashed-top" aria-hidden="true" />
-        <nav class="footer_nav" aria-label="Footer">
-          {columns.map(({ heading, links }) => (
-            <div class="footer_column">
-              <Heading tag="h2" variant="label" class="footer_heading">
-                {heading}
-              </Heading>
-              <ul class="footer_list" role="list">
-                {links.map(({ label, href }) => (
-                  <li>
-                    <a
-                      class="footer_link"
-                      href={href}
-                      target={href?.startsWith("http") ? "_blank" : undefined}
-                      rel={href?.startsWith("http") ? "noopener" : undefined}
-                    >
-                      <FlipText>{label}</FlipText>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
       </div>
     </footer>
   )
@@ -294,10 +298,37 @@ const columns: {
       width: 100%;
     }
 
+    /* Under the team: a small dashed divider, then Legal, Socials and the
+       copyright in the same columns as the names above. */
+    .footer_info {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-7);
+      min-width: 0;
+    }
+
+    .footer_info > .footer_divider {
+      max-width: calc(30rem + var(--section-space-small) * 2);
+    }
+
+    .footer_links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: var(--space-8) var(--section-space-small);
+    }
+
     .footer_nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(max-content, 1fr));
-      gap: var(--space-8) var(--site-gutter);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-8) var(--section-space-small);
+    }
+
+    .footer_copyright {
+      --_trim-top: 0.5lh;
+      --_trim-bottom: 0.5lh;
+      margin: 0;
+      color: color-mix(in lab, currentcolor 40%, transparent);
     }
 
     .footer_column {
@@ -347,7 +378,6 @@ const columns: {
         grid-template-columns: minmax(0, 1fr) min(35.25rem, 66%);
         grid-template-areas:
           "logo logo"
-          "rule rule"
           "team schedule";
         column-gap: var(--section-space-small);
         align-items: start;
@@ -361,12 +391,11 @@ const columns: {
         grid-area: logo;
       }
 
-      .footer_brand .footer_divider {
-        grid-area: rule;
+      .footer_info {
+        grid-area: team;
       }
 
       .footer_team {
-        grid-area: team;
         flex-direction: column;
       }
 
@@ -374,8 +403,13 @@ const columns: {
         grid-area: schedule;
       }
 
-      .footer_nav {
-        grid-template-columns: repeat(4, minmax(max-content, 1fr));
+      /* The link columns as wide as the team's credits, so Legal and
+         Socials sit under the first two names. */
+      .footer_credit,
+      .footer_column,
+      .footer_copyright {
+        width: 10rem;
+        flex: none;
       }
     }
 
@@ -396,10 +430,6 @@ const columns: {
 
       .footer_schedule {
         grid-area: auto;
-      }
-
-      .footer_nav {
-        column-gap: calc(213 / 1736 * 100%);
       }
     }
   }
