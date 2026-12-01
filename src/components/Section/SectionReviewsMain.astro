@@ -130,9 +130,11 @@ const uid = Math.random().toString(36).slice(2, 8);
                       aria-label={review.client}
                     />
                   )}
-                  <Paragraph variant="label" class="reviews-main_tagline">
-                    {review.tagline}
-                  </Paragraph>
+                  {review.tagline && (
+                    <Paragraph variant="label" class="reviews-main_tagline">
+                      {review.tagline}
+                    </Paragraph>
+                  )}
                 </figcaption>
               </figure>
             );

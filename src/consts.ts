@@ -14,3 +14,8 @@ export const SITE_LOCALE = "en-US";
  * all match the same route.
  */
 export const NOINDEX_ROUTES: string[] = ["/404"];
+/**
+ * The Cal.com event people book a call on, as `username/event-slug`. The
+ * footer's calendar shows it; https://cal.com/ followed by it is its page.
+ */
+export const BOOKING_LINK = "serhii-shepel-okkp5g/30min";
