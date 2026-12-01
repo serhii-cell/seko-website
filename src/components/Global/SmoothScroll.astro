@@ -48,6 +48,30 @@
       window.scrollTo(0, y);
       lenis.scrollTo(y, { immediate: true, force: true });
     });
+    /* A link to a part of this page (the menu, "Get in touch") glides there
+       instead of jumping. A pinned section is measured by the space GSAP
+       holds for it, so its start is right from anywhere on the page. Links
+       inside a dialog keep the plain jump: the page is locked behind it
+       until it has closed. */
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const easeOut = (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t));
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest("a[href*='#']");
+      if (!(link instanceof HTMLAnchorElement) || link.closest("dialog")) return;
+      if (link.origin !== location.origin || link.pathname !== location.pathname) return;
+      const id = decodeURIComponent(link.hash.slice(1));
+      const section = id ? document.getElementById(id) : null;
+      if (!section || section instanceof HTMLDialogElement) return;
+      event.preventDefault();
+      lenis.scrollTo(section.closest<HTMLElement>(".pin-spacer") ?? section, {
+        duration: 1.4,
+        easing: easeOut,
+        immediate: still.matches,
+      });
+    });
+
     gsap.ticker.add((time) => lenis.raf(time * 1000), false, true);
     gsap.ticker.lagSmoothing(0);
   }
