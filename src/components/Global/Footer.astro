@@ -1,11 +1,10 @@
 ---
 import Heading from "@/components/Typography/Heading.astro";
 import Icon from "@/components/Media/Icon.astro";
-import Img from "@/components/Media/Img.astro";
+import CalEmbed from "@/components/Interactive/CalEmbed.astro";
 import FlipText from "@/components/Typography/FlipText.astro";
 import wordmark from "@/assets/home/footer/seko-wordmark.svg";
-import calendar from "@/assets/home/footer/schedule-calendar@2x.png";
-import { SITE_NAME } from "@/consts.ts";
+import { BOOKING_LINK, SITE_NAME } from "@/consts.ts";
 
 interface Props {
   /** Set to `false` to skip rendering this component and its children. */
@@ -20,7 +19,10 @@ const team = [
   { role: "Founding designer", name: "Vladyslav Skorych" },
 ];
 
-const columns: { heading: string; links: { label: string; href?: string }[] }[] = [
+const columns: {
+  heading: string;
+  links: { label: string; href?: string }[];
+}[] = [
   {
     heading: "Links",
     links: [
@@ -30,24 +32,15 @@ const columns: { heading: string; links: { label: string; href?: string }[] }[] 
   },
   {
     heading: "Company",
-    links: [
-      { label: "About" },
-      { label: "Contact us", href: "#contact" },
-    ],
+    links: [{ label: "About" }, { label: "Contact us", href: "#contact" }],
   },
   {
     heading: "Legal",
-    links: [
-      { label: "Privacy policy" },
-      { label: "Terms and conditions" },
-    ],
+    links: [{ label: "Privacy policy" }, { label: "Terms and conditions" }],
   },
   {
     heading: "Socials",
-    links: [
-      { label: "Instagram" },
-      { label: "Facebook" },
-    ],
+    links: [{ label: "Instagram" }, { label: "Facebook" }],
   },
 ];
 ---
@@ -59,7 +52,11 @@ const columns: { heading: string; links: { label: string; href?: string }[] }[] 
         <div class="footer_top">
           <div class="footer_brand">
             <div class="footer_logo">
-              <Icon src={wordmark} variant="full-width" aria-label={SITE_NAME} />
+              <Icon
+                src={wordmark}
+                variant="full-width"
+                aria-label={SITE_NAME}
+              />
             </div>
             <div class="footer_divider dashed dashed-top" aria-hidden="true" />
             <dl class="footer_team">
@@ -81,13 +78,7 @@ const columns: { heading: string; links: { label: string; href?: string }[] }[] 
                 <span class="footer_clock_place">Ukraine</span>
               </p>
             </div>
-            <Img
-              src={calendar}
-              alt="Booking calendar for August 2026"
-              variant="constrained"
-              sizes="(width >= 64rem) max(28rem, 30vw), (width >= 48rem) 35.25rem, 100vw"
-              class="footer_calendar"
-            />
+            <CalEmbed link={BOOKING_LINK} class="footer_calendar" />
           </div>
         </div>
         <div class="footer_divider dashed dashed-top" aria-hidden="true" />
@@ -300,11 +291,7 @@ const columns: { heading: string; links: { label: string; href?: string }[] }[] 
     }
 
     .footer_calendar {
-      display: block;
       width: 100%;
-      height: auto;
-      aspect-ratio: 564 / 583;
-      border-radius: 0.75rem;
     }
 
     .footer_nav {

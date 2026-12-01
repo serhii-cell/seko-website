@@ -1,0 +1,197 @@
+---
+interface Props {
+  /** Set to `false` to skip rendering this component and its children. */
+  render?: boolean;
+  /** The Cal.com event, as `username/event-slug`. */
+  link: string;
+  /** Text of the link shown if the calendar can't load. */
+  fallback?: string;
+  class?: string;
+}
+
+const {
+  render = true,
+  link,
+  fallback = "Pick a time on Cal.com",
+  class: className,
+} = Astro.props;
+---
+
+{
+  /*
+  A live Cal.com booking calendar, dark, in Seko's green. Cal.com's script
+  loads only once the calendar is near the screen, so pages that never get
+  there don't pay for it. Until the calendar is in, a plain panel holds its
+  place; if it hasn't come in after a few seconds, a link to the same event
+  on Cal.com shows instead.
+*/
+}
+{
+  render && (
+    <div class:list={["cal-embed_wrap", className]} data-cal-embed={link}>
+      <div class="cal-embed_frame" data-cal-embed-frame />
+      <a
+        class="cal-embed_fallback"
+        href={`https://cal.com/${link}`}
+        target="_blank"
+        rel="noopener"
+      >
+        {fallback}
+      </a>
+    </div>
+  )
+}
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+
+  const ORIGIN = "https://app.cal.com";
+  const SCRIPT = `${ORIGIN}/embed/embed.js`;
+
+  /* A call queue: Cal.com's script runs whatever is queued once it loads,
+     and runs later calls straight away. */
+  type Queued = ((...args: unknown[]) => void) & { q: unknown[][] };
+  type CalApi = Queued & { loaded: boolean; ns: Record<string, Queued> };
+  const win = window as unknown as { Cal?: CalApi };
+
+  const queue = () => {
+    const fn = Object.assign((...args: unknown[]) => void fn.q.push(args), {
+      q: [] as unknown[][],
+    });
+    return fn;
+  };
+
+  /* Cal.com's loader, as its embed snippet sets it up: the first call adds
+     the script, and each namespace gets a queue of its own. */
+  function cal(): CalApi {
+    if (win.Cal) return win.Cal;
+    const api: CalApi = Object.assign(
+      (...args: unknown[]) => {
+        const [command, namespace] = args;
+        if (command === "init" && typeof namespace === "string") {
+          (api.ns[namespace] ??= queue()).q.push(args);
+          api.q.push(["initNamespace", namespace]);
+          return;
+        }
+        api.q.push(args);
+      },
+      { q: [] as unknown[][], ns: {} as Record<string, Queued>, loaded: true },
+    );
+    win.Cal = api;
+    const script = document.createElement("script");
+    script.src = SCRIPT;
+    script.async = true;
+    document.head.append(script);
+    return api;
+  }
+
+  /* One namespace per event, set up once per visit. */
+  const ready = new Set<string>();
+  function setUp(link: string) {
+    const namespace = link.replace(/[^a-z0-9]+/gi, "-");
+    if (ready.has(namespace)) return namespace;
+    ready.add(namespace);
+    const api = cal();
+    api("init", namespace, { origin: ORIGIN });
+    const scoped = api.ns[namespace];
+    scoped("ui", {
+      theme: "dark",
+      hideEventTypeDetails: true,
+      layout: "month_view",
+      cssVarsPerTheme: {
+        dark: { "cal-brand": "#7bd52d", "cal-brand-text": "#080808" },
+      },
+    });
+    scoped("on", {
+      action: "linkReady",
+      callback: () =>
+        document
+          .querySelectorAll<HTMLElement>(`[data-cal-embed="${link}"]`)
+          .forEach((wrap) => (wrap.dataset.calState = "ready")),
+    });
+    return namespace;
+  }
+
+  function mount(wrap: HTMLElement) {
+    const link = wrap.dataset.calEmbed;
+    const frame = wrap.querySelector<HTMLElement>("[data-cal-embed-frame]");
+    if (!link || !frame || frame.childElementCount) return;
+    const namespace = setUp(link);
+    wrap.dataset.calState = "loading";
+    cal().ns[namespace]("inline", {
+      elementOrSelector: frame,
+      calLink: link,
+      /* In a narrow column, just the month; picking a day swaps it for
+         that day's times, instead of every time stacked under it. */
+      config: {
+        layout: "month_view",
+        theme: "dark",
+        useSlotsViewOnSmallScreen: "true",
+      },
+    });
+  }
+
+  onPage(() => {
+    const wraps = document.querySelectorAll<HTMLElement>("[data-cal-embed]");
+    if (!wraps.length) return;
+    const near = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          near.unobserve(entry.target);
+          mount(entry.target as HTMLElement);
+        }
+      },
+      { rootMargin: "1000px 0px" },
+    );
+    wraps.forEach((wrap) => near.observe(wrap));
+    return () => near.disconnect();
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    .cal-embed_wrap {
+      position: relative;
+      min-width: 0;
+      &:not([data-cal-state="ready"]) {
+        min-height: 30rem;
+        border-radius: 0.75rem;
+        background-color: var(--dark-800);
+      }
+    }
+
+    .cal-embed_frame {
+      width: 100%;
+      & iframe {
+        display: block;
+        width: 100%;
+        border: 0;
+      }
+    }
+
+    /* Shows only if the calendar is still not in after a few seconds. */
+    .cal-embed_fallback {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--light-100);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+      opacity: 0;
+      pointer-events: none;
+      animation: cal-embed-fallback 0.3s ease 6s forwards;
+      [data-cal-state="ready"] > & {
+        display: none;
+      }
+    }
+
+    @keyframes cal-embed-fallback {
+      to {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+  }
+</style>
