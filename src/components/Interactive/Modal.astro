@@ -328,11 +328,16 @@ if (import.meta.env.DEV && render && content && !id) {
         border-radius: 0;
       }
 
+      /* A wide, soft, dark shadow: the blurred page behind can be light,
+         and without it a bright section glows up around the sheet's edges. */
       .modal_wrap.sheet & {
         flex: none;
         max-width: 71.9375rem;
         max-height: none;
         border-radius: 0.125rem;
+        box-shadow:
+          0 1.5rem 4rem color-mix(in srgb, var(--dark-950) 55%, transparent),
+          0 3rem 10rem 2rem color-mix(in srgb, var(--dark-950) 70%, transparent);
       }
 
       .modal_wrap:is([open], .stacki-opened) &,
