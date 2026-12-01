@@ -4,10 +4,11 @@ import Heading from "@/components/Typography/Heading.astro";
 import Icon from "@/components/Media/Icon.astro";
 import chevron from "@/assets/icons/chevron-down.svg";
 import { slotContent } from "@/utils/slots.ts";
+import { uid } from "@/utils/uid.ts";
 
 type HeadingTag = "h2" | "h3" | "h4" | "h5" | "h6";
 
-type Props = HTMLAttributes<"details"> & {
+type Props = HTMLAttributes<"div"> & {
   /** Set to `false` to skip rendering this component and its children. */
   render?: boolean;
   /** The item's title, on the control that opens it. */
@@ -28,29 +29,45 @@ const {
 } = Astro.props;
 
 const content = await slotContent(Astro.slots);
+const panel = uid("accordion-panel");
 ---
 
 {
   render && heading && content && (
-    <details
+    <div
       class:list={["accordion_item", className]}
-      open={open}
-      data-accordion-group
+      data-accordion-status={open ? "active" : "not-active"}
       {...rest}
     >
-      <summary class="accordion_toggle">
+      <div
+        class="accordion_toggle"
+        data-accordion-toggle
+        role="button"
+        tabindex="0"
+        aria-expanded={open ? "true" : "false"}
+        aria-controls={panel}
+      >
         <span class="accordion_tile" aria-hidden="true">
           <Icon class="accordion_icon" src={chevron} />
         </span>
         <Heading tag={headingTag} variant="large" class="accordion_title">
           {heading}
         </Heading>
-      </summary>
-
-      <div class="accordion_body text-style-main margin-trim" data-lines="off">
-        <Fragment set:html={content} />
       </div>
-    </details>
+
+      {/* Osmo's Accordion CSS Animation: the answer opens by its grid row
+          going from 0fr to 1fr. */}
+      <div class="accordion_bottom" id={panel}>
+        <div class="accordion_bottom-wrap">
+          <div
+            class="accordion_body text-style-main margin-trim"
+            data-lines="off"
+          >
+            <Fragment set:html={content} />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -60,6 +77,7 @@ const content = await slotContent(Astro.slots);
        3px off), the site's line: the border keeps its room but stays clear,
        and the dashes are drawn over it, above the fill. */
     .accordion_item {
+      --_open: 0.6s cubic-bezier(0.625, 0.05, 0, 1);
       --_pad: var(--space-7);
       --_tile: 2rem;
       --_gap: var(--space-4);
@@ -74,15 +92,13 @@ const content = await slotContent(Astro.slots);
         var(--text),
         color-mix(in srgb, var(--text) 60%, transparent)
       );
-      interpolate-size: allow-keywords;
       position: relative;
       color: var(--text);
       background-color: var(--_fill);
       border: var(--border-width) solid transparent;
       border-top: 0;
       background-image:
-        var(--_rule-v),
-        var(--_rule-v),
+        var(--_rule-v), var(--_rule-v),
         repeating-linear-gradient(
           to right,
           var(--_edge) 0 var(--dash),
@@ -111,7 +127,7 @@ const content = await slotContent(Astro.slots);
         color-mix(in srgb, var(--background-2), var(--text) 3%),
         var(--background-2)
       );
-      &:is([open], .stacki-opened) {
+      &:is([data-accordion-status="active"], .stacki-opened) {
         --_fill: light-dark(
           var(--background-2),
           color-mix(in srgb, var(--background-2), var(--background))
@@ -137,12 +153,8 @@ const content = await slotContent(Astro.slots);
       gap: var(--_gap);
       padding: var(--_pad) calc(var(--_pad) - var(--border-width))
         calc(var(--_pad) - var(--border-width));
-      list-style: none;
       cursor: pointer;
-      transition: padding-bottom var(--open-duration) var(--open-ease);
-      &::-webkit-details-marker {
-        display: none;
-      }
+      transition: padding-bottom var(--_open);
       &:focus-visible {
         outline: none;
       }
@@ -164,7 +176,7 @@ const content = await slotContent(Astro.slots);
 
     .accordion_tile .accordion_icon {
       --_size: 1.5rem;
-      transition: rotate var(--open-duration) var(--open-ease);
+      transition: rotate var(--_open);
     }
 
     .accordion_title {
@@ -177,30 +189,41 @@ const content = await slotContent(Astro.slots);
       transition: color var(--hover-duration) var(--hover-ease);
     }
 
-    .accordion_item:is([open], .stacki-opened) > .accordion_toggle,
+    .accordion_item:is([data-accordion-status="active"], .stacki-opened)
+      > .accordion_toggle,
     .stacki-designer .accordion_wrap.preview .accordion_toggle {
       align-items: start;
       padding-bottom: calc(var(--space-3) - 0.125rem);
     }
 
-    .accordion_item:is([open], .stacki-opened) .accordion_icon,
+    .accordion_item:is([data-accordion-status="active"], .stacki-opened)
+      .accordion_icon,
     .stacki-designer .accordion_wrap.preview .accordion_icon {
       rotate: 180deg;
     }
 
-    .accordion_item::details-content {
-      block-size: 0;
+    /* Osmo's open and close: the answer's grid row runs from 0fr to 1fr,
+       on Osmo's ease. */
+    .accordion_bottom {
+      display: grid;
+      grid-template-rows: 0fr;
+      position: relative;
       overflow: hidden;
-      content-visibility: hidden;
-      transition:
-        block-size var(--open-duration) var(--open-ease),
-        content-visibility var(--open-duration) var(--open-ease) allow-discrete;
+      transition: grid-template-rows var(--_open);
     }
 
-    .accordion_item:is([open], .stacki-opened)::details-content,
-    .stacki-designer .accordion_wrap.preview .accordion_item::details-content {
-      block-size: auto;
-      content-visibility: visible;
+    .accordion_item:is([data-accordion-status="active"], .stacki-opened)
+      > .accordion_bottom,
+    .stacki-designer .accordion_wrap.preview .accordion_bottom {
+      grid-template-rows: 1fr;
+    }
+
+    .accordion_bottom-wrap {
+      display: flex;
+      flex-flow: column;
+      height: 100000%;
+      position: relative;
+      overflow: hidden;
     }
 
     .accordion_body {

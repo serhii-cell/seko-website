@@ -98,7 +98,10 @@ const { render = true, label, heading, items = [] } = Astro.props;
          under it; a second, out-of-step dash on top would read as solid.
          Once the question fills (open or hovered), the fill hides the
          list's line, so it draws its own again. */
-      & .accordion_item:last-child:not(:is([open], .stacki-opened, :hover)) {
+      &
+        .accordion_item:last-child:not(
+          :is([data-accordion-status="active"], .stacki-opened, :hover)
+        ) {
         background-size:
           var(--border-width) 100%,
           var(--border-width) 100%,

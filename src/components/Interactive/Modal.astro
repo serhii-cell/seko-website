@@ -139,7 +139,9 @@ if (import.meta.env.DEV && render && content && !id) {
       modal.addEventListener(
         "close",
         () =>
-          modal.dispatchEvent(new CustomEvent("modal-close", { bubbles: true })),
+          modal.dispatchEvent(
+            new CustomEvent("modal-close", { bubbles: true }),
+          ),
         { signal },
       );
 
@@ -277,7 +279,9 @@ if (import.meta.env.DEV && render && content && !id) {
       &.sheet {
         --_from: 0 1.5rem;
         --_scale-from: 0.97;
-        --_backdrop: color-mix(in srgb, var(--dark-900) 10%, transparent);
+        /* Dark enough that the page's light sections, blurred, don't glow
+           through around the sheet. */
+        --_backdrop: color-mix(in srgb, var(--dark-950) 80%, transparent);
         /* Room below the sheet too, so its end floats over the page. */
         padding: 10rem var(--site-margin);
         align-items: start;
