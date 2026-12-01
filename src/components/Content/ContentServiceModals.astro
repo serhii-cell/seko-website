@@ -36,6 +36,8 @@ type Service = {
   offerHeading: string;
   cards: { title: string; text: string; art: ImageMetadata }[];
   cardButtons: boolean;
+  /** A client's words that fit this service, with who they are. */
+  testimonial: { quote: string; client: string; about: string };
   faq: string[];
 };
 
@@ -72,7 +74,13 @@ const SERVICES: Service[] = [
       },
       {
         name: "Development",
-        items: ["Lorem ipsum", "Lorem ipsum", "Lorem ipsum", "Lorem ipsum"],
+        items: [
+          "Front-end development",
+          "CMS setup",
+          "Integrations & analytics",
+          "QA & testing",
+          "Launch & handover",
+        ],
       },
     ],
     offerHeading: "We design websites that turn visitors into buyers",
@@ -94,6 +102,12 @@ const SERVICES: Service[] = [
       },
     ],
     cardButtons: true,
+    testimonial: {
+      quote:
+        "Seko did an amazing job with the relaunch of our website. They understood the brief fully and over exceeded my expectations. I'm really happy with what they have designed and will be working with them again in the future.",
+      client: "Product Photography",
+      about: "Product photography company, UK",
+    },
     faq: [
       "How long does a web design project take?",
       "How fast can you start?",
@@ -167,6 +181,12 @@ const SERVICES: Service[] = [
       },
     ],
     cardButtons: true,
+    testimonial: {
+      quote:
+        "Seko is awesome. They are excellent on all fronts. Creative. Technical. Professional. Fun to work with. Beautiful work done efficiently and responsively. We couldn't ask for more. Thanks guys!",
+      client: "NFT Port",
+      about: "NFT infrastructure & APIs for developers",
+    },
     faq: [
       "How long does a product design project take?",
       "How fast can you start?",
@@ -187,37 +207,37 @@ const SERVICES: Service[] = [
         name: "Scoping",
         items: [
           "Briefing & onboarding",
-          "Gathering business insights",
-          "Design audit",
-          "Market research",
-          "User research",
+          "Goals & key metrics",
+          "Key user flows",
+          "Product & analytics access",
         ],
       },
       {
         name: "Evaluation",
         items: [
-          "Information architecture",
-          "Wireframing",
-          "User flows",
-          "User testing",
-          "Mind maps",
+          "Heuristic review",
+          "Funnel & analytics review",
+          "Accessibility check",
+          "UI consistency",
+          "Competitor benchmark",
         ],
       },
       {
         name: "Prioritization",
         items: [
-          "Moodboards",
-          "UI concepts",
-          "Style guide",
-          "UI Kit",
-          "Design system",
+          "Severity rating",
+          "Impact vs. effort",
+          "Quick wins",
+          "Implementation roadmap",
         ],
       },
       {
         name: "Handoff",
         items: [
-          "Supervising execution",
-          "Design system onboarding for developers",
+          "Audit report",
+          "Before & after examples",
+          "Walkthrough with your team",
+          "Follow-up review",
         ],
       },
     ],
@@ -240,6 +260,12 @@ const SERVICES: Service[] = [
       },
     ],
     cardButtons: false,
+    testimonial: {
+      quote:
+        "Very professional and great to work with. Guys from Seko are full of creative ideas that helped shaped the direction of the project. Looking forward to working on more projects together.",
+      client: "Nokia",
+      about: "Consumer electronics corporation",
+    },
     faq: [
       "How long does a UX/UI audit take?",
       "How fast can you start?",
@@ -251,9 +277,8 @@ const SERVICES: Service[] = [
   },
 ];
 
-const QUOTE =
+const ANSWER =
   "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
-const ANSWER = QUOTE;
 ---
 
 {
@@ -384,13 +409,13 @@ const ANSWER = QUOTE;
         <figure class="service-modal_quote hatched dashed dashed-block">
           <blockquote>
             <Paragraph variant="h4" class="service-modal_quote-text">
-              {QUOTE}
+              {service.testimonial.quote}
             </Paragraph>
           </blockquote>
           <figcaption class="service-modal_author">
-            <Paragraph variant="h5">John Smith</Paragraph>
+            <Paragraph variant="h5">{service.testimonial.client}</Paragraph>
             <Paragraph variant="main" class="color-faded">
-              Founder & CEO
+              {service.testimonial.about}
             </Paragraph>
           </figcaption>
         </figure>
@@ -405,9 +430,7 @@ const ANSWER = QUOTE;
             <Accordion>
               {service.faq.map((question) => (
                 <AccordionItem heading={question} headingTag="h4">
-                  <Paragraph variant="main">
-                    {ANSWER}
-                  </Paragraph>
+                  <Paragraph variant="main">{ANSWER}</Paragraph>
                 </AccordionItem>
               ))}
             </Accordion>
@@ -430,10 +453,14 @@ const ANSWER = QUOTE;
 
   /* Each sheet's particles run only while that sheet is open. */
   onPage(() => {
-    const modals = document.querySelectorAll<HTMLDialogElement>(".service-modal_wrap");
+    const modals = document.querySelectorAll<HTMLDialogElement>(
+      ".service-modal_wrap",
+    );
     const stops: (() => void)[] = [];
     modals.forEach((modal) => {
-      const canvas = modal.querySelector<HTMLCanvasElement>(".service-modal_particles");
+      const canvas = modal.querySelector<HTMLCanvasElement>(
+        ".service-modal_particles",
+      );
       if (!canvas) return;
       const particles = asciiParticles(canvas);
       const start = () => particles.start();
