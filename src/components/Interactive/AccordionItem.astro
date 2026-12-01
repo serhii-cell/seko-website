@@ -167,11 +167,13 @@ const panel = uid("accordion-panel");
       width: var(--_tile);
       height: var(--_tile);
       border-radius: 0.125rem;
-      color: var(--brand-500);
-      background-color: light-dark(
-        color-mix(in srgb, var(--brand-500) 20%, transparent),
-        var(--brand-tint)
-      );
+      /* The arrow and its tile sit back, in faded white, until the question
+         is open; then they take the brand green. */
+      color: color-mix(in srgb, var(--text) 50%, transparent);
+      background-color: color-mix(in srgb, var(--text) 6%, transparent);
+      transition:
+        color var(--_open),
+        background-color var(--_open);
     }
 
     .accordion_tile .accordion_icon {
@@ -194,6 +196,16 @@ const panel = uid("accordion-panel");
     .stacki-designer .accordion_wrap.preview .accordion_toggle {
       align-items: start;
       padding-bottom: calc(var(--space-3) - 0.125rem);
+    }
+
+    .accordion_item:is([data-accordion-status="active"], .stacki-opened)
+      .accordion_tile,
+    .stacki-designer .accordion_wrap.preview .accordion_tile {
+      color: var(--brand-500);
+      background-color: light-dark(
+        color-mix(in srgb, var(--brand-500) 20%, transparent),
+        var(--brand-tint)
+      );
     }
 
     .accordion_item:is([data-accordion-status="active"], .stacki-opened)
