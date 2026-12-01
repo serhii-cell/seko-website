@@ -24,17 +24,6 @@ const columns: {
   links: { label: string; href?: string }[];
 }[] = [
   {
-    heading: "Links",
-    links: [
-      { label: "Work", href: "/#work" },
-      { label: "Services", href: "/#services" },
-    ],
-  },
-  {
-    heading: "Company",
-    links: [{ label: "About" }, { label: "Contact us", href: "#contact" }],
-  },
-  {
     heading: "Legal",
     links: [{ label: "Privacy policy" }, { label: "Terms and conditions" }],
   },
@@ -374,8 +363,14 @@ const columns: {
         grid-area: schedule;
       }
 
+      /* Four tracks, as the design has them; the two columns there are sit
+         in the last two. */
       .footer_nav {
         grid-template-columns: repeat(4, minmax(max-content, 1fr));
+      }
+
+      .footer_column:first-child {
+        grid-column-start: 3;
       }
     }
 
