@@ -1,6 +1,8 @@
 ---
 import Form from "@/components/Form/Form.astro";
 import Button from "@/components/Button.astro";
+import CalEmbed from "@/components/Interactive/CalEmbed.astro";
+import { BOOKING_LINK } from "@/consts.ts";
 
 interface Props {
   /** Set to `false` to skip rendering this component and its children. */
@@ -37,7 +39,12 @@ const {
 */}
 {
   render && (
-    <Form name={name} action={action} class:list={["step-form_form", className]}>
+    <Form
+      name={name}
+      action={action}
+      successMessage="Thanks — we've got your answers and will be in touch."
+      class:list={["step-form_form", className]}
+    >
       <div class="step-form_layout" data-step-form data-lines="off">
         <div class="step-form_stage">
           <div class="step-form_step" data-step-form-step="Name" role="group">
@@ -201,6 +208,17 @@ const {
             <p class="step-form_receipt-label">©2026 Seko</p>
           </div>
         </aside>
+      </div>
+      {/* Once sent, the calendar, with their answers already filled in. */}
+      <div slot="sent" class="step-form_book dashed dashed-top">
+        <div class="step-form_book-head">
+          <p class="step-form_book-label text-style-label">Want to talk sooner?</p>
+          <p class="step-form_book-text">
+            If you'd also like a call, pick a time below. Your name and answers
+            are already filled in.
+          </p>
+        </div>
+        <CalEmbed link={BOOKING_LINK} class="step-form_calendar" />
       </div>
     </Form>
   )
@@ -489,12 +507,38 @@ const {
       { capture: true, signal },
     );
 
+    /* The calendar shown once it has sent starts with their answers. */
+    const prefillCalendar = () => {
+      const data = new FormData(form);
+      const value = (key: string) => String(data.get(key) ?? "").trim();
+      const notes = [
+        ["Company", value("company")],
+        ["Budget", value("budget")],
+        ["Start", value("start")],
+      ]
+        .filter(([, answer]) => answer)
+        .map(([label, answer]) => `${label}: ${answer}`)
+        .join("\n");
+      const prefill = Object.fromEntries(
+        Object.entries({ name: value("name"), email: value("email"), notes }).filter(
+          ([, answer]) => answer,
+        ),
+      );
+      form
+        .closest(".form_wrap")
+        ?.querySelectorAll<HTMLElement>("[data-cal-embed]")
+        .forEach((wrap) => (wrap.dataset.calPrefill = JSON.stringify(prefill)));
+    };
+
     /* Sending with an earlier step no longer valid goes back to it. */
     form.addEventListener(
       "submit",
       (event) => {
         const invalidAt = steps.findIndex((step) => firstInvalid(step));
-        if (invalidAt === -1) return;
+        if (invalidAt === -1) {
+          prefillCalendar();
+          return;
+        }
         event.preventDefault();
         event.stopImmediatePropagation();
         goTo(invalidAt);
@@ -545,6 +589,32 @@ const {
 
 <style is:global>
   @layer components {
+    .step-form_book {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      margin-top: var(--space-4);
+      padding-top: var(--space-6);
+    }
+
+    .step-form_book-head {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .step-form_book-label {
+      margin: 0;
+      color: var(--brand-500);
+    }
+
+    .step-form_book-text {
+      max-width: 32rem;
+      margin: 0;
+      color: color-mix(in lab, var(--text) 60%, transparent);
+      font-size: var(--text-main);
+    }
+
     .step-form_form {
       width: 100%;
       text-align: start;
