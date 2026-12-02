@@ -1,0 +1,420 @@
+---
+import Section from "@/components/Wrapper/Section.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Paragraph from "@/components/Typography/Paragraph.astro";
+
+type Stage = {
+  /** The tab's label. */
+  tab: string;
+  /** The panel's title. */
+  title: string;
+  /** What AI takes on in this stage, and what the team does with it. */
+  text: string;
+  /** Whose expertise the stage rests on, bold at the bottom ("Designer
+      expertise"). */
+  lead: string;
+  /** One short sentence under it: what that expertise adds. */
+  role: string;
+};
+
+interface Props {
+  /** Set to `false` to skip rendering this component and its children. */
+  render?: boolean;
+  /** The heading. Nothing is output without it. */
+  heading?: string;
+  /** One tab and panel per stage of the work, the first open. */
+  stages?: Stage[];
+}
+
+const { render = true, heading, stages = [] } = Astro.props;
+const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+{
+  render && heading && stages.length > 0 && (
+    <Section
+      id="workflow"
+      theme="dark"
+      frame
+      class="workflow-main_wrap"
+      containerClass="workflow-main_container"
+    >
+      <Heading tag="h2" class="workflow-main_heading">
+        {heading}
+      </Heading>
+
+      {/* A folder: tabs along the top, the open one joined to the panel
+          below it. */}
+      <div class="workflow-main_folder">
+        <div class="workflow-main_bar">
+          <div
+            class="workflow-main_tabs"
+            role="tablist"
+            aria-label="How we work, stage by stage"
+          >
+            {stages.map((stage, i) => (
+              <button
+                class="workflow-main_tab dashed"
+                type="button"
+                role="tab"
+                id={`${uid}-tab-${i}`}
+                aria-controls={`${uid}-panel-${i}`}
+                aria-selected={i === 0 ? "true" : "false"}
+                tabindex={i === 0 ? 0 : -1}
+              >
+                {stage.tab}
+              </button>
+            ))}
+          </div>
+          <span class="workflow-main_rest dashed dashed-bottom" aria-hidden="true" />
+        </div>
+
+        <div class="workflow-main_panels dashed">
+          {stages.map((stage, i) => (
+            <div
+              class:list={["workflow-main_panel", i === 0 && "is-active"]}
+              role="tabpanel"
+              id={`${uid}-panel-${i}`}
+              aria-labelledby={`${uid}-tab-${i}`}
+              tabindex="0"
+            >
+              <div class="workflow-main_copy">
+                <div class="workflow-main_text">
+                  <Heading tag="h3" variant="h3" class="workflow-main_title">
+                    {stage.title}
+                  </Heading>
+                  <Paragraph class="color-faded">{stage.text}</Paragraph>
+                </div>
+                <div class="workflow-main_role">
+                  <p class="workflow-main_lead">{stage.lead}</p>
+                  <Paragraph class="color-faded">{stage.role}</Paragraph>
+                </div>
+              </div>
+              {/* The stage's picture. Research shows a network being
+                  explored; the others are empty for now. */}
+              <div class="workflow-main_model" aria-hidden="true" data-model={i}>
+                {i === 0 && <canvas class="workflow-main_scene" />}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+<script>
+  import { gsap } from "@/utils/gsap.ts";
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { networkScene } from "@/utils/network-scene.ts";
+
+  const FADE = "opacity,visibility";
+
+  onPage(() => {
+    const roots = document.querySelectorAll<HTMLElement>(".workflow-main_wrap");
+    if (roots.length === 0) return;
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const ctx = gsap.context(() => {});
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const stops: (() => void)[] = [];
+
+    roots.forEach((root) => {
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>(".workflow-main_tab")];
+      const panels = [...root.querySelectorAll<HTMLElement>(".workflow-main_panel")];
+      if (tabs.length === 0 || tabs.length !== panels.length) return;
+
+      /* Each panel's scene plays only while its tab is open and the folder
+         is on screen. */
+      const scenes = panels.flatMap((panel) => {
+        const canvas = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
+        return canvas ? [{ panel, scene: networkScene(canvas) }] : [];
+      });
+      let onScreen = false;
+      const sync = () =>
+        scenes.forEach(({ panel, scene }) =>
+          onScreen && panel.classList.contains("is-active") ? scene.play() : scene.pause(),
+        );
+      const watch = new IntersectionObserver((entries) => {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        sync();
+      });
+      watch.observe(root.querySelector(".workflow-main_folder") ?? root);
+      stops.push(() => {
+        watch.disconnect();
+        scenes.forEach(({ scene }) => scene.stop());
+      });
+
+      let current = Math.max(
+        0,
+        tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
+      );
+
+      /* On a phone the row of tabs scrolls: brings a tab fully into view,
+         without moving the page. */
+      const row = tabs[0].parentElement;
+      const reveal = (tab: HTMLElement) => {
+        if (!row || row.scrollWidth <= row.clientWidth) return;
+        const left = tab.offsetLeft - row.offsetLeft;
+        const right = left + tab.offsetWidth;
+        if (left < row.scrollLeft) row.scrollTo({ left, behavior: "smooth" });
+        else if (right > row.scrollLeft + row.clientWidth)
+          row.scrollTo({ left: right - row.clientWidth, behavior: "smooth" });
+      };
+
+      /* Opens a stage: its tab joins the panel and its content cross-fades
+         in over the last one's. */
+      const show = (next: number, focus = false) => {
+        const index = (next + tabs.length) % tabs.length;
+        if (focus) tabs[index].focus({ preventScroll: true });
+        reveal(tabs[index]);
+        if (index === current) return;
+        const leaving = panels[current];
+        const entering = panels[index];
+        current = index;
+
+        tabs.forEach((tab, i) => {
+          tab.setAttribute("aria-selected", String(i === index));
+          tab.tabIndex = i === index ? 0 : -1;
+        });
+        leaving.classList.remove("is-active");
+        entering.classList.add("is-active");
+        sync();
+
+        if (reduce.matches) return;
+        ctx.add(() => {
+          gsap.fromTo(
+            leaving,
+            { autoAlpha: 1 },
+            { autoAlpha: 0, duration: 0.2, ease: "power1.out", overwrite: true, clearProps: FADE },
+          );
+          gsap.fromTo(
+            entering,
+            { autoAlpha: 0 },
+            {
+              autoAlpha: 1,
+              duration: 0.4,
+              delay: 0.08,
+              ease: "power1.out",
+              overwrite: true,
+              clearProps: FADE,
+            },
+          );
+        });
+      };
+
+      tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i), { signal }));
+      addEventListener("resize", () => reveal(tabs[current]), { signal });
+      tabs[0].parentElement?.addEventListener(
+        "keydown",
+        (event) => {
+          const moves: Record<string, number> = {
+            ArrowRight: current + 1,
+            ArrowDown: current + 1,
+            ArrowLeft: current - 1,
+            ArrowUp: current - 1,
+            Home: 0,
+            End: tabs.length - 1,
+          };
+          if (!(event.key in moves)) return;
+          event.preventDefault();
+          show(moves[event.key], true);
+        },
+        { signal },
+      );
+    });
+
+    return () => {
+      listeners.abort();
+      ctx.revert();
+      stops.forEach((stop) => stop());
+    };
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    .workflow-main_container {
+      align-items: center;
+      gap: var(--section-space-small);
+      padding-block: var(--section-space-xlarge);
+      & :is(.heading, .text) {
+        margin: 0;
+      }
+    }
+
+    /* Two lines, as drawn: the first needs a hair more than Figma's 665px
+       box. */
+    .workflow-main_heading {
+      max-width: 43rem;
+      text-align: center;
+    }
+
+    /* ---------- Folder ---------- */
+
+    .workflow-main_folder {
+      width: 100%;
+      max-width: 72rem;
+    }
+
+    /* The tabs, then dashed rule to the folder's right edge. Each tab draws
+       its own edges: top and right, the first its left too, and a bottom
+       unless it is open, so the open one runs on into the panel. */
+    .workflow-main_bar {
+      display: flex;
+    }
+
+    .workflow-main_tabs {
+      display: flex;
+      flex: 0 1 auto;
+      min-width: 0;
+      /* Too many for a phone: the row scrolls. */
+      overflow-x: auto;
+      scrollbar-width: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    .workflow-main_rest {
+      flex: 1 0 var(--space-5);
+    }
+
+    .workflow-main_tab {
+      --_dash-top: var(--border-width);
+      --_dash-right: var(--border-width);
+      --_dash-bottom: var(--border-width);
+      flex: none;
+      display: flex;
+      align-items: center;
+      height: 4.5rem;
+      padding: 0 3.5rem;
+      background-color: var(--background);
+      color: color-mix(in srgb, var(--text) 40%, transparent);
+      border: 0;
+      font: inherit;
+      font-size: var(--text-main);
+      line-height: 1.5;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--hover-duration) var(--hover-ease);
+
+      &:first-child {
+        --_dash-left: var(--border-width);
+      }
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text);
+        }
+      }
+      &[aria-selected="true"] {
+        --_dash-bottom: 0px;
+        background-color: var(--background-2);
+        color: var(--brand-500);
+        cursor: default;
+      }
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--brand-500);
+        outline-offset: calc(var(--focus-width) * -1);
+      }
+      @media (width < 64rem) {
+        padding-inline: var(--space-6);
+      }
+      @media (width < 48rem) {
+        height: 3.5rem;
+        padding-inline: var(--space-4);
+      }
+    }
+
+    /* The panels share one cell, so the folder keeps the tallest one's
+       height and nothing below moves when a tab changes. */
+    .workflow-main_panels {
+      --_dash-left: var(--border-width);
+      --_dash-right: var(--border-width);
+      --_dash-bottom: var(--border-width);
+      display: grid;
+      padding: 3.5rem;
+      background-color: var(--background-2);
+      @media (width < 64rem) {
+        padding: var(--space-7);
+      }
+      @media (width < 48rem) {
+        padding: var(--space-5);
+      }
+    }
+
+    /* Text on the left, the model on the right, as drawn: 341 and 577 of
+       the 1038px inside, 120 apart. Below 64rem the model goes under. */
+    .workflow-main_panel {
+      grid-area: 1 / 1;
+      display: grid;
+      grid-template-columns: minmax(0, 341fr) minmax(0, 577fr);
+      column-gap: calc(120 / 1038 * 100%);
+      &:not(.is-active) {
+        visibility: hidden;
+        opacity: 0;
+      }
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--brand-500);
+        outline-offset: var(--space-3);
+      }
+      @media (width < 64rem) {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--space-8);
+      }
+    }
+
+    /* The title and text at the top, whose expertise it rests on at the
+       bottom. */
+    .workflow-main_copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-8);
+    }
+
+    .workflow-main_text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-7);
+    }
+
+    /* Whose expertise it rests on, and what it adds, 4px apart. */
+    .workflow-main_role {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      /* The design sets these on their full line height, untrimmed. */
+      & :is(p, .text) {
+        --_trim-top: 0.5lh;
+        --_trim-bottom: 0.5lh;
+      }
+    }
+
+    .workflow-main_lead {
+      margin: 0;
+      font-size: var(--text-main);
+      font-weight: 600;
+      line-height: 1.6875;
+    }
+
+    /* The stage's picture, a shade lighter than the panel (#181818 as
+       drawn); empty for the stages without a scene yet. */
+    .workflow-main_model {
+      aspect-ratio: 577 / 464;
+      background-color: color-mix(in srgb, var(--background-2), var(--dark-800) 22%);
+      /* A scene paints its own ground, so its dead pixels show the panel. */
+      &:has(> .workflow-main_scene) {
+        background-color: transparent;
+      }
+    }
+
+    .workflow-main_scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+</style>

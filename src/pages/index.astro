@@ -7,6 +7,7 @@ import SectionProblemsMain from "@/components/Section/SectionProblemsMain.astro"
 import SectionWorksMain from "@/components/Section/SectionWorksMain.astro";
 import SectionServicesMain from "@/components/Section/SectionServicesMain.astro";
 import SectionPricingMain from "@/components/Section/SectionPricingMain.astro";
+import SectionWorkflowMain from "@/components/Section/SectionWorkflowMain.astro";
 import SectionReviewsMain from "@/components/Section/SectionReviewsMain.astro";
 import SectionFaqMain from "@/components/Section/SectionFaqMain.astro";
 import ContentServiceModals from "@/components/Content/ContentServiceModals.astro";
@@ -159,6 +160,42 @@ const loremLong =
         description: "We walk through the product the way its users do, check the data and analytics, hand over a report where every issue comes with its cause, its cost, and a way to fix it.",
         outcomes: ["Interface weak points map", "Issues ranked by impact and effort", "Detailed plan for improvements"],
         illustration: auditTile,
+      },
+    ]}
+  />
+
+  {/* How we work with AI. Research is drafted; the other stages are
+      placeholders. */}
+  <SectionWorkflowMain
+    heading="How we combine human expertise with efficiency of AI tools"
+    stages={[
+      {
+        tab: "Research",
+        title: "Every corner of the niche, mapped",
+        text: "AI studies how your audience behaves and what they expect across the whole niche, not just your three closest competitors. The findings arrive in hours instead of days.",
+        lead: "Designer expertise",
+        role: "Checks every finding against real users and your business goals.",
+      },
+      {
+        tab: "Exploration",
+        title: "Exploration covers more ground",
+        text: "AI drafts directions, references and variations in minutes. The team judges which ones fit the product and the people who use it.",
+        lead: "Designer expertise",
+        role: "Chooses the direction that fits the product and its users.",
+      },
+      {
+        tab: "Design",
+        title: "Craft stays, busywork goes",
+        text: "AI takes on resizing, variants and repeated layout work. Designers spend their time on the decisions that shape the experience.",
+        lead: "Designer expertise",
+        role: "Owns every decision that shapes the experience.",
+      },
+      {
+        tab: "Development",
+        title: "Code ships cleaner, sooner",
+        text: "AI writes boilerplate, tests and documentation. Engineers review every line and own the architecture and the edge cases.",
+        lead: "Developer expertise",
+        role: "Reviews every line and owns the architecture.",
       },
     ]}
   />
