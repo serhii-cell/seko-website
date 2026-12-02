@@ -85,12 +85,11 @@ const {
     return api;
   }
 
-  /* One namespace per event, set up once per visit. */
-  const ready = new Set<string>();
-  function setUp(link: string) {
-    const namespace = link.replace(/[^a-z0-9]+/gi, "-");
-    if (ready.has(namespace)) return namespace;
-    ready.add(namespace);
+  /* A namespace per calendar, so each one reports when it alone is in
+     (the footer's, the Book a Call modal's and the form's share an event). */
+  let count = 0;
+  function setUp(wrap: HTMLElement, link: string) {
+    const namespace = `${link.replace(/[^a-z0-9]+/gi, "-")}-${++count}`;
     const api = cal();
     api("init", namespace, { origin: ORIGIN });
     const scoped = api.ns[namespace];
@@ -104,19 +103,26 @@ const {
     });
     scoped("on", {
       action: "linkReady",
-      callback: () =>
-        document
-          .querySelectorAll<HTMLElement>(`[data-cal-embed="${link}"]`)
-          .forEach((wrap) => (wrap.dataset.calState = "ready")),
+      callback: () => (wrap.dataset.calState = "ready"),
     });
     return namespace;
+  }
+
+  /* Booking details already known, such as the step form's answers, put on
+     the calendar as `data-cal-prefill` JSON before it comes into view. */
+  function prefillOf(wrap: HTMLElement) {
+    try {
+      return JSON.parse(wrap.dataset.calPrefill ?? "{}") as Record<string, string>;
+    } catch {
+      return {};
+    }
   }
 
   function mount(wrap: HTMLElement) {
     const link = wrap.dataset.calEmbed;
     const frame = wrap.querySelector<HTMLElement>("[data-cal-embed-frame]");
     if (!link || !frame || frame.childElementCount) return;
-    const namespace = setUp(link);
+    const namespace = setUp(wrap, link);
     wrap.dataset.calState = "loading";
     cal().ns[namespace]("inline", {
       elementOrSelector: frame,
@@ -127,6 +133,7 @@ const {
         layout: "month_view",
         theme: "dark",
         useSlotsViewOnSmallScreen: "true",
+        ...prefillOf(wrap),
       },
     });
   }
