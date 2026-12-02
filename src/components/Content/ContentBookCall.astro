@@ -1,0 +1,80 @@
+---
+import Modal from "@/components/Interactive/Modal.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import CalEmbed from "@/components/Interactive/CalEmbed.astro";
+import { BOOKING_LINK } from "@/consts.ts";
+
+interface Props {
+  /** Set to `false` to skip rendering this component and its children. */
+  render?: boolean;
+}
+
+const { render = true } = Astro.props;
+---
+
+{
+  /*
+  What every Book a Call opens (`data-modal-open="book-call"`): a card that
+  rises in over a dark backdrop, after Osmo's WhatsApp Modal, holding the
+  booking calendar. Without the script, the buttons still go to the
+  calendar in the footer.
+*/
+}
+{
+  render && (
+    <Modal id="book-call" label="Book a call" class="book-call theme-dark">
+      <div class="book-call_head dashed dashed-bottom">
+        <Heading tag="h2" variant="h4" class="book-call_heading">
+          Book a call
+        </Heading>
+        <p class="book-call_text">
+          Pick a time that suits you for a 30-minute call about your product.
+        </p>
+      </div>
+      <CalEmbed link={BOOKING_LINK} class="book-call_calendar" />
+    </Modal>
+  )
+}
+
+<style is:global>
+  @layer components {
+    /* Osmo's timing: the card rises a quarter of its height on its ease. */
+    .modal_wrap.book-call {
+      --open-duration: 0.6s;
+      --open-ease: cubic-bezier(0.625, 0.05, 0, 1);
+      --_from: 0 25%;
+      --_backdrop: color-mix(in srgb, var(--dark-950) 70%, transparent);
+
+      & .modal_content {
+        max-width: 36rem;
+        border-radius: 0.125rem;
+      }
+
+      /* Square, as the site's corners are. */
+      & .modal_close {
+        border-radius: 0.125rem;
+      }
+    }
+
+    .book-call_head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-3);
+      margin-bottom: var(--space-6);
+      padding-bottom: var(--space-6);
+      text-align: center;
+    }
+
+    .book-call_heading {
+      margin: 0;
+    }
+
+    .book-call_text {
+      max-width: 24rem;
+      margin: 0;
+      color: color-mix(in lab, var(--text) 60%, transparent);
+      font-size: var(--text-main);
+    }
+  }
+</style>

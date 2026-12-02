@@ -52,7 +52,13 @@ const socials: { label: string; href?: string }[] = [
             />
           </a>
           <div class="nav_call" data-step="3">
-            <Button element="link" href="#contact" size="medium" data-intro>
+            <Button
+              element="link"
+              href="#contact"
+              size="medium"
+              data-modal-open="book-call"
+              data-intro
+            >
               Book a Call
             </Button>
           </div>
@@ -104,6 +110,7 @@ const socials: { label: string; href?: string }[] = [
               href="#contact"
               size="medium"
               class="nav_button"
+              data-modal-open="book-call"
               data-intro
             >
               Book a Call

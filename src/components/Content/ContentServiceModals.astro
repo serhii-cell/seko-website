@@ -318,6 +318,7 @@ const ANSWER =
               href="#contact"
               class="service-modal_cta"
               data-modal-close
+              data-modal-open="book-call"
             >
               Book a Call
             </Button>
@@ -391,6 +392,7 @@ const ANSWER =
                       size="medium"
                       class="service-modal_card-button"
                       data-modal-close
+                      data-modal-open="book-call"
                     >
                       Book a Call
                     </Button>
@@ -400,7 +402,12 @@ const ANSWER =
             </ul>
           </div>
           {!service.cardButtons && (
-            <Button element="link" href="#contact" data-modal-close>
+            <Button
+              element="link"
+              href="#contact"
+              data-modal-close
+              data-modal-open="book-call"
+            >
               Book a Call
             </Button>
           )}

@@ -27,6 +27,8 @@ const {
 } = Astro.props;
 
 const content = await slotContent(Astro.slots);
+/* Shown under the thank-you once it has sent. */
+const sent = await slotContent(Astro.slots, "sent");
 ---
 
 {
@@ -50,6 +52,11 @@ const content = await slotContent(Astro.slots);
       <p class="form_note form_note-sent text-style-main" role="status">
         {successMessage}
       </p>
+      {sent && (
+        <div class="form_sent">
+          <Fragment set:html={sent} />
+        </div>
+      )}
       <p class="form_note form_note-failed text-style-main" role="alert">
         {errorMessage}
       </p>
@@ -147,6 +154,13 @@ const content = await slotContent(Astro.slots);
         display: none;
       }
       & .form_note-sent {
+        display: block;
+      }
+    }
+
+    .form_sent {
+      display: none;
+      .form_wrap[data-state="sent"] & {
         display: block;
       }
     }
