@@ -328,3 +328,13 @@ main > .section:last-child {
     );
   }
 }
+
+/* A hatched block whose lines slide in (src/utils/hatch-in.ts): they reach
+   2rem past both sides and are clipped back to the block wherever they have
+   slid to, so the block never shows a gap. */
+.hatched.hatch-in::before {
+  inset-inline: -2rem;
+  translate: var(--_hatch-x, 0rem) 0;
+  opacity: var(--_hatch-alpha, 1);
+  clip-path: inset(0 calc(2rem + var(--_hatch-x, 0rem)) 0 calc(2rem - var(--_hatch-x, 0rem)));
+}

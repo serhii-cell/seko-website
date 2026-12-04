@@ -2,6 +2,7 @@
 import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
+import expert from "@/assets/home/workflow/expert.svg?raw";
 
 type Stage = {
   /** The tab's label. */
@@ -10,8 +11,8 @@ type Stage = {
   title: string;
   /** What AI takes on in this stage, and what the team does with it. */
   text: string;
-  /** Whose expertise the stage rests on, bold at the bottom ("Designer
-      expertise"). */
+  /** Whose expertise the stage rests on, bold at the bottom ("Designer",
+      "Developer"). */
   lead: string;
   /** One short sentence under it: what that expertise adds. */
   role: string;
@@ -27,7 +28,14 @@ interface Props {
 }
 
 const { render = true, heading, stages = [] } = Astro.props;
+/* Each stage's scene, by its place: Research, then Exploration. */
+const SCENES = ["network", "belt"];
 const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
+
+/* On a phone the tabs share the row by their labels' length rather than
+   equally, so long names like "Development" still fit: each tab's share of
+   what is left after the padding. */
+const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 ---
 
 {
@@ -43,30 +51,31 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
         {heading}
       </Heading>
 
-      {/* A folder: tabs along the top, the open one joined to the panel
-          below it. */}
-      <div class="workflow-main_folder">
-        <div class="workflow-main_bar">
-          <div
-            class="workflow-main_tabs"
-            role="tablist"
-            aria-label="How we work, stage by stage"
-          >
-            {stages.map((stage, i) => (
-              <button
-                class="workflow-main_tab dashed"
-                type="button"
-                role="tab"
-                id={`${uid}-tab-${i}`}
-                aria-controls={`${uid}-panel-${i}`}
-                aria-selected={i === 0 ? "true" : "false"}
-                tabindex={i === 0 ? 0 : -1}
-              >
-                {stage.tab}
-              </button>
-            ))}
-          </div>
-          <span class="workflow-main_rest dashed dashed-bottom" aria-hidden="true" />
+      {/* A folder: tabs across the top, the open one joined to the
+          panel below it. The interaction follows Osmo's Folder Tabs: a tab
+          not open lifts a little under the cursor; opening one brings its
+          text in line by line and opens its picture out. */}
+      <div class="workflow-main_folder" data-reveal="own">
+        <div
+          class="workflow-main_tabs dashed dashed-bottom"
+          role="tablist"
+          aria-label="How we work, stage by stage"
+          style={`--tab-count: ${stages.length}`}
+        >
+          {stages.map((stage, i) => (
+            <button
+              class="workflow-main_tab dashed"
+              type="button"
+              role="tab"
+              id={`${uid}-tab-${i}`}
+              aria-controls={`${uid}-panel-${i}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+              style={`--tab-share: ${(stage.tab.length / total).toFixed(4)}`}
+            >
+              <span class="workflow-main_tab-label">{stage.tab}</span>
+            </button>
+          ))}
         </div>
 
         <div class="workflow-main_panels dashed">
@@ -77,23 +86,36 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
               id={`${uid}-panel-${i}`}
               aria-labelledby={`${uid}-tab-${i}`}
               tabindex="0"
+              inert={i !== 0}
             >
               <div class="workflow-main_copy">
                 <div class="workflow-main_text">
-                  <Heading tag="h3" variant="h3" class="workflow-main_title">
+                  <Heading tag="h3" variant="h3" class="workflow-main_title" data-reveal-lines>
                     {stage.title}
                   </Heading>
-                  <Paragraph class="color-faded">{stage.text}</Paragraph>
+                  <Paragraph class="color-faded" data-reveal-lines>
+                    {stage.text}
+                  </Paragraph>
                 </div>
-                <div class="workflow-main_role">
-                  <p class="workflow-main_lead">{stage.lead}</p>
-                  <Paragraph class="color-faded">{stage.role}</Paragraph>
+                {/* Whose expertise: under a dashed line, the person from
+                    Problem 2 in dark grey beside it. */}
+                <div class="workflow-main_role dashed">
+                  <div class="workflow-main_icon" aria-hidden="true" set:html={expert} />
+                  <div class="workflow-main_role-text">
+                    <p class="workflow-main_lead" data-reveal-lines>
+                      {stage.lead}
+                    </p>
+                    <Paragraph variant="small" class="color-faded" data-reveal-lines>
+                      {stage.role}
+                    </Paragraph>
+                  </div>
                 </div>
               </div>
               {/* The stage's picture. Research shows a network being
-                  explored; the others are empty for now. */}
+                  explored, Exploration a belt turning out one shape after
+                  another; the others are empty for now. */}
               <div class="workflow-main_model" aria-hidden="true" data-model={i}>
-                {i === 0 && <canvas class="workflow-main_scene" />}
+                {SCENES[i] && <canvas class="workflow-main_scene" data-scene={SCENES[i]} />}
               </div>
             </div>
           ))}
@@ -104,11 +126,12 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 <script>
-  import { gsap } from "@/utils/gsap.ts";
+  import { gsap, SplitText } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
   import { networkScene } from "@/utils/network-scene.ts";
+  import { beltScene } from "@/utils/belt-scene.ts";
 
-  const FADE = "opacity,visibility";
+  const SCENES = { network: networkScene, belt: beltScene };
 
   onPage(() => {
     const roots = document.querySelectorAll<HTMLElement>(".workflow-main_wrap");
@@ -116,97 +139,96 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
 
     const listeners = new AbortController();
     const { signal } = listeners;
-    const ctx = gsap.context(() => {});
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-
     const stops: (() => void)[] = [];
 
     roots.forEach((root) => {
+      const folder = root.querySelector<HTMLElement>(".workflow-main_folder");
       const tabs = [...root.querySelectorAll<HTMLButtonElement>(".workflow-main_tab")];
       const panels = [...root.querySelectorAll<HTMLElement>(".workflow-main_panel")];
-      if (tabs.length === 0 || tabs.length !== panels.length) return;
+      if (!folder || tabs.length === 0 || tabs.length !== panels.length) return;
 
-      /* Each panel's scene plays only while its tab is open and the folder
-         is on screen. */
-      const scenes = panels.flatMap((panel) => {
-        const canvas = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
-        return canvas ? [{ panel, scene: networkScene(canvas) }] : [];
-      });
-      let onScreen = false;
-      const sync = () =>
-        scenes.forEach(({ panel, scene }) =>
-          onScreen && panel.classList.contains("is-active") ? scene.play() : scene.pause(),
-        );
-      const watch = new IntersectionObserver((entries) => {
-        onScreen = entries[entries.length - 1].isIntersecting;
-        sync();
-      });
-      watch.observe(root.querySelector(".workflow-main_folder") ?? root);
-      stops.push(() => {
-        watch.disconnect();
-        scenes.forEach(({ scene }) => scene.stop());
-      });
+      /* Every line of text in each panel, split once and re-split when the
+         width changes. */
+      const splits = panels.map((panel) =>
+        [...panel.querySelectorAll<HTMLElement>("[data-reveal-lines]")].map((element) =>
+          SplitText.create(element, { type: "lines", autoSplit: true }),
+        ),
+      );
+      const models = panels.map((panel) => panel.querySelector<HTMLElement>(".workflow-main_model"));
 
       let current = Math.max(
         0,
         tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
       );
+      let playing: gsap.core.Timeline | null = null;
 
-      /* On a phone the row of tabs scrolls: brings a tab fully into view,
-         without moving the page. */
-      const row = tabs[0].parentElement;
-      const reveal = (tab: HTMLElement) => {
-        if (!row || row.scrollWidth <= row.clientWidth) return;
-        const left = tab.offsetLeft - row.offsetLeft;
-        const right = left + tab.offsetWidth;
-        if (left < row.scrollLeft) row.scrollTo({ left, behavior: "smooth" });
-        else if (right > row.scrollLeft + row.clientWidth)
-          row.scrollTo({ left: right - row.clientWidth, behavior: "smooth" });
+      /* Each panel's scene plays only while its tab is open and the folder
+         is on screen. */
+      const scenes = panels.flatMap((panel, index) => {
+        const canvas = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
+        const make = SCENES[canvas?.dataset.scene as keyof typeof SCENES];
+        return canvas && make ? [{ index, scene: make(canvas) }] : [];
+      });
+      let onScreen = false;
+      const sync = () =>
+        scenes.forEach(({ index, scene }) =>
+          onScreen && index === current ? scene.play() : scene.pause(),
+        );
+
+      /* As Osmo's folders do: the text rises in line by line and the
+         picture opens out from a slightly smaller frame, the scene inside
+         settling from a little larger. */
+      const reveal = (index: number) => {
+        const lines = splits[index].flatMap((split) => split.lines);
+        const model = models[index];
+        const inner = model?.firstElementChild ?? null;
+        const tl = gsap.timeline();
+        tl.fromTo(
+          lines,
+          { autoAlpha: 0, yPercent: 50 },
+          { autoAlpha: 1, yPercent: 0, duration: 0.5, ease: "power3.out", stagger: 0.05 },
+        );
+        if (model) {
+          tl.fromTo(
+            model,
+            { clipPath: "inset(8%)" },
+            { clipPath: "inset(0%)", duration: 0.8, ease: "expo.out", clearProps: "clipPath" },
+            0,
+          );
+        }
+        if (inner) {
+          tl.fromTo(
+            inner,
+            { scale: 1.2 },
+            { scale: 1, duration: 1, ease: "expo.out", clearProps: "transform" },
+            "<",
+          );
+        }
+        return tl;
       };
 
-      /* Opens a stage: its tab joins the panel and its content cross-fades
-         in over the last one's. */
+      /* Opens a stage: its tab joins the panel, the last panel goes and the
+         new one reveals. */
       const show = (next: number, focus = false) => {
         const index = (next + tabs.length) % tabs.length;
-        if (focus) tabs[index].focus({ preventScroll: true });
-        reveal(tabs[index]);
+        if (focus) tabs[index].focus();
         if (index === current) return;
-        const leaving = panels[current];
-        const entering = panels[index];
+        if (playing) playing.progress(1).kill();
+        panels[current].classList.remove("is-active");
+        panels[current].inert = true;
         current = index;
-
         tabs.forEach((tab, i) => {
           tab.setAttribute("aria-selected", String(i === index));
           tab.tabIndex = i === index ? 0 : -1;
         });
-        leaving.classList.remove("is-active");
-        entering.classList.add("is-active");
+        panels[index].classList.add("is-active");
+        panels[index].inert = false;
         sync();
-
-        if (reduce.matches) return;
-        ctx.add(() => {
-          gsap.fromTo(
-            leaving,
-            { autoAlpha: 1 },
-            { autoAlpha: 0, duration: 0.2, ease: "power1.out", overwrite: true, clearProps: FADE },
-          );
-          gsap.fromTo(
-            entering,
-            { autoAlpha: 0 },
-            {
-              autoAlpha: 1,
-              duration: 0.4,
-              delay: 0.08,
-              ease: "power1.out",
-              overwrite: true,
-              clearProps: FADE,
-            },
-          );
-        });
+        if (!reduce.matches) playing = reveal(index);
       };
 
       tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i), { signal }));
-      addEventListener("resize", () => reveal(tabs[current]), { signal });
       tabs[0].parentElement?.addEventListener(
         "keydown",
         (event) => {
@@ -224,11 +246,35 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
         },
         { signal },
       );
+
+      /* The first time the folder comes into view, the open panel reveals
+         the same way. */
+      let revealed = reduce.matches;
+      if (!revealed) gsap.set(splits[current].flatMap((split) => split.lines), { autoAlpha: 0 });
+      const watch = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          onScreen = entry.isIntersecting;
+          sync();
+          if (onScreen && !revealed && entry.intersectionRatio > 0.25) {
+            revealed = true;
+            playing = reveal(current);
+          }
+        },
+        { threshold: [0, 0.25, 0.5] },
+      );
+      watch.observe(folder);
+
+      stops.push(() => {
+        watch.disconnect();
+        playing?.kill();
+        scenes.forEach(({ scene }) => scene.stop());
+        splits.flat().forEach((split) => split.revert());
+      });
     });
 
     return () => {
       listeners.abort();
-      ctx.revert();
       stops.forEach((stop) => stop());
     };
   });
@@ -254,63 +300,86 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
 
     /* ---------- Folder ---------- */
 
+    /* `--_pad` is the panel's inner padding; `--tab-gap` is the space
+       between tabs and `--tab-inset` from the folder's ends to the first
+       and last. */
     .workflow-main_folder {
+      --tab-height: 4.5rem;
+      --tab-lift: 0.5rem;
+      --tab-pad: 1.25rem;
+      --tab-gap: 0.5rem;
+      --tab-inset: var(--space-5);
+      --_pad: 3.5rem;
       width: 100%;
       max-width: 72rem;
-    }
-
-    /* The tabs, then dashed rule to the folder's right edge. Each tab draws
-       its own edges: top and right, the first its left too, and a bottom
-       unless it is open, so the open one runs on into the panel. */
-    .workflow-main_bar {
-      display: flex;
-    }
-
-    .workflow-main_tabs {
-      display: flex;
-      flex: 0 1 auto;
-      min-width: 0;
-      /* Too many for a phone: the row scrolls. */
-      overflow-x: auto;
-      scrollbar-width: none;
-      &::-webkit-scrollbar {
-        display: none;
+      @media (width < 64rem) {
+        --_pad: var(--space-7);
+        --tab-pad: 0.75rem;
+      }
+      @media (width < 48rem) {
+        --tab-height: 3.5rem;
+        --tab-pad: 0.375rem;
+        /* Phones: tight, so every label still fits. */
+        --tab-gap: 0.25rem;
+        --tab-inset: 0.25rem;
+        --_pad: var(--space-5);
+      }
+      @media (width < 21rem) {
+        --tab-pad: 0.25rem;
       }
     }
 
-    .workflow-main_rest {
-      flex: 1 0 var(--space-5);
+    /* The tabs share the folder's width equally, a little apart and set
+       well in from its ends, standing on its top line (the row's dashed bottom),
+       which runs under them all; there is room above for one to lift
+       into. */
+    .workflow-main_tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--tab-gap);
+      height: calc(var(--tab-height) + var(--tab-lift));
+      padding-inline: var(--tab-inset);
     }
 
+    /* Each tab draws its top and sides; the folder's top line runs beneath,
+       and the open tab's fill hides it there, so it runs on into the
+       panel. */
     .workflow-main_tab {
       --_dash-top: var(--border-width);
       --_dash-right: var(--border-width);
-      --_dash-bottom: var(--border-width);
-      flex: none;
+      --_dash-left: var(--border-width);
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       align-items: center;
-      height: 4.5rem;
-      padding: 0 3.5rem;
-      background-color: var(--background);
+      justify-content: center;
+      height: var(--tab-height);
+      padding: 0 var(--tab-pad);
+      background-color: transparent;
       color: color-mix(in srgb, var(--text) 40%, transparent);
       border: 0;
       font: inherit;
       font-size: var(--text-main);
       line-height: 1.5;
+      text-align: center;
       white-space: nowrap;
       cursor: pointer;
-      transition: color var(--hover-duration) var(--hover-ease);
+      transition:
+        height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+        color var(--hover-duration) var(--hover-ease);
 
-      &:first-child {
-        --_dash-left: var(--border-width);
-      }
+      /* A tab not open lifts a little under the cursor or the keyboard,
+         growing up from the line it stands on. */
       @media (hover: hover) {
-        &:hover {
+        &[aria-selected="false"]:hover {
+          height: calc(var(--tab-height) + var(--tab-lift));
           color: var(--text);
         }
       }
+      &[aria-selected="false"]:focus-visible {
+        height: calc(var(--tab-height) + var(--tab-lift));
+      }
       &[aria-selected="true"] {
-        --_dash-bottom: 0px;
         background-color: var(--background-2);
         color: var(--brand-500);
         cursor: default;
@@ -319,13 +388,30 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
         outline: var(--focus-width) solid var(--brand-500);
         outline-offset: calc(var(--focus-width) * -1);
       }
-      @media (width < 64rem) {
-        padding-inline: var(--space-6);
+      @media (prefers-reduced-motion: reduce) {
+        transition: color var(--hover-duration) var(--hover-ease);
       }
+      /* On a phone each tab takes its label's share of the row. */
       @media (width < 48rem) {
-        height: 3.5rem;
-        padding-inline: var(--space-4);
+        flex: 0 0 auto;
+        width: calc(
+          2 * var(--tab-pad) + var(--tab-share, 0.25) *
+            (100% - var(--tab-count, 4) * 2 * var(--tab-pad) - (var(--tab-count, 4) - 1) * var(--tab-gap))
+        );
+        font-size: 0.75rem;
       }
+      @media (width < 24rem) {
+        font-size: 0.6875rem;
+      }
+      @media (width < 21rem) {
+        font-size: 0.625rem;
+      }
+    }
+
+    .workflow-main_tab-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* The panels share one cell, so the folder keeps the tallest one's
@@ -335,26 +421,20 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
       --_dash-right: var(--border-width);
       --_dash-bottom: var(--border-width);
       display: grid;
-      padding: 3.5rem;
+      padding: var(--_pad);
       background-color: var(--background-2);
-      @media (width < 64rem) {
-        padding: var(--space-7);
-      }
-      @media (width < 48rem) {
-        padding: var(--space-5);
-      }
     }
 
-    /* Text on the left, the model on the right, as drawn: 341 and 577 of
-       the 1038px inside, 120 apart. Below 64rem the model goes under. */
+    /* Text on the left, the model on the right, as drawn: 400 and 558 of
+       the 1038px inside, 80 apart. Below 64rem they stack, the model on
+       top. */
     .workflow-main_panel {
       grid-area: 1 / 1;
       display: grid;
-      grid-template-columns: minmax(0, 341fr) minmax(0, 577fr);
-      column-gap: calc(120 / 1038 * 100%);
+      grid-template-columns: minmax(0, 400fr) minmax(0, 558fr);
+      column-gap: calc(80 / 1038 * 100%);
       &:not(.is-active) {
         visibility: hidden;
-        opacity: 0;
       }
       &:focus-visible {
         outline: var(--focus-width) solid var(--brand-500);
@@ -381,11 +461,51 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
       gap: var(--space-7);
     }
 
-    /* Whose expertise it rests on, and what it adds, 4px apart. */
+    /* A dashed line, then the person and whose expertise it rests on,
+       32px under it, 24px apart and set from the top. */
     .workflow-main_role {
+      --_dash-top: var(--border-width);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-4);
+      padding-top: var(--space-5);
+    }
+
+    /* The person from Problem 2, in dark grey, barely there, so it does not
+       pull the eye from the text. */
+    .workflow-main_icon {
+      --_face: var(--dark-750);
+      --_side: var(--dark-700);
+      flex: none;
+      display: flex;
+      /* A hair lower than the text's top, as drawn. */
+      padding-top: 2px;
+      & svg {
+        width: auto;
+        height: 2.5rem;
+        overflow: visible;
+      }
+      & .face {
+        fill: var(--_face);
+        stroke: var(--_side);
+        stroke-width: 0.6;
+      }
+      /* The sides are many thin slices; a hairline of their own colour
+         closes the seams between them. */
+      & .side {
+        fill: var(--_side);
+        stroke: var(--_side);
+        stroke-width: 0.4;
+      }
+    }
+
+    /* Whose expertise, and what it adds, 1px apart. */
+    .workflow-main_role-text {
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 1px;
       /* The design sets these on their full line height, untrimmed. */
       & :is(p, .text) {
         --_trim-top: 0.5lh;
@@ -403,8 +523,12 @@ const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
     /* The stage's picture, a shade lighter than the panel (#181818 as
        drawn); empty for the stages without a scene yet. */
     .workflow-main_model {
-      aspect-ratio: 577 / 464;
+      aspect-ratio: 558 / 464;
+      overflow: hidden;
       background-color: color-mix(in srgb, var(--background-2), var(--dark-800) 22%);
+      @media (width < 64rem) {
+        order: -1;
+      }
       /* A scene paints its own ground, so its dead pixels show the panel. */
       &:has(> .workflow-main_scene) {
         background-color: transparent;

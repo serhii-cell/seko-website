@@ -50,7 +50,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       theme="dark"
       frame
       class="services-main_wrap dashed dashed-bottom"
-      containerClass="services-main_container hatched"
+      containerClass="services-main_container hatched hatch-in"
     >
       <div class="services-main_intro">
         <div class="services-main_title">
@@ -182,6 +182,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { hatchIn } from "@/utils/hatch-in.ts";
   import { dissolveCards } from "@/utils/dissolve.ts";
   import { createLines, type Lines } from "@/utils/lines.ts";
 
@@ -215,6 +216,16 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
     const gap = Math.max(MIN_GAP, (room - height) / 2);
     return { gap, top: innerHeight - gap - height };
   }
+
+  /* The section's hatching comes in as the stats band's and the chart's
+     do, as its top comes into view. */
+  onPage(() => {
+    if (document.documentElement.classList.contains("stacki-designer")) return;
+    const stops = gsap.utils
+      .toArray<HTMLElement>(".services-main_container.hatch-in")
+      .map((container) => hatchIn(container));
+    return () => stops.forEach((stop) => stop());
+  });
 
   onPage(() => {
     const decks = document.querySelectorAll<HTMLElement>(".services-main_deck");
@@ -401,22 +412,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       );
       document.documentElement.addEventListener("pointerleave", () => lean(0, 0), { signal });
 
-      /* The glow on the front card's border follows the cursor. */
-      deck.addEventListener(
-        "pointermove",
-        (event) => {
-          if (event.pointerType !== "mouse" || moving) return;
-          const card = (event.target as Element).closest<HTMLElement>(CARD);
-          const bg = card?.querySelector(".services-main_bg");
-          if (!card || !bg || posOf(card) !== 0) return;
-          const box = bg.getBoundingClientRect();
-          /* In the card's own px: the deck may be scaled down to fit. */
-          const scale = box.width / (bg as HTMLElement).offsetWidth || 1;
-          card.style.setProperty("--_glow-x", `${(event.clientX - box.left) / scale}px`);
-          card.style.setProperty("--_glow-y", `${(event.clientY - box.top) / scale}px`);
-        },
-        { signal },
-      );
 
       /* From 48rem up, with motion, the section holds with its title, figures
          and deck centred under the nav, and scrolling drops the front card down
@@ -783,26 +778,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       border-radius: var(--_radius);
       pointer-events: none;
       transition: background-color var(--hover-duration) var(--hover-ease);
-
-      /* The 1px border, lit by an accent glow around the cursor. */
-      &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        padding: var(--border-width);
-        border-radius: inherit;
-        background: radial-gradient(
-          62.5% 31.25% at var(--_glow-x, -12.5%) var(--_glow-y, 50%),
-          var(--brand-500),
-          color-mix(in srgb, var(--brand-500) 35%, transparent) 45%,
-          var(--stroke)
-        );
-        mask:
-          linear-gradient(#000 0 0) content-box exclude,
-          linear-gradient(#000 0 0);
-        opacity: 0;
-        transition: opacity var(--_time) var(--_ease);
-      }
     }
 
     .services-main_body {
@@ -979,9 +954,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
     .services-main_deck:not(.is-moving) .services-main_card[data-pos="0"] {
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          & .services-main_bg::after {
-            opacity: 1;
-          }
           & .services-main_expand {
             background-color: var(--brand-500);
             color: var(--brand-text);
