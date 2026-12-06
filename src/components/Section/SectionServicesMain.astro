@@ -20,8 +20,17 @@ type Service = {
   description: string;
   /** The outcome tags. */
   outcomes: string[];
-  /** The 120 × 120 illustration tile. */
-  illustration: ImageMetadata;
+  /** The 120 × 120 illustration tile: SVG markup (imported `?raw`), drawn
+      inline so its glow can come on. */
+  illustration: string;
+  /**
+   * What glows, by the id of an element in the tile: `light` for a light
+   * shape already drawn in the tile (the box's), or `beam` for a green
+   * face (the screen, the lens) that sends out light the same way: the
+   * face's outline swept `toward` the viewer ([x, y] in the tile's units)
+   * and filled with a green that fades out along it.
+   */
+  glow?: { light?: string; beam?: string; toward?: [number, number] };
 };
 
 interface Props {
@@ -41,6 +50,87 @@ interface Props {
 }
 
 const { render = true, label, heading, stats = [], services = [] } = Astro.props;
+
+/* A face's outline, from its path (absolute M, L, H and V, as Figma
+   writes them). */
+function outline(d: string) {
+  const points: [number, number][] = [];
+  let x = 0;
+  let y = 0;
+  for (const [, command, args] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
+    const n = args.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if (command === "M" || command === "L")
+      for (let i = 0; i + 1 < n.length; i += 2) points.push([(x = n[i]), (y = n[i + 1])]);
+    else if (command === "H") n.forEach((v) => points.push([(x = v), y]));
+    else if (command === "V") n.forEach((v) => points.push([x, (y = v)]));
+  }
+  return points;
+}
+
+/* The convex hull of points (monotone chain). */
+function hull(points: [number, number][]) {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+
+const round = (v: number) => Math.round(v * 100) / 100;
+
+/* A tile made ready to draw inline: its ids prefixed with the card's own
+   key, so the three tiles' gradients and clips don't share names on the
+   page, and its glow marked (`services-main_glow`), so the script can bring
+   it on as the card comes forward. A beam is drawn as the box's light is:
+   the face swept toward the viewer, a flat shape filled with green that
+   fades out from the face, with the face itself cut out of it, so the
+   light shows past its edges and the face stays as drawn. */
+function tile(svg: string, key: string, glow: Service["glow"] = {}) {
+  const id = (name: string) => `${key}-${name.replace(/\s+/g, "_")}`;
+  let out = svg
+    .replace(/\sid="([^"]+)"/g, (_, name: string) => ` id="${id(name)}"`)
+    .replace(/url\(#([^)]+)\)/g, (_, name: string) => `url(#${id(name)})`)
+    .replace(/<svg\b/, '<svg class="services-main_tile" aria-hidden="true" focusable="false"');
+  if (glow.light) {
+    out = out.replace(`id="${id(glow.light)}"`, `id="${id(glow.light)}" class="services-main_glow is-light"`);
+  }
+  if (glow.beam && glow.toward) {
+    const from = out.indexOf(`id="${id(glow.beam)}"`);
+    const d = /\sd="([^"]+)"/.exec(out.slice(from))?.[1];
+    if (from >= 0 && d) {
+      const face = outline(d);
+      const [dx, dy] = glow.toward;
+      const shape = hull([...face, ...face.map(([x, y]) => [x + dx, y + dy] as [number, number])]);
+      /* The fade runs along the sweep, from the face's nearest point to
+         the far end of the beam, as the box's runs from its floor up. */
+      const length = Math.hypot(dx, dy);
+      const [ux, uy] = [dx / length, dy / length];
+      const along = face.map(([x, y]) => x * ux + y * uy);
+      const [cx, cy] = face.reduce(([sx, sy], [x, y]) => [sx + x / face.length, sy + y / face.length], [0, 0]);
+      const mid = cx * ux + cy * uy;
+      const near = Math.min(...along) - mid;
+      const far = Math.max(...along) - mid + length;
+      const fade = `${key}-beam`;
+      const path = `M${shape.map(([x, y]) => `${round(x)} ${round(y)}`).join("L")}Z ${d}`;
+      const beam = `<path class="services-main_glow is-beam" data-fade="${fade}" fill-rule="evenodd" d="${path}" fill="url(#${fade})"/>`;
+      const gradient = `<linearGradient id="${fade}" gradientUnits="userSpaceOnUse" x1="${round(cx + near * ux)}" y1="${round(cy + near * uy)}" x2="${round(cx + far * ux)}" y2="${round(cy + far * uy)}">
+<stop stop-color="#7BD52D" stop-opacity="0.55"/><stop offset="1" stop-color="#7BD52D" stop-opacity="0"/>
+</linearGradient>`;
+      const at = out.lastIndexOf("<defs>");
+      const close = out.lastIndexOf("</g>", at);
+      out = out.slice(0, close) + beam + out.slice(close, at) + "<defs>" + gradient + out.slice(at + 6);
+    }
+  }
+  return out;
+}
 ---
 
 {
@@ -50,7 +140,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       theme="dark"
       frame
       class="services-main_wrap dashed dashed-bottom"
-      containerClass="services-main_container hatched"
+      containerClass="services-main_container hatched hatch-in"
     >
       <div class="services-main_intro">
         <div class="services-main_title">
@@ -102,15 +192,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
               <div class="services-main_body" inert={index !== 0}>
                 <div class="services-main_header">
                   <div class="services-main_name">
-                    <img
-                      class="services-main_tile"
-                      src={service.illustration.src}
-                      width="120"
-                      height="120"
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    <Fragment set:html={tile(service.illustration, `tile-${index}`, service.glow)} />
                     <Heading
                       tag="h3"
                       class="services-main_card-title"
@@ -182,8 +264,9 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { hatchIn } from "@/utils/hatch-in.ts";
   import { dissolveCards } from "@/utils/dissolve.ts";
-  import { createLines, type Lines } from "@/utils/lines.ts";
+  import { createLines } from "@/utils/lines.ts";
 
   const CARD = ".services-main_card";
   /* Seconds the deck takes to catch up with the scroll: small, so it
@@ -216,6 +299,16 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
     return { gap, top: innerHeight - gap - height };
   }
 
+  /* The section's hatching comes in as the stats band's and the chart's
+     do, as its top comes into view. */
+  onPage(() => {
+    if (document.documentElement.classList.contains("stacki-designer")) return;
+    const stops = gsap.utils
+      .toArray<HTMLElement>(".services-main_container.hatch-in")
+      .map((container) => hatchIn(container));
+    return () => stops.forEach((stop) => stop());
+  });
+
   onPage(() => {
     const decks = document.querySelectorAll<HTMLElement>(".services-main_deck");
     if (decks.length === 0) return;
@@ -225,6 +318,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
     const ctx = gsap.context(() => {});
     const mm = gsap.matchMedia();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const unglow: (() => void)[] = [];
 
     decks.forEach((deck) => {
       const cards = gsap.utils.toArray<HTMLElement>(CARD, deck);
@@ -237,6 +331,8 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       let scrolled: { trigger: ScrollTrigger; order: HTMLElement[]; length: number } | null = null;
       /* A card asked for from the keyboard, to focus once it is in front. */
       let pending: HTMLElement | null = null;
+      /* Brings the front card's glow on (set below). */
+      let light = () => {};
 
       /* Only the front card can be used: the rest are inert, and its
          whole surface opens its modal. */
@@ -254,7 +350,80 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
           if (front && focus)
             card.querySelector<HTMLElement>(".services-main_expand")?.focus();
         });
+        light();
       };
+
+      /* Each card's glow (the monitor's halo, the box's light, the lens's
+         halo) comes on as the card comes to the front: the first one's as
+         the deck comes into view. A card that goes back behind loses its
+         glow, to come on again when it comes forward; those that have
+         dropped out keep theirs. With reduced motion they simply show. */
+      if (!reduced.matches) {
+        const glows = cards.map((card) => card.querySelector<SVGElement>(".services-main_glow"));
+        const lit = new Set<HTMLElement>();
+        let awake = false;
+        gsap.set(glows.filter(Boolean), { opacity: 0 });
+        light = () => {
+          if (!awake) return;
+          cards.forEach((card, i) => {
+            const glow = glows[i];
+            if (!glow) return;
+            const pos = posOf(card);
+            if (pos === 0 && !lit.has(card)) {
+              lit.add(card);
+              const fade = glow.dataset.fade ? document.getElementById(glow.dataset.fade) : null;
+              const tween = { duration: 1.6, delay: 0.15, ease: "power2.out" };
+              if (fade) {
+                /* A beam reaches out: its fade starts short, near the
+                   face, and runs out to its full length. */
+                const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((name) => Number(fade.dataset[name] ?? fade.getAttribute(name)));
+                Object.assign(fade.dataset, { x1, y1, x2, y2 });
+                gsap.fromTo(
+                  fade,
+                  { attr: { x2: x1 + (x2 - x1) * 0.35, y2: y1 + (y2 - y1) * 0.35 } },
+                  { attr: { x2, y2 }, ...tween },
+                );
+                gsap.fromTo(glow, { opacity: 0 }, { opacity: 1, ...tween });
+              } else {
+                /* The box's light rises from its floor. GSAP sets an SVG
+                   element's origin itself, from its box. */
+                gsap.fromTo(
+                  glow,
+                  { opacity: 0, scaleY: 0.3, transformOrigin: "50% 100%" },
+                  { opacity: 1, scaleY: 1, ...tween },
+                );
+              }
+            } else if (pos > 0 && lit.has(card)) {
+              lit.delete(card);
+              /* Faded rather than cut: going back up the deck, the card
+                 is still half in view as it steps behind. */
+              gsap.to(glow, { opacity: 0, duration: 0.35, ease: "power1.out", overwrite: true });
+            }
+          });
+        };
+        const waking = ScrollTrigger.create({
+          trigger: deck,
+          start: "top 70%",
+          once: true,
+          onEnter: () => {
+            awake = true;
+            light();
+          },
+        });
+        unglow.push(() => {
+          waking.kill();
+          gsap.killTweensOf(glows);
+          gsap.set(glows.filter(Boolean), { clearProps: "opacity,transform" });
+          /* Beams' fades back to their full length. */
+          glows.forEach((glow) => {
+            const fade = glow?.dataset.fade ? document.getElementById(glow.dataset.fade) : null;
+            if (!fade?.dataset.x2) return;
+            gsap.killTweensOf(fade);
+            fade.setAttribute("x2", fade.dataset.x2);
+            fade.setAttribute("y2", fade.dataset.y2 ?? "");
+          });
+        });
+      }
 
       /* Where a card sits at each depth: raised one step and inset 1rem a
          side per step back, the front one free to grow past its edges. */
@@ -401,22 +570,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       );
       document.documentElement.addEventListener("pointerleave", () => lean(0, 0), { signal });
 
-      /* The glow on the front card's border follows the cursor. */
-      deck.addEventListener(
-        "pointermove",
-        (event) => {
-          if (event.pointerType !== "mouse" || moving) return;
-          const card = (event.target as Element).closest<HTMLElement>(CARD);
-          const bg = card?.querySelector(".services-main_bg");
-          if (!card || !bg || posOf(card) !== 0) return;
-          const box = bg.getBoundingClientRect();
-          /* In the card's own px: the deck may be scaled down to fit. */
-          const scale = box.width / (bg as HTMLElement).offsetWidth || 1;
-          card.style.setProperty("--_glow-x", `${(event.clientX - box.left) / scale}px`);
-          card.style.setProperty("--_glow-y", `${(event.clientY - box.top) / scale}px`);
-        },
-        { signal },
-      );
 
       /* From 48rem up, with motion, the section holds with its title, figures
          and deck centred under the nav, and scrolling drops the front card down
@@ -430,67 +583,36 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
         const order = [...cards].sort((a, b) => posOf(a) - posOf(b));
         const covers = order.map((card) => card.querySelector(".services-main_cover"));
         let front = 0;
-        /* A card's content comes in when it reaches the front: its name,
-           labels and text with the page's line reveal, its outcome tags
-           rising and fading in one after another. Each card keeps its own
-           reveal, so one coming forward again plays it afresh. */
-        const reveals = new Map<HTMLElement, { lines: Lines[]; tags: HTMLElement[] }>();
-        const textsOf = (card: HTMLElement) => [
-          ...card.querySelectorAll<HTMLElement>(
-            ".services-main_body :is(.heading, p.text)",
-          ),
-        ];
-        const tagsOf = (card: HTMLElement) => [
-          ...card.querySelectorAll<HTMLElement>(".services-main_outcome"),
-        ];
-        const conceal = (card: HTMLElement | undefined) => {
-          if (!card) return;
-          reveals.get(card)?.lines.forEach((lines) => lines.revert());
-          const tags = tagsOf(card);
-          gsap.killTweensOf(tags);
-          gsap.set(tags, { y: "0.75rem", autoAlpha: 0 });
-          reveals.set(card, { lines: textsOf(card).map(createLines), tags });
-        };
-        /* Plays a hidden card's content in; one already showing is left as
-           it is, so nothing flickers. */
-        const reveal = (card: HTMLElement | undefined, delay = 0) => {
-          if (!card) return;
-          const found = reveals.get(card);
-          if (!found) return;
-          found.lines.forEach((lines, i) => lines.play(delay + i * 0.08));
-          gsap.to(found.tags, {
-            y: 0,
-            autoAlpha: 1,
-            duration: 0.8,
-            ease: "power3.out",
-            stagger: 0.08,
-            delay: delay + 0.3,
-            clearProps: "transform,opacity,visibility",
-          });
-          reveals.delete(card);
-        };
-        /* Going back, a card simply shows what it holds. */
-        const uncover = (card: HTMLElement | undefined) => {
-          if (!card) return;
-          const found = reveals.get(card);
-          if (!found) return;
-          found.lines.forEach((lines) => lines.revert());
-          gsap.killTweensOf(found.tags);
-          gsap.set(found.tags, { clearProps: "transform,opacity,visibility" });
-          reveals.delete(card);
-        };
+        /* The first card's content comes in once, as the deck comes into
+           view: its name, labels and text with the page's line reveal, its
+           outcome tags rising and fading in one after another. The cards
+           behind simply show theirs: they uncover one another as the page
+           scrolls, which is reveal enough. */
+        const opener = order[0];
+        const openerLines = [
+          ...opener.querySelectorAll<HTMLElement>(".services-main_body :is(.heading, p.text)"),
+        ].map(createLines);
+        const openerTags = [...opener.querySelectorAll<HTMLElement>(".services-main_outcome")];
+        gsap.set(openerTags, { y: "0.75rem", autoAlpha: 0 });
+        const arrival = ScrollTrigger.create({
+          trigger: deck,
+          start: "top 70%",
+          once: true,
+          onEnter: () => {
+            openerLines.forEach((lines, i) => lines.play(i * 0.08));
+            gsap.to(openerTags, {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.8,
+              ease: "power3.out",
+              stagger: 0.08,
+              delay: 0.3,
+              clearProps: "transform,opacity,visibility",
+            });
+          },
+        });
         const show = (index: number) => {
           if (index === front) return;
-          if (index > front) {
-            /* Forward: the card's content has waited hidden behind the one
-               in front, and comes in as that one goes. */
-            reveal(order[index], 0.05);
-          } else {
-            /* Back: the card returning shows what it holds; the one going
-               behind hides its content again, ready to come in afresh. */
-            uncover(order[index]);
-            conceal(order[front]);
-          }
           front = index;
           leanBack();
           const active = document.activeElement;
@@ -550,10 +672,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
               );
           }
         }
-        /* Every card's content starts hidden; each comes in when its card
-           reaches the front, so none shows through the one in front. */
-        order.forEach(conceal);
-
         /* The last card holds a moment before the page moves on. */
         timeline.to({}, { duration: 0.3 });
         const steps = total - 1;
@@ -594,16 +712,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
           invalidateOnRefresh: true,
           animation: timeline,
           scrub: SCRUB,
-          /* Arriving from below (a reload further down, say), the front
-             card's content comes in as the deck is held again. */
-          onEnterBack: () => reveal(order[front], 0.1),
-        });
-        /* The first card's content starts coming in as soon as the card's
-           top is in view, before the deck is held. */
-        const arrival = ScrollTrigger.create({
-          trigger: deck,
-          start: "top 70%",
-          onEnter: () => reveal(order[front]),
         });
 
         scrolled = { trigger, order, length: steps + 0.3 };
@@ -617,7 +725,9 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
           section.style.removeProperty("--_hold-space");
           trigger.kill();
           arrival.kill();
-          order.forEach(uncover);
+          openerLines.forEach((lines) => lines.revert());
+          gsap.killTweensOf(openerTags);
+          gsap.set(openerTags, { clearProps: "transform,opacity,visibility" });
           timeline.kill();
           undissolve();
           scrolled = null;
@@ -637,6 +747,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       abort.abort();
       mm.revert();
       ctx.revert();
+      unglow.forEach((stop) => stop());
     };
   });
 </script>
@@ -731,6 +842,12 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       }
     }
 
+    /* A dropping card scales its dissolve mask up crisply (pixelated, set
+       on the card); its own images keep their usual smoothing. */
+    .services-main_card > * {
+      image-rendering: auto;
+    }
+
     .services-main_card {
       --_radius: 0.125rem;
       --_ease: cubic-bezier(0.165, 0.84, 0.44, 1);
@@ -783,26 +900,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       border-radius: var(--_radius);
       pointer-events: none;
       transition: background-color var(--hover-duration) var(--hover-ease);
-
-      /* The 1px border, lit by an accent glow around the cursor. */
-      &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        padding: var(--border-width);
-        border-radius: inherit;
-        background: radial-gradient(
-          62.5% 31.25% at var(--_glow-x, -12.5%) var(--_glow-y, 50%),
-          var(--brand-500),
-          color-mix(in srgb, var(--brand-500) 35%, transparent) 45%,
-          var(--stroke)
-        );
-        mask:
-          linear-gradient(#000 0 0) content-box exclude,
-          linear-gradient(#000 0 0);
-        opacity: 0;
-        transition: opacity var(--_time) var(--_ease);
-      }
     }
 
     .services-main_body {
@@ -828,6 +925,11 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       gap: var(--space-7);
       min-width: 0;
     }
+
+    /* The glows show by default (without the script, or with reduced
+       motion); the script dims them and brings each on as its card comes
+       forward. (No transform-box on them: GSAP works out the box light's
+       origin itself, and fill-box would shift it.) */
 
     .services-main_tile {
       flex: none;
@@ -979,9 +1081,6 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
     .services-main_deck:not(.is-moving) .services-main_card[data-pos="0"] {
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          & .services-main_bg::after {
-            opacity: 1;
-          }
           & .services-main_expand {
             background-color: var(--brand-500);
             color: var(--brand-text);

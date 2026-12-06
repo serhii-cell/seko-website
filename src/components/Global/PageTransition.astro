@@ -76,6 +76,7 @@ const drums = ["01", "01234567890", "01234567890"];
     KEY,
     type Rgb,
   } from "@/utils/ascii.ts";
+  import { paintAt, paintLight, readPaint, through } from "@/utils/ascii-solid.ts";
 
   const root = document.documentElement;
   const SVG = "http://www.w3.org/2000/svg";
@@ -119,7 +120,9 @@ const drums = ["01", "01234567890", "01234567890"];
     y1: number;
   };
   type Glyph = { x: number; y: number; c: string; col: Rgb };
-  type CubeLook = { green: Rgb; ramp: string[]; coverage: number[] };
+  /* `paint`: the site's liquid colours, if set (see paintAt). */
+  type CubeLook = { green: Rgb; ramp: string[]; coverage: number[]; paint?: Rgb[] };
+  type Paint = (x: number, y: number, z: number) => number;
 
   const smooth = (u: number) => smoothstep(0, 1, u);
   const hash = (value: number) => {
@@ -194,8 +197,9 @@ const drums = ["01", "01234567890", "01234567890"];
   }
 
   /** The glyphs of one unit cube centred at `at`, turned by `R`, in the cells
-      x0..x1, y0..y1 of `grid`. */
-  function cubeGlyphs(R: Matrix, at: number[], grid: Grid, look: CubeLook) {
+      x0..x1, y0..y1 of `grid`, painted with `paint` (the hero's liquid, as
+      seen) when given. */
+  function cubeGlyphs(R: Matrix, at: number[], grid: Grid, look: CubeLook, paint?: Paint) {
     const { ox, oy, cw, ch, cx, cy, scale, x0, x1, y0, y1 } = grid;
     const w = x1 - x0;
     const n = w * (y1 - y0);
@@ -203,6 +207,7 @@ const drums = ["01", "01234567890", "01234567890"];
     const spec = new Float32Array(n);
     const depth = new Float32Array(n);
     const hit = new Uint8Array(n);
+    const painted = paint && look.paint ? new Float32Array(n) : null;
     const [bx, by, bz] = at;
     const sdf = (x: number, y: number, z: number) =>
       sdBox(
@@ -264,6 +269,11 @@ const drums = ["01", "01234567890", "01234567890"];
         const tone = 0.5 + 0.5 * (wnx * KEY[0] + wny * KEY[1] + wnz * KEY[2]);
         bright[i] = Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp);
         spec[i] = sp;
+        if (painted && paint) {
+          const v = paint(px, py, z);
+          painted[i] = v;
+          bright[i] = Math.min(1, bright[i] * paintLight(v));
+        }
       }
     }
     /* The silhouette and the cube's own edges read brighter. */
@@ -285,7 +295,7 @@ const drums = ["01", "01234567890", "01234567890"];
         if (!hit[i] || b <= 0.003) continue;
         const c = pickGlyph(look.ramp, look.coverage, b, gx, gy);
         if (c === " ") continue;
-        let color = look.green;
+        let color = painted && look.paint ? through(look.paint, painted[i]) : look.green;
         if (spec[i] > 0.3) {
           color = mix(
             color,
@@ -458,7 +468,7 @@ const drums = ["01", "01234567890", "01234567890"];
     const font = `${g}px ${glyphFont}`;
     let look: CubeLook | null = null;
     const prepare = () => {
-      look ??= { green, ...measureRamp(font, cw, ch) };
+      look ??= { green, ...measureRamp(font, cw, ch), paint: readPaint() };
     };
 
     /* The loader's cube: centred, on the hero's glyph grid. */
@@ -514,6 +524,7 @@ const drums = ["01", "01234567890", "01234567890"];
         [0, 0, 0],
         k >= 1 ? grid : { ...grid, scale: scale * k },
         look,
+        paintAt(t),
       );
     };
 
@@ -544,7 +555,8 @@ const drums = ["01", "01234567890", "01234567890"];
       };
       const sx = rect.width / width;
       const sy = rect.height / height;
-      return cubeGlyphs(HERO_VIEW, [-0.5, -0.5, 0.5], heroGrid, look).map(
+      /* Painted as the hero paints its first frame. */
+      return cubeGlyphs(HERO_VIEW, [-0.5, -0.5, 0.5], heroGrid, look, paintAt(0)).map(
         (glyph) => ({
           ...glyph,
           x: rect.left + glyph.x * sx,

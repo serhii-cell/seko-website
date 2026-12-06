@@ -48,6 +48,7 @@ const { render = true, class: className, ...rest } = Astro.props;
     type Controller,
     type Look,
   } from "@/utils/ascii.ts";
+  import { paintAt, paintLight, readPaint, through } from "@/utils/ascii-solid.ts";
 
   /* Still frames for reduced motion: the eight cubes joined into one. */
   const STILL_TIME = 4300;
@@ -71,6 +72,9 @@ const { render = true, class: className, ...rest } = Astro.props;
 
     const green = toRgb(look.accent);
     const HIGHLIGHT: Rgb = [255, 255, 250];
+    /* The site's liquid, running sideways across the whole block as seen,
+       under the glyphs (see paintAt); plain green if it isn't set. */
+    const liquid = readPaint();
     /* Camera distance, for a real perspective, and the loop length in seconds. */
     const CAM = 9;
     const LOOP = 5.5;
@@ -106,6 +110,7 @@ const { render = true, class: className, ...rest } = Astro.props;
     let seam = new Uint8Array(0);
     let brightness = new Float32Array(0);
     let specular = new Float32Array(0);
+    let painted = new Float32Array(0);
     let depth = new Float32Array(0);
     let hit = new Uint8Array(0);
     let alpha = new Float32Array(0);
@@ -236,6 +241,7 @@ const { render = true, class: className, ...rest } = Astro.props;
 
       brightness.fill(0);
       hit.fill(0);
+      const paint = liquid.length ? paintAt(time) : null;
       for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
           const X = (ox + gx * cw + cw / 2 - cx) / scale;
@@ -300,6 +306,11 @@ const { render = true, class: className, ...rest } = Astro.props;
             Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * spec) *
             cube[3];
           specular[i] = spec;
+          if (paint) {
+            const v = paint(px, py, z);
+            painted[i] = v;
+            brightness[i] = Math.min(1, brightness[i] * paintLight(v));
+          }
         }
       }
 
@@ -334,6 +345,14 @@ const { render = true, class: className, ...rest } = Astro.props;
       }
     }
 
+    /* A glyph's colour: the liquid's where it lands, in steps of 8 so the
+       glyphs still group into few fills; else the accent green. */
+    const tint = (i: number): Rgb => {
+      if (!liquid.length) return green;
+      const [r, g, b] = through(liquid, painted[i]);
+      return [r & ~7, g & ~7, b & ~7];
+    };
+
     function draw() {
       if (!context) return;
       context.clearRect(0, 0, width, height);
@@ -351,11 +370,11 @@ const { render = true, class: className, ...rest } = Astro.props;
             if (seamFill <= threshold) continue;
             b = brightness[i] * Math.min(1, (seamFill - threshold) * 4);
             if (b <= 0.003) continue;
-            color = green;
+            color = tint(i);
           } else {
             b = brightness[i];
             if (b <= 0.003) continue;
-            color = green;
+            color = tint(i);
             if (specular[i] > 0.3)
               color = mix(
                 color,
@@ -414,6 +433,7 @@ const { render = true, class: className, ...rest } = Astro.props;
       seam = new Uint8Array(n);
       brightness = new Float32Array(n);
       specular = new Float32Array(n);
+      painted = new Float32Array(n);
       depth = new Float32Array(n);
       hit = new Uint8Array(n);
       alpha = new Float32Array(n);

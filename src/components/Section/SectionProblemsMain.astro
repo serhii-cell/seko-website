@@ -136,7 +136,7 @@ const total = String(Math.min(problems.length, visuals.length));
       class="problems-main_wrap overflow-x-clip"
     >
       <div class="problems-main_band">
-        <div class="problems-main_panel hatched">
+        <div class="problems-main_panel hatched hatch-in">
           <div class="problems-main_header dashed dashed-bottom">
             <Paragraph
               variant="label"
@@ -254,6 +254,7 @@ const total = String(Math.min(problems.length, visuals.length));
   import { HOLE, wheel, wheelGlyphs, hubGlyphs } from "@/utils/gear-scene.ts";
   import { bolts, shake } from "@/utils/moto-scene.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { hatchIn } from "@/utils/hatch-in.ts";
 
   const START = "top 75%";
   /* Where ScrollReveal starts fading the drawing in. */
@@ -865,44 +866,32 @@ const total = String(Math.min(problems.length, visuals.length));
       text: 0.24,
       out: 0.28,
     };
-    const talking = gsap.timeline({ repeat: -1, paused: true });
-    lines.forEach((line, index) => {
-      const side = index % 2;
-      const bubble = bubbles[side];
-      const word = words[side];
-      const at = index * GEAR.say;
-      talking
-        .call(() => (word.textContent = line), [], at)
-        .set(word, { autoAlpha: 0 }, at)
-        .fromTo(
-          bubble,
-          { autoAlpha: 1, clipPath: "inset(0% 100% 0% 0%)" },
-          {
-            clipPath: "inset(0% 0% 0% 0%)",
-            duration: SAY.open,
-            ease: SAY.ease,
-            immediateRender: false,
-          },
-          at,
-        )
-        .fromTo(
-          word,
-          { autoAlpha: 0 },
-          {
-            autoAlpha: 1,
-            duration: SAY.text,
-            ease: "power1.out",
-            immediateRender: false,
-          },
-          at + SAY.textAt,
-        )
-        .to(
-          bubble,
-          { autoAlpha: 0, duration: SAY.out, ease: "power1.in" },
-          at + GEAR.hold,
-        );
-    });
-    talking.to({}, { duration: 0 }, lines.length * GEAR.say);
+    /* One round of the four lines. Each round is a fresh timeline, built
+       when the last one ends, rather than one timeline on repeat: repeating
+       left the bubbles' opacity tangled between rounds, so from the second
+       round on they flashed up and vanished. Fresh tweens start clean. */
+    const round = () => {
+      const tl = gsap.timeline({ paused: true });
+      lines.forEach((line, index) => {
+        const side = index % 2;
+        const bubble = bubbles[side];
+        const word = words[side];
+        const at = index * GEAR.say;
+        tl.call(() => (word.textContent = line), [], at)
+          .set(word, { autoAlpha: 0 }, at)
+          .set(bubble, { autoAlpha: 1, clipPath: "inset(0% 100% 0% 0%)" }, at)
+          .to(bubble, { clipPath: "inset(0% 0% 0% 0%)", duration: SAY.open, ease: SAY.ease }, at)
+          .to(word, { autoAlpha: 1, duration: SAY.text, ease: "power1.out" }, at + SAY.textAt)
+          .to(bubble, { autoAlpha: 0, duration: SAY.out, ease: "power1.in" }, at + GEAR.hold);
+      });
+      tl.to({}, { duration: 0 }, lines.length * GEAR.say);
+      tl.eventCallback("onComplete", () => {
+        talking = round();
+        talking.play();
+      });
+      return tl;
+    };
+    let talking = round();
 
     let talks = false;
     const fall = { p: 0 };
@@ -1281,6 +1270,13 @@ const total = String(Math.min(problems.length, visuals.length));
       if (document.documentElement.classList.contains("stacki-designer"))
         return;
       const stops: (() => void)[] = [];
+      /* The panel's hatching comes in as the stats band's and the chart's
+         do, once the header's foot (where the hatching starts) is in view. */
+      sections.forEach((section) => {
+        const panel = section.querySelector<HTMLElement>(".problems-main_panel");
+        const header = section.querySelector<HTMLElement>(".problems-main_header");
+        if (panel) stops.push(hatchIn(panel, header ? { trigger: header, start: "bottom 90%" } : {}));
+      });
       sections.forEach((section) =>
         section
           .querySelectorAll<HTMLElement>(".problems-main_visual")

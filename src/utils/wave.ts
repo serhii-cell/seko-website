@@ -4,6 +4,10 @@
  * headline scrolls through, each passing through the brand green on its way
  * to its own colour. Scrolling back switches them off again. A headline
  * already on screen at load lights up once over time instead.
+ *
+ * A section can set `--wave-color` to several colours (space-separated) on
+ * the headline: the letters then flash through that gradient, the first
+ * letter its first colour, the last its last.
  */
 import { gsap, SplitText } from "@/utils/gsap.ts";
 
@@ -35,9 +39,18 @@ const dim = (color: string) => {
 };
 
 export function createWave(element: HTMLElement): Wave {
-  const waveColor = getComputedStyle(element)
-    .getPropertyValue("--brand-500")
-    .trim();
+  const style = getComputedStyle(element);
+  const stops = (style.getPropertyValue("--wave-color").trim() || style.getPropertyValue("--brand-500").trim()).split(
+    /\s+/,
+  );
+  /* The flash colour at a share of the way along the headline. */
+  const flashAt = (at: number) => {
+    if (stops.length === 1) return stops[0];
+    const place = at * (stops.length - 1);
+    const index = Math.min(stops.length - 2, Math.floor(place));
+    return gsap.utils.interpolate(stops[index], stops[index + 1], place - index) as string;
+  };
+  let flashes: string[] = [];
   const progress = { value: 0 };
   const active = new Set<HTMLElement>();
   let chars: HTMLElement[] = [];
@@ -73,7 +86,7 @@ export function createWave(element: HTMLElement): Wave {
         gsap
           .timeline()
           .to(char, {
-            color: waveColor,
+            color: flashes[index],
             duration: WAVE_DURATION * 0.3,
             ease: "power2.out",
           })
@@ -103,6 +116,7 @@ export function createWave(element: HTMLElement): Wave {
     onSplit(self) {
       chars = self.chars as HTMLElement[];
       ends = chars.map((char) => getComputedStyle(char).color);
+      flashes = chars.map((_, index) => flashAt(index / Math.max(1, chars.length - 1)));
       starts = ends.map(dim);
       active.clear();
       sync();
