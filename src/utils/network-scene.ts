@@ -27,13 +27,17 @@ import {
   mulberry,
   clamp01,
   deadEdges,
+  drawGlow,
   easeOut,
   multiply,
+  paintAt,
   sdBox,
   solidGlyphs,
   turnX,
   turnY,
   turnZ,
+  sceneColours,
+  sceneGround,
   type SolidLook,
 } from "@/utils/ascii-solid.ts";
 
@@ -53,9 +57,11 @@ const BOX = 0.0775;
 const CUBE = { size: 1.65, spin: [0.55, 0.9, 0.35] };
 /** Timing, in seconds; the paths grow at `grow` px per second. */
 const TIME = {
-  box: 0.35,
-  boxIn: 0.45,
-  cube: 0.9,
+  /* The first box fades in, and its cube comes (half a second sooner
+     since 2026-12-06, on the user's ask). */
+  box: 0.05,
+  boxIn: 0.35,
+  cube: 0.4,
   cubeIn: 0.8,
   pathsAfter: 0.4,
   grow: 520,
@@ -110,7 +116,7 @@ export function networkScene(canvas: HTMLCanvasElement) {
     style.getPropertyValue("--mono-family").trim() ||
     "monospace";
   const green = toRgb(heroStyle?.getPropertyValue("--_accent").trim() || accentHex);
-  const ground = "#181818";
+  const ground = sceneGround(canvas);
   /* The smallest glyphs the hero uses, for a cube this size. */
   const g = GLYPH.min;
   const cw = g * GLYPH.cellW;
@@ -295,6 +301,7 @@ export function networkScene(canvas: HTMLCanvasElement) {
 
   /* ---------- Drawing ---------- */
 
+
   const draw = () => {
     if (!context || !first) return;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -380,7 +387,16 @@ export function networkScene(canvas: HTMLCanvasElement) {
           base,
           multiply(turnX(CUBE.spin[0] * t), multiply(turnY(CUBE.spin[1] * t), turnZ(CUBE.spin[2] * t))),
         );
-        for (const glyph of solidGlyphs(sdBox, R, side * CUBE.size * k, stop.node.x + ox, stop.node.y + oy, look)) {
+        /* Painted with the site's liquid, each cube on its own clock. */
+        const paint = paintAt(clock + (stop.node.i * 31 + stop.node.j * 17) * 0.37);
+        const glyphs = solidGlyphs(sdBox, R, side * CUBE.size * k, stop.node.x + ox, stop.node.y + oy, look, paint);
+        /* An ASCII glow round it, an empty glyph's width clear of it. */
+        drawGlow(context, glyphs, stop.node.x + ox, stop.node.y + oy, look, {
+          strength: k,
+          seed: [stop.node.i, stop.node.j],
+          time: clock,
+        });
+        for (const glyph of glyphs) {
           context.fillStyle = ground;
           context.fillRect(glyph.x, glyph.y, cw, ch);
           context.fillStyle = `rgb(${glyph.col[0] | 0},${glyph.col[1] | 0},${glyph.col[2] | 0})`;
@@ -408,7 +424,7 @@ export function networkScene(canvas: HTMLCanvasElement) {
     canvas.height = Math.round(h * dpr);
     spacing = (w + h) * SPACING;
     side = Math.round(Math.min(w, h) * BOX);
-    look ??= { green, cw, ch, font, ...measureRamp(font, cw, ch) };
+    look ??= { green, cw, ch, font, ...measureRamp(font, cw, ch), ...sceneColours(canvas) };
     edges.layout(width, height);
     /* The net is laid out from the frame's size: start over. */
     begin();

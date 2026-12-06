@@ -2,7 +2,6 @@
 import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
-import expert from "@/assets/home/workflow/expert.svg?raw";
 
 type Stage = {
   /** The tab's label. */
@@ -11,8 +10,8 @@ type Stage = {
   title: string;
   /** What AI takes on in this stage, and what the team does with it. */
   text: string;
-  /** Whose expertise the stage rests on, bold at the bottom ("Designer",
-      "Developer"). */
+  /** Whose expertise the stage rests on, a small label at the bottom
+      ("Designer", "Engineer"). */
   lead: string;
   /** One short sentence under it: what that expertise adds. */
   role: string;
@@ -28,8 +27,10 @@ interface Props {
 }
 
 const { render = true, heading, stages = [] } = Astro.props;
-/* Each stage's scene, by its place: Research, then Exploration. */
-const SCENES = ["network", "belt"];
+/* Each stage's scene, by its place: Research, Exploration, Design,
+   Development. The first two draw on a canvas; the agents and the deploy
+   run are built from HTML. */
+const SCENES = ["network", "belt", "agents", "deploy"];
 const uid = `workflow-${Math.random().toString(36).slice(2, 8)}`;
 
 /* On a phone the tabs share the row by their labels' length rather than
@@ -47,6 +48,9 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       class="workflow-main_wrap"
       containerClass="workflow-main_container"
     >
+      {/* Embers in the section's green-to-yellow rising behind it all. */}
+      <canvas slot="background" class="workflow-main_particles" aria-hidden="true" />
+
       <Heading tag="h2" class="workflow-main_heading">
         {heading}
       </Heading>
@@ -57,14 +61,14 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
           text in line by line and opens its picture out. */}
       <div class="workflow-main_folder" data-reveal="own">
         <div
-          class="workflow-main_tabs dashed dashed-bottom"
+          class="workflow-main_tabs"
           role="tablist"
           aria-label="How we work, stage by stage"
           style={`--tab-count: ${stages.length}`}
         >
           {stages.map((stage, i) => (
             <button
-              class="workflow-main_tab dashed"
+              class="workflow-main_tab"
               type="button"
               role="tab"
               id={`${uid}-tab-${i}`}
@@ -78,7 +82,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
           ))}
         </div>
 
-        <div class="workflow-main_panels dashed">
+        <div class="workflow-main_panels">
           {stages.map((stage, i) => (
             <div
               class:list={["workflow-main_panel", i === 0 && "is-active"]}
@@ -97,25 +101,29 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
                     {stage.text}
                   </Paragraph>
                 </div>
-                {/* Whose expertise: under a dashed line, the person from
-                    Problem 2 in dark grey beside it. */}
-                <div class="workflow-main_role dashed">
-                  <div class="workflow-main_icon" aria-hidden="true" set:html={expert} />
-                  <div class="workflow-main_role-text">
-                    <p class="workflow-main_lead" data-reveal-lines>
-                      {stage.lead}
-                    </p>
-                    <Paragraph variant="small" class="color-faded" data-reveal-lines>
-                      {stage.role}
-                    </Paragraph>
-                  </div>
+                {/* Whose expertise: a small label in the section's green,
+                    and what it adds under it. */}
+                <div class="workflow-main_role">
+                  <p class="workflow-main_lead text-style-label" data-reveal-lines>
+                    {stage.lead}
+                  </p>
+                  <Paragraph variant="small" class="color-faded" data-reveal-lines>
+                    {stage.role}
+                  </Paragraph>
                 </div>
               </div>
               {/* The stage's picture. Research shows a network being
                   explored, Exploration a belt turning out one shape after
                   another; the others are empty for now. */}
               <div class="workflow-main_model" aria-hidden="true" data-model={i}>
-                {SCENES[i] && <canvas class="workflow-main_scene" data-scene={SCENES[i]} />}
+                {SCENES[i] === "agents" || SCENES[i] === "deploy" ? (
+                  <div
+                    class:list={["workflow-main_scene agents-scene", SCENES[i] === "deploy" && "deploy-scene"]}
+                    data-scene={SCENES[i]}
+                  />
+                ) : (
+                  SCENES[i] && <canvas class="workflow-main_scene" data-scene={SCENES[i]} />
+                )}
               </div>
             </div>
           ))}
@@ -130,8 +138,19 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
   import { onPage } from "@/utils/lifecycle.ts";
   import { networkScene } from "@/utils/network-scene.ts";
   import { beltScene } from "@/utils/belt-scene.ts";
+  import { asciiParticles } from "@/utils/ascii-particles.ts";
+  import { GLYPH } from "@/utils/ascii.ts";
 
-  const SCENES = { network: networkScene, belt: beltScene };
+  import { agentsScene } from "@/utils/agents-scene.ts";
+  import { deployScene } from "@/utils/deploy-scene.ts";
+
+  type Scene = { play(): void; pause(): void; stop(): void };
+  const SCENES: Record<string, (element: HTMLCanvasElement) => Scene> = {
+    network: networkScene,
+    belt: beltScene,
+    agents: agentsScene,
+    deploy: deployScene,
+  };
 
   onPage(() => {
     const roots = document.querySelectorAll<HTMLElement>(".workflow-main_wrap");
@@ -166,9 +185,10 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       /* Each panel's scene plays only while its tab is open and the folder
          is on screen. */
       const scenes = panels.flatMap((panel, index) => {
-        const canvas = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
-        const make = SCENES[canvas?.dataset.scene as keyof typeof SCENES];
-        return canvas && make ? [{ index, scene: make(canvas) }] : [];
+        /* A canvas, or for the agents a plain box. */
+        const element = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
+        const make = element ? SCENES[element.dataset.scene ?? ""] : undefined;
+        return element && make ? [{ index, scene: make(element) }] : [];
       });
       let onScreen = false;
       const sync = () =>
@@ -265,7 +285,29 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       );
       watch.observe(folder);
 
+      /* Embers in the section's colours, rising the whole height and gone
+         before the top, while the section is on screen. */
+      const ember = root.querySelector<HTMLCanvasElement>(".workflow-main_particles");
+      const particles = ember
+        ? asciiParticles(ember, {
+            palette: getComputedStyle(ember).getPropertyValue("--particle-palette").trim().split(/\s+/),
+            fade: false,
+            reach: 3.2,
+            vanish: [0.55, 1],
+            density: 0.55,
+            /* The tab scenes' glyph size. */
+            glyph: GLYPH.min,
+          })
+        : null;
+      const burning = new IntersectionObserver((entries) => {
+        if (entries[entries.length - 1].isIntersecting) particles?.start();
+        else particles?.stop();
+      });
+      if (particles) burning.observe(root);
+
       stops.push(() => {
+        burning.disconnect();
+        particles?.stop();
         watch.disconnect();
         playing?.kill();
         scenes.forEach(({ scene }) => scene.stop());
@@ -282,7 +324,27 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 
 <style is:global>
   @layer components {
+    .workflow-main_wrap {
+      position: relative;
+    }
+
+    /* Embers rising behind the whole section, in greens only: from a dark
+       green to the brand green. */
+    .workflow-main_particles {
+      --particle-palette: #2b7d28 #45a02f var(--brand-600) var(--brand-500);
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
     .workflow-main_container {
+      position: relative;
+      z-index: 1;
       align-items: center;
       gap: var(--section-space-small);
       padding-block: var(--section-space-xlarge);
@@ -291,8 +353,8 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       }
     }
 
-    /* Two lines, as drawn: the first needs a hair more than Figma's 665px
-       box. */
+    /* Two lines, as drawn; its letters light up green, as every section
+       title's do. */
     .workflow-main_heading {
       max-width: 43rem;
       text-align: center;
@@ -302,7 +364,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 
     /* `--_pad` is the panel's inner padding; `--tab-gap` is the space
        between tabs and `--tab-inset` from the folder's ends to the first
-       and last. */
+       and last. `--_panel` is the open tab's and the panel's fill. */
     .workflow-main_folder {
       --tab-height: 4.5rem;
       --tab-lift: 0.5rem;
@@ -310,6 +372,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       --tab-gap: 0.5rem;
       --tab-inset: var(--space-5);
       --_pad: 3.5rem;
+      --_panel: color-mix(in srgb, var(--background), var(--text) 4%);
       width: 100%;
       max-width: 72rem;
       @media (width < 64rem) {
@@ -330,9 +393,8 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     }
 
     /* The tabs share the folder's width equally, a little apart and set
-       well in from its ends, standing on its top line (the row's dashed bottom),
-       which runs under them all; there is room above for one to lift
-       into. */
+       well in from its ends, standing on the panel; there is room above for
+       one to lift into. */
     .workflow-main_tabs {
       display: flex;
       align-items: flex-end;
@@ -341,13 +403,9 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       padding-inline: var(--tab-inset);
     }
 
-    /* Each tab draws its top and sides; the folder's top line runs beneath,
-       and the open tab's fill hides it there, so it runs on into the
-       panel. */
+    /* Each tab a faint fill; the open one takes the panel's, so it joins
+       it. */
     .workflow-main_tab {
-      --_dash-top: var(--border-width);
-      --_dash-right: var(--border-width);
-      --_dash-left: var(--border-width);
       flex: 1 1 0;
       min-width: 0;
       display: flex;
@@ -355,7 +413,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       justify-content: center;
       height: var(--tab-height);
       padding: 0 var(--tab-pad);
-      background-color: transparent;
+      background-color: color-mix(in srgb, var(--background), var(--text) 2.5%);
       color: color-mix(in srgb, var(--text) 40%, transparent);
       border: 0;
       font: inherit;
@@ -366,13 +424,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       cursor: pointer;
       transition:
         height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
-        color var(--hover-duration) var(--hover-ease);
+        color var(--hover-duration) var(--hover-ease),
+        background-color var(--hover-duration) var(--hover-ease);
 
       /* A tab not open lifts a little under the cursor or the keyboard,
-         growing up from the line it stands on. */
+         growing up from the panel, and lightens. */
       @media (hover: hover) {
         &[aria-selected="false"]:hover {
           height: calc(var(--tab-height) + var(--tab-lift));
+          background-color: color-mix(in srgb, var(--background), var(--text) 6%);
           color: var(--text);
         }
       }
@@ -380,8 +440,8 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         height: calc(var(--tab-height) + var(--tab-lift));
       }
       &[aria-selected="true"] {
-        background-color: var(--background-2);
-        color: var(--brand-500);
+        background-color: var(--_panel);
+        color: var(--text);
         cursor: default;
       }
       &:focus-visible {
@@ -417,17 +477,13 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     /* The panels share one cell, so the folder keeps the tallest one's
        height and nothing below moves when a tab changes. */
     .workflow-main_panels {
-      --_dash-left: var(--border-width);
-      --_dash-right: var(--border-width);
-      --_dash-bottom: var(--border-width);
       display: grid;
       padding: var(--_pad);
-      background-color: var(--background-2);
+      background-color: var(--_panel);
     }
 
-    /* Text on the left, the model on the right, as drawn: 400 and 558 of
-       the 1038px inside, 80 apart. Below 64rem they stack, the model on
-       top. */
+    /* Text on the left, the model on the right: 400 and 558 of the 1038px
+       inside, 80 apart. Below 64rem they stack, the model on top. */
     .workflow-main_panel {
       grid-area: 1 / 1;
       display: grid;
@@ -461,71 +517,28 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       gap: var(--space-7);
     }
 
-    /* A dashed line, then the person and whose expertise it rests on,
-       32px under it, 24px apart and set from the top. */
+    /* Whose expertise, a small label, and what it adds under it. */
     .workflow-main_role {
-      --_dash-top: var(--border-width);
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-4);
-      padding-top: var(--space-5);
-    }
-
-    /* The person from Problem 2, in dark grey, barely there, so it does not
-       pull the eye from the text. */
-    .workflow-main_icon {
-      --_face: var(--dark-750);
-      --_side: var(--dark-700);
-      flex: none;
-      display: flex;
-      /* A hair lower than the text's top, as drawn. */
-      padding-top: 2px;
-      & svg {
-        width: auto;
-        height: 2.5rem;
-        overflow: visible;
-      }
-      & .face {
-        fill: var(--_face);
-        stroke: var(--_side);
-        stroke-width: 0.6;
-      }
-      /* The sides are many thin slices; a hairline of their own colour
-         closes the seams between them. */
-      & .side {
-        fill: var(--_side);
-        stroke: var(--_side);
-        stroke-width: 0.4;
-      }
-    }
-
-    /* Whose expertise, and what it adds, 1px apart. */
-    .workflow-main_role-text {
-      flex: 1 1 0;
-      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 1px;
-      /* The design sets these on their full line height, untrimmed. */
+      gap: var(--space-2);
       & :is(p, .text) {
         --_trim-top: 0.5lh;
         --_trim-bottom: 0.5lh;
+        margin: 0;
       }
     }
 
+    /* In the accent green. */
     .workflow-main_lead {
-      margin: 0;
-      font-size: var(--text-main);
-      font-weight: 600;
-      line-height: 1.6875;
+      color: var(--brand-500);
     }
 
-    /* The stage's picture, a shade lighter than the panel (#181818 as
-       drawn); empty for the stages without a scene yet. */
+    /* The stage's picture; empty for the stages without a scene yet. */
     .workflow-main_model {
       aspect-ratio: 558 / 464;
       overflow: hidden;
-      background-color: color-mix(in srgb, var(--background-2), var(--dark-800) 22%);
+      background-color: #222;
       @media (width < 64rem) {
         order: -1;
       }
@@ -533,12 +546,597 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       &:has(> .workflow-main_scene) {
         background-color: transparent;
       }
+      /* The Design tab's agents may run their tags past the box. */
+      &:has(> .agents-scene) {
+        overflow: visible;
+      }
     }
 
+    /* The scenes' shapes run green into yellow, lighter than the section's
+       own colours so they read on the ground. The belt's shapes are painted
+       instead: a flowing, Quake-style liquid from bright green through lime
+       to yellow and a pale yellow at its brightest. */
     .workflow-main_scene {
+      --scene-palette: #8fe36a #b8ea52 #e2ef58 #ffe066;
+      --scene-paint: var(--ascii-paint);
+      --scene-highlight: #f8ffe0;
+      --scene-ground: #222;
       display: block;
       width: 100%;
       height: 100%;
+    }
+
+    /* ---------- The Design tab's agents (src/utils/agents-scene.ts) ----------
+       Component sets drawn at 558 × 464 and scaled to the box; square
+       corners (but the radio), the site's greys, green and red. */
+    .agents-scene {
+      position: relative;
+      background-color: #222;
+      font-family: var(--primary-family);
+      color: #e8e8e8;
+      --_line: rgba(255, 255, 255, 0.18);
+      --_fill: #2a2a2a;
+      --_muted: rgba(255, 255, 255, 0.45);
+      --_faint: rgba(255, 255, 255, 0.26);
+      --_green: var(--brand-500);
+      --_red: var(--red-500);
+      --_ink: #10190a;
+    }
+
+    .agents-scene_stage,
+    .agents-scene_overlay,
+    .agents-scene_track,
+    .agents-scene_layer,
+    .agents-scene_dither {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    /* The sets next to the one on show stay out of sight, even where the
+       box is wider than the drawing. */
+    .agents-scene_stage {
+      overflow: hidden;
+    }
+    .agents-scene_dither,
+    .agents-scene_overlay {
+      pointer-events: none;
+    }
+
+    .agents-scene_edges {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* A word's slot keeps its line's height while it is empty (before and
+       after its glitch), so nothing around it jumps. */
+    .agents-scene_word {
+      display: inline-block;
+      min-height: 1.2em;
+      text-align: left;
+    }
+
+    /* A component set: a dashed frame, its name above in green with a
+       component mark, and its property names round it. */
+    /* The site's dashed rule (3 on, 3 off, from patterns.css), in the 22%
+       white of the Research boxes and the belt, which reads on this ground. */
+    .agents-scene_frame {
+      position: absolute;
+      box-sizing: border-box;
+    }
+    .agents-scene_frame.dashed {
+      --_dash-color: rgba(255, 255, 255, 0.22);
+    }
+    .agents-scene_tag {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      font-family: var(--mono-family);
+      font-size: 11px;
+      line-height: 14px;
+      white-space: pre;
+      color: var(--_green);
+    }
+    /* The set's mark: a small turning 3D ASCII diamond, drawn from the
+       script. */
+    .agents-scene_gem {
+      flex: none;
+      width: 28px;
+      max-width: none;
+      height: 28px;
+      margin-left: -4px;
+    }
+    .agents-scene_label {
+      position: absolute;
+      height: 12px;
+      font-family: var(--mono-family);
+      font-size: 9px;
+      line-height: 12px;
+      letter-spacing: 0.08em;
+      white-space: pre;
+      color: var(--_muted);
+    }
+
+    /* A variant. Agents uncover it with its clip-path, from the script. */
+    .agents-scene_part {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      font-size: 13px;
+      line-height: 1.2;
+      white-space: pre;
+    }
+
+    /* Buttons: primary green, secondary outlined, ghost bare; hover
+       lighter, pressed deeper, disabled greyed. */
+    .agents-scene_part.is-button {
+      justify-content: center;
+      font-weight: 500;
+      &.is-primary {
+        background-color: var(--_green);
+        color: var(--_ink);
+        &.is-hover {
+          background-color: var(--brand-300);
+        }
+        &.is-pressed {
+          background-color: var(--brand-600);
+          box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.22);
+        }
+      }
+      &.is-secondary {
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #e8e8e8;
+        &.is-hover {
+          background-color: #2e2e2e;
+          border-color: rgba(255, 255, 255, 0.5);
+        }
+        &.is-pressed {
+          background-color: #383838;
+          border-color: rgba(255, 255, 255, 0.5);
+        }
+      }
+      &.is-ghost {
+        color: var(--_green);
+        &.is-hover {
+          background-color: var(--brand-tint);
+        }
+        &.is-pressed {
+          background-color: #27361b;
+        }
+      }
+      &.is-disabled {
+        background-color: #2a2a2a;
+        border-color: transparent;
+        box-shadow: none;
+        color: var(--_faint);
+      }
+      &.is-ghost.is-disabled {
+        background-color: transparent;
+      }
+    }
+
+    /* Inputs: a box, with a helper line under it when there is an error. */
+    .agents-scene_part.is-input {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 5px;
+    }
+    .agents-scene_input {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 12px;
+      box-sizing: border-box;
+      background-color: var(--_fill);
+      border: 1px solid var(--_line);
+      color: #e8e8e8;
+    }
+    .agents-scene_word.is-placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+    .is-focus .agents-scene_input {
+      border-color: var(--_green);
+      box-shadow: inset 0 0 0 1px var(--_green);
+    }
+    .agents-scene_caret {
+      flex: none;
+      width: 1px;
+      height: 15px;
+      margin-right: -7px;
+      background-color: var(--_green);
+      animation: agents-caret 1s steps(1) infinite;
+    }
+    @keyframes agents-caret {
+      50% {
+        opacity: 0;
+      }
+    }
+    .is-error .agents-scene_input {
+      border-color: var(--_red);
+    }
+    .agents-scene_helper {
+      padding-left: 1px;
+      font-size: 11px;
+      color: var(--_red);
+    }
+    .is-success .agents-scene_input {
+      border-color: var(--_green);
+    }
+    .agents-scene_tick {
+      flex: none;
+      width: 10px;
+      height: 5px;
+      box-sizing: border-box;
+      border-left: 1.5px solid var(--_green);
+      border-bottom: 1.5px solid var(--_green);
+      rotate: -45deg;
+      translate: 0 -2px;
+    }
+    .agents-scene_input .agents-scene_tick {
+      margin-left: auto;
+    }
+    .is-input.is-disabled .agents-scene_input {
+      background-color: transparent;
+      border-color: rgba(255, 255, 255, 0.08);
+      & .agents-scene_word {
+        color: rgba(255, 255, 255, 0.22);
+      }
+    }
+
+    /* Selection controls: the control, then its word. */
+    .agents-scene_part.is-control {
+      gap: 10px;
+      color: #d6d6d6;
+      &.is-disabled {
+        opacity: 0.35;
+      }
+    }
+    .agents-scene_check,
+    .agents-scene_radio {
+      position: relative;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      box-sizing: border-box;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      &.is-on {
+        border-color: var(--_green);
+      }
+    }
+    .agents-scene_check.is-on {
+      background-color: var(--_green);
+      &::after {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 4px;
+        width: 9px;
+        height: 5px;
+        box-sizing: border-box;
+        border-left: 2px solid var(--_ink);
+        border-bottom: 2px solid var(--_ink);
+        rotate: -45deg;
+      }
+    }
+    .agents-scene_radio {
+      border-radius: 50%;
+      &.is-on::after {
+        content: "";
+        position: absolute;
+        inset: 3.5px;
+        border-radius: 50%;
+        background-color: var(--_green);
+      }
+    }
+    /* A square switch: green when on. */
+    .agents-scene_switch {
+      display: flex;
+      flex: none;
+      align-items: center;
+      width: 36px;
+      height: 20px;
+      padding: 3px;
+      box-sizing: border-box;
+      background-color: #3a3a3a;
+      & i {
+        width: 14px;
+        height: 14px;
+        background-color: #9a9a9a;
+      }
+      &.is-on {
+        justify-content: flex-end;
+        background-color: var(--_green);
+        & i {
+          background-color: var(--_ink);
+        }
+      }
+    }
+    .agents-scene_chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 26px;
+      padding: 0 10px;
+      box-sizing: border-box;
+      font-size: 12px;
+      border: 1px solid var(--_line);
+      color: #d6d6d6;
+      &.is-on {
+        background-color: var(--brand-tint);
+        border-color: color-mix(in srgb, var(--_green) 50%, transparent);
+        color: var(--_green);
+      }
+    }
+
+    /* An agent: a dark arrowhead with a grey outline, its tip at the
+       point, and a dark name tag with its name in green, as people show
+       in a shared Figma file. */
+    .agents-scene_agent {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 2;
+      pointer-events: none;
+      & svg {
+        position: absolute;
+        top: -2px;
+        left: -2px;
+        display: block;
+        width: 20px;
+        max-width: none;
+        height: 20px;
+        overflow: visible;
+        fill: #161616;
+        stroke: #8c8c8c;
+        stroke-width: 1.3;
+        stroke-linejoin: round;
+      }
+      & span {
+        position: absolute;
+        top: 17px;
+        left: 13px;
+        padding: 2px 6px;
+        font-family: var(--mono-family);
+        font-size: 10px;
+        white-space: nowrap;
+        background-color: #161616;
+        border: 1px solid #555;
+        color: var(--_green);
+      }
+    }
+
+    /* ---------- The Development tab's deploy run (src/utils/deploy-scene.ts) ----------
+       A background-tasks panel and a deploy card on the agents scene's
+       stage, in the same greys, green and type. */
+    .deploy-scene .agents-scene_track > * {
+      position: absolute;
+      box-sizing: border-box;
+      white-space: pre;
+    }
+    .deploy-scene .agents-scene_word {
+      &.is-title {
+        font-size: 15px;
+        font-weight: 500;
+        color: #fff;
+      }
+      &.is-name {
+        color: #e8e8e8;
+      }
+      &.is-label,
+      &.is-faint {
+        font-family: var(--mono-family);
+        font-size: 9px;
+        letter-spacing: 0.08em;
+        color: var(--_muted);
+      }
+      &.is-faint {
+        font-size: 8px;
+        color: var(--_faint);
+      }
+    }
+    .deploy-scene_mono {
+      font-family: var(--mono-family);
+    }
+
+    /* The panel: a window holding the phases. */
+    .deploy-scene_window {
+      background-color: #262626;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    @keyframes deploy-blink {
+      50% {
+        opacity: 0.25;
+      }
+    }
+    .deploy-scene_count,
+    .deploy-scene_num {
+      font-family: var(--mono-family);
+      font-size: 10px;
+      font-weight: 400;
+      color: #d6d6d6;
+    }
+
+    /* A phase: its name and count, its progress squares. */
+    .deploy-scene_phase {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .deploy-scene_phase-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .deploy-scene_squares {
+      display: flex;
+      gap: 5px;
+      & i {
+        width: 14px;
+        height: 14px;
+        box-sizing: border-box;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        &.is-busy {
+          border-color: var(--_green);
+          animation: deploy-blink 0.8s steps(2, jump-none) infinite;
+        }
+        &.is-on {
+          border-color: var(--_green);
+          background-color: var(--_green);
+        }
+      }
+    }
+    /* The agent rows and their column names: everything but the name set
+       at its column, centred on the row; tokens and time right-aligned. */
+    .deploy-scene_columns > span,
+    .deploy-scene_agent > span {
+      position: absolute;
+      top: 50%;
+      translate: 0 -50%;
+      &.is-num {
+        text-align: right;
+      }
+    }
+    .deploy-scene_agent {
+      display: flex;
+      align-items: center;
+      font-family: var(--mono-family);
+      font-size: 10px;
+    }
+    .deploy-scene_status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono-family);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: var(--_faint);
+      & i {
+        width: 6px;
+        height: 6px;
+        box-sizing: border-box;
+        border: 1px solid currentColor;
+      }
+      & b {
+        font-weight: 400;
+      }
+    }
+    .deploy-scene_agent.is-running .deploy-scene_status {
+      color: #d6d6d6;
+      & i {
+        border-color: var(--_green);
+        background-color: var(--_green);
+        animation: deploy-blink 0.8s steps(2, jump-none) infinite;
+      }
+    }
+    .deploy-scene_agent.is-done .deploy-scene_status {
+      color: var(--_green);
+      & i {
+        background-color: var(--_green);
+      }
+    }
+    .deploy-scene_agent.is-queued .deploy-scene_num {
+      color: var(--_faint);
+    }
+
+    /* The deploy card, in a dashed frame as the component sets are. */
+    .deploy-scene_frame.dashed {
+      --_dash-color: rgba(255, 255, 255, 0.22);
+    }
+    /* The frame's label, at the frame's inset (set from the script), on
+       the card's left edge. */
+    .deploy-scene_frame-label {
+      position: absolute;
+      height: 12px;
+      line-height: 12px;
+    }
+    .deploy-scene_card {
+      background-color: #2a2a2a;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .deploy-scene_reviewed {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .deploy-scene_avatars {
+      display: flex;
+      gap: 6px;
+      & img {
+        display: block;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        object-fit: cover;
+      }
+    }
+    .deploy-scene_mark {
+      display: grid;
+      place-items: center;
+      background-color: var(--brand-tint);
+      border: 1px solid color-mix(in srgb, var(--_green) 40%, transparent);
+      & svg {
+        width: 34px;
+        height: 34px;
+        max-width: none;
+        fill: none;
+        stroke: var(--_green);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+    }
+    .deploy-scene_ready {
+      display: flex;
+      justify-content: center;
+      & .agents-scene_word {
+        font-size: 20px;
+        font-weight: 500;
+        color: #fff;
+      }
+    }
+    .deploy-scene_button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--_ink);
+      background-color: var(--_green);
+      transition:
+        background-color 0.15s,
+        scale 0.1s;
+      &.is-hover {
+        background-color: var(--brand-300);
+      }
+      &.is-pressed {
+        background-color: var(--brand-600);
+        scale: 0.97;
+      }
+    }
+    .deploy-scene_check {
+      display: grid;
+      place-items: center;
+      & svg {
+        width: 96px;
+        height: 96px;
+        max-width: none;
+        fill: none;
+        stroke: var(--_green);
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      & path {
+        stroke-dasharray: 1;
+      }
     }
   }
 </style>

@@ -12,19 +12,17 @@ import SectionReviewsMain from "@/components/Section/SectionReviewsMain.astro";
 import SectionFaqMain from "@/components/Section/SectionFaqMain.astro";
 import ContentServiceModals from "@/components/Content/ContentServiceModals.astro";
 import WorkSceneBidl from "@/components/Media/WorkSceneBidl.astro";
-import adaptive from "@/assets/home/hero/client-adaptive.svg";
-import webshare from "@/assets/home/hero/client-webshare.svg";
-import oblivious from "@/assets/home/hero/client-oblivious.svg";
-import metomic from "@/assets/home/hero/client-metomic.svg";
+import teamPhoto1 from "@/assets/home/team/team-photo-1.jpg";
+import teamPhoto2 from "@/assets/home/team/team-photo-2.png";
 import workAdaptive from "@/assets/home/works/work-adaptive-co-clean.jpg";
 import workWyr from "@/assets/home/works/work-wyr-clean.jpg";
 import workHomeRumble from "@/assets/home/works/work-home-rumble-clean.jpg";
 import workAdaptiveGlyphs from "@/assets/home/works/work-adaptive-co-glyphs.png?url";
 import workWyrGlyphs from "@/assets/home/works/work-wyr-glyphs.png?url";
 import workHomeRumbleGlyphs from "@/assets/home/works/work-home-rumble-glyphs.png?url";
-import websiteTile from "@/assets/home/services/service-website-tile.svg";
-import productTile from "@/assets/home/services/service-product-tile.svg";
-import auditTile from "@/assets/home/services/service-audit-tile.svg";
+import websiteTile from "@/assets/home/services/service-website-tile.svg?raw";
+import productTile from "@/assets/home/services/service-product-tile.svg?raw";
+import auditTile from "@/assets/home/services/service-audit-tile.svg?raw";
 import logoNokia from "@/assets/home/reviews/logo-nokia.svg";
 import logoSmartValor from "@/assets/home/reviews/logo-smart-valor.svg";
 import logoNftport from "@/assets/home/reviews/logo-nftport.svg";
@@ -45,10 +43,12 @@ const loremLong =
     text="Seko is a strategic design partner for small teams. We learn your business and product, design solutions around its needs using a structure, that your team can keep building on."
     facts={[{ label: "Areas", value: "SaaS, B2C, B2B" }]}
     stats={[
-      { label: "Client engagement rate", value: "+170%", logo: adaptive, client: "Adaptive & Co" },
-      { label: "Revenue growth after redesign", value: "4.6×", logo: webshare, client: "Webshare" },
-      { label: "Churn across SaaS clients", value: "-37%", logo: oblivious, client: "Oblivious" },
-      { label: "Revenue growth after redesign", value: "3M", logo: metomic, client: "Metomic" },
+      { label: "Years of experience", value: "10+" },
+      { label: "Finished projects", value: "20+" },
+      /* Two photos so far; the third is a placeholder. */
+      { label: "Team size", value: "3", people: [{ photo: teamPhoto2 }, { photo: teamPhoto1 }, {}] },
+      /* For now; no client logos for now either (2026-12-06). */
+      { label: "Launched", value: "2026" },
     ]}
   />
 
@@ -146,6 +146,8 @@ const loremLong =
         description: "We specialize in creating functional websites that are not just visually appealing, but thoroughly designed to achieve your business goals.",
         outcomes: ["Higher credibility with visitors", "Higher conversions", "Organic traffic increase"],
         illustration: websiteTile,
+        /* Toward the viewer: the screen's front is its back moved this way. */
+        glow: { beam: "Face_5", toward: [14.4, 7.1] },
       },
       {
         modal: "service-product",
@@ -153,6 +155,7 @@ const loremLong =
         description: "We learn how the business and the product work, design the interface and system of components end to end, document the reasoning behind the decisions and the guidelines that keep it consistent as it grows.",
         outcomes: ["Optimized path from intent to result", "Less load on support team", "Scaling features with a system"],
         illustration: productTile,
+        glow: { light: "Glow" },
       },
       {
         modal: "service-audit",
@@ -160,14 +163,16 @@ const loremLong =
         description: "We walk through the product the way its users do, check the data and analytics, hand over a report where every issue comes with its cause, its cost, and a way to fix it.",
         outcomes: ["Interface weak points map", "Issues ranked by impact and effort", "Detailed plan for improvements"],
         illustration: auditTile,
+        /* Toward the viewer: the lens's front is its back moved this way. */
+        glow: { beam: "Face_3", toward: [10.6, -9.1] },
       },
     ]}
   />
 
-  {/* How we work with AI. Research is drafted; the other stages are
-      placeholders. */}
+  {/* How we work with AI: four stages, each with its scene (Development's
+      is still to come). */}
   <SectionWorkflowMain
-    heading="How we combine human expertise with efficiency of AI tools"
+    heading="How we combine efficiency of AI tools with human expertise"
     stages={[
       {
         tab: "Research",
@@ -185,17 +190,17 @@ const loremLong =
       },
       {
         tab: "Design",
-        title: "Craft stays, busywork goes",
-        text: "AI takes on resizing, variants and repeated layout work. Designers spend their time on the decisions that shape the experience.",
+        title: "Less pixel pushing, more product thinking",
+        text: "AI takes over the manual work, putting together components, design systems and interactions in a fraction of the time. Your designer spends that time where it matters most.",
         lead: "Designer",
-        role: "Owns every decision that shapes the experience.",
+        role: "Guides the work, refines the details and approves what ships.",
       },
       {
         tab: "Development",
-        title: "Code ships cleaner, sooner",
-        text: "AI writes boilerplate, tests and documentation. Engineers review every line and own the architecture and the edge cases.",
-        lead: "Developer",
-        role: "Reviews every line and owns the architecture.",
+        title: "Less routine code, more real engineering",
+        text: "AI writes the repetitive layers: boilerplate, scaffolding and the code that ties the parts together. Your engineer spends that time on architecture, integrations and the decisions that carry real risk.",
+        lead: "Engineer",
+        role: "Owns the architecture and reviews every line before it ships.",
       },
     ]}
   />

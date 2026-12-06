@@ -19,6 +19,10 @@
   --brand-text: #000000;
   --blue-500: #2e43d1;
   --red-500: #d1402d;
+  /* The liquid every 3D ASCII model is painted with (loader, hero cubes,
+     the workflow scenes): from a deep green in its dark streaks up to a
+     bright green in its light ones. */
+  --ascii-paint: #1b5a1b #2a7a25 #47a030 #6bc23a #8edc45;
 
   /* Typography primitives */
   --primary-family: var(--font-archivo, "Helvetica Neue", Arial, sans-serif);

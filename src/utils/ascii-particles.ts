@@ -8,12 +8,30 @@
  * commas. A soft dark fade rises from the bottom edge so they stay visible
  * whatever page is behind.
  *
- * `asciiParticles(canvas)` returns `start` and `stop`; it only runs between
- * them. With reduced motion it draws one still frame instead.
+ * `asciiParticles(canvas, options)` returns `start` and `stop`; it only runs
+ * between them. With reduced motion it draws one still frame instead.
+ *
+ * Options, all off by default (the service modals' grey fire):
+ * - `palette`: colours (#rrggbb) to tint the embers by where they rise, the
+ *   first at the left edge, the last at the right, each burning from pale to
+ *   deep in its own colour instead of grey;
+ * - `fade: false` leaves out the dark fade at the bottom;
+ * - `reach`: how much longer they burn, so they climb that much higher;
+ * - `vanish`: [from, to], shares of the height up from the bottom over which
+ *   they fade away completely;
+ * - `density`: how many, as a share of the usual;
+ * - `glyph`: a glyph size in px to draw them at instead of the usual bold
+ *   13px: plain, on the hero's glyph grid and in its glyph font, the same
+ *   as the 3D ASCII scenes drawn at that size.
  */
+import { GLYPH } from "@/utils/ascii.ts";
 
-/** One character cell, in CSS px. Embers sit on this grid. */
+
+/** One character cell, in CSS px, at the usual size. Embers sit on this
+    grid. */
 const CELL = { w: 10, h: 16 };
+/** The usual glyph: bold, its size in CSS px. */
+const BOLD = 13;
 /** Embers alive at once: one per this many square CSS px, within bounds. */
 const AREA_PER_EMBER = 3500;
 const COUNT = { min: 80, max: 640 };
@@ -54,6 +72,8 @@ type Ember = {
   flicker: number;
   /** Lateral speed last step, to lean its streak. */
   vx: number;
+  /** Which of the palette's colours it burns in. */
+  tone: number;
 };
 
 /* Parses #rrggbb. */
@@ -63,14 +83,27 @@ const rgb = (hex: string) =>
     : null;
 
 /* The colour at `share` of the way from `a` to `b`. */
+const blend = (a: number[], b: number[], share: number) => a.map((v, k) => v + (b[k] - v) * share);
 const mix = (a: number[], b: number[], share: number) =>
-  `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * share)).join(",")})`;
+  `rgb(${blend(a, b, share)
+    .map(Math.round)
+    .join(",")})`;
+
+export type ParticleOptions = {
+  palette?: string[];
+  fade?: boolean;
+  reach?: number;
+  vanish?: [number, number];
+  density?: number;
+  glyph?: number;
+};
 
 /* The glyph sprites: every glyph in every heat colour, one cell each,
    traced over as well as filled so the strokes come out thicker. */
-function sprites(ramp: string[], font: string, dpr: number) {
-  const w = Math.ceil(CELL.w * dpr);
-  const h = Math.ceil(CELL.h * dpr);
+function sprites(ramp: string[], font: string, dpr: number, cell: { w: number; h: number }, size: number) {
+  const w = Math.ceil(cell.w * dpr);
+  const h = Math.ceil(cell.h * dpr);
+  const bold = size === BOLD;
   const canvas = document.createElement("canvas");
   canvas.width = w * GLYPHS.length;
   canvas.height = h * ramp.length;
@@ -78,7 +111,7 @@ function sprites(ramp: string[], font: string, dpr: number) {
   if (context) {
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.font = `600 ${Math.round(13 * dpr)}px ${font}`;
+    context.font = `${bold ? "600 " : ""}${Math.round(size * dpr)}px ${font}`;
     context.lineWidth = 0.9 * dpr;
     context.lineJoin = "round";
     ramp.forEach((colour, level) => {
@@ -86,14 +119,17 @@ function sprites(ramp: string[], font: string, dpr: number) {
       context.strokeStyle = colour;
       GLYPHS.forEach((glyph, i) => {
         context.fillText(glyph, i * w + w / 2, level * h + h / 2);
-        context.strokeText(glyph, i * w + w / 2, level * h + h / 2);
+        if (bold) context.strokeText(glyph, i * w + w / 2, level * h + h / 2);
       });
     });
   }
   return { canvas, w, h };
 }
 
-export function asciiParticles(canvas: HTMLCanvasElement) {
+export function asciiParticles(
+  canvas: HTMLCanvasElement,
+  { palette, fade = true, reach = 1, vanish, density = 1, glyph }: ParticleOptions = {},
+) {
   const context = canvas.getContext("2d");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const style = getComputedStyle(document.documentElement);
@@ -102,13 +138,38 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
   const light = read("--light-100", "#ffffff");
   const grey = read("--dark-700", "#2a2a2a");
   const dark = read("--dark-900", "#121212");
-  const font = style.getPropertyValue("--mono-family").trim() || "monospace";
+  const mono = style.getPropertyValue("--mono-family").trim() || "monospace";
+  /* At a set glyph size: the hero's glyph font and grid. */
+  const hero = glyph ? document.querySelector<HTMLElement>(".ascii-stage_wrap") : null;
+  const font = (hero && getComputedStyle(hero).getPropertyValue("--_glyph-font").trim()) || mono;
+  const glyphSize = glyph ?? BOLD;
+  const cell = glyph ? { w: glyph * GLYPH.cellW, h: glyph * GLYPH.cellH } : CELL;
   /* Hot to cool, all quiet dark greys: from a little lighter than dark-700
      down to dark-700 itself. */
-  const ramp = Array.from({ length: HEAT_STEPS }, (_, level) => {
+  const greys = Array.from({ length: HEAT_STEPS }, (_, level) => {
     const heat = 1 - level / (HEAT_STEPS - 1);
     return mix(grey, light, heat * 0.16);
   });
+  /* With a palette, each colour burns from a little paler than itself,
+     hot, down to half sunk into the dark, cool. Its ramp follows the last
+     one's in the sprites. */
+  const tones = (palette ?? []).map(rgb).filter((tone): tone is number[] => tone !== null);
+  const ramp = tones.length
+    ? tones.flatMap((tone) =>
+        Array.from({ length: HEAT_STEPS }, (_, level) => {
+          const heat = 1 - level / (HEAT_STEPS - 1);
+          return mix(blend(dark, tone, 0.5), blend(tone, light, 0.25), heat);
+        }),
+      )
+    : greys;
+  /* Its colour by where it rises across the canvas, a little loosely. */
+  const toneAt = (x: number) =>
+    tones.length > 1
+      ? Math.max(
+          0,
+          Math.min(tones.length - 1, Math.round((x / width + (Math.random() - 0.5) * 0.4) * (tones.length - 1))),
+        )
+      : 0;
   const shade = `rgba(${dark.join(",")},`;
 
   let embers: Ember[] = [];
@@ -124,15 +185,13 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
   let laid = "";
 
   const target = () =>
-    Math.round(
-      Math.min(COUNT.max, Math.max(COUNT.min, (width * height) / AREA_PER_EMBER)),
-    );
+    Math.round(Math.min(COUNT.max, Math.max(COUNT.min, (width * height) / AREA_PER_EMBER)) * density);
 
   /* A new ember: mostly from just below the bottom edge, some catching light
      already low on the screen. To fill a first frame, anywhere in its life. */
   const born = (midway: boolean): Ember => {
     const rise = RISE.min + Math.random() ** 1.7 * (RISE.max - RISE.min);
-    const life = LIFE.min + Math.random() * (LIFE.max - LIFE.min);
+    const life = (LIFE.min + Math.random() * (LIFE.max - LIFE.min)) * reach;
     const low = Math.random() < 0.35;
     const ember: Ember = {
       x: Math.random() * width,
@@ -145,7 +204,9 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
       phase: Math.random() * Math.PI * 2,
       flicker: 6 + Math.random() * 10,
       vx: 0,
+      tone: 0,
     };
+    ember.tone = toneAt(ember.x);
     if (midway) {
       ember.age = Math.random() * life;
       ember.y -= rise * ember.age * 0.8;
@@ -171,7 +232,7 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
     canvas.height = Math.round(h * nextDpr);
     if (nextDpr !== dpr || !atlas) {
       dpr = nextDpr;
-      atlas = sprites(ramp, font, dpr);
+      atlas = sprites(ramp, font, dpr, cell, glyphSize);
     }
     if (running) draw();
     return true;
@@ -198,7 +259,7 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
       ember.vx += (side - ember.vx) * Math.min(1, dt * 2.5);
       ember.x += ember.vx * dt;
       ember.y -= up * dt;
-      return ember.y > -CELL.h * 2 && ember.x > -CELL.w * 2 && ember.x < width + CELL.w * 2;
+      return ember.y > -cell.h * 2 && ember.x > -cell.w * 2 && ember.x < width + cell.w * 2;
     });
   }
 
@@ -209,18 +270,20 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
 
     /* The fire burns on dark, whatever the page behind: a soft dark fade up
        from the bottom edge. */
-    const ground = context.createLinearGradient(0, canvas.height, 0, canvas.height * 0.5);
-    ground.addColorStop(0, `${shade}0.92)`);
-    ground.addColorStop(0.5, `${shade}0.6)`);
-    ground.addColorStop(1, `${shade}0)`);
-    context.fillStyle = ground;
-    context.fillRect(0, canvas.height * 0.5, canvas.width, canvas.height * 0.5);
+    if (fade) {
+      const ground = context.createLinearGradient(0, canvas.height, 0, canvas.height * 0.5);
+      ground.addColorStop(0, `${shade}0.92)`);
+      ground.addColorStop(0.5, `${shade}0.6)`);
+      ground.addColorStop(1, `${shade}0)`);
+      context.fillStyle = ground;
+      context.fillRect(0, canvas.height * 0.5, canvas.width, canvas.height * 0.5);
+    }
 
     const { w, h } = atlas;
     for (const ember of embers) {
       const k = ember.age / ember.life;
       /* Bright as it catches, gone as it burns out. */
-      const fade = Math.min(1, ember.age / 0.25) * (1 - k) ** 0.9;
+      const alpha = Math.min(1, ember.age / 0.25) * (1 - k) ** 0.9;
       const flick =
         0.72 + 0.28 * Math.sin(time * ember.flicker + ember.phase) * Math.sin(time * ember.flicker * 1.7 + ember.phase * 2);
       const heat = ember.heat * (1 - k) ** 0.65;
@@ -233,10 +296,13 @@ export function asciiParticles(canvas: HTMLCanvasElement) {
           ? SPARKS.length + (ember.vx / up > 0.22 ? 1 : ember.vx / up < -0.22 ? 2 : 0)
           : Math.min(SPARKS.length - 1, Math.floor(heat ** 2.2 * SPARKS.length * 1.05));
       /* Snapped to its cell, so it steps from one to the next. */
-      const x = Math.floor(ember.x / CELL.w) * w;
-      const y = Math.floor(ember.y / CELL.h) * h;
-      context.globalAlpha = fade * flick;
-      context.drawImage(atlas.canvas, glyph * w, level * h, w, h, x, y, w, h);
+      const x = Math.floor(ember.x / cell.w) * w;
+      const y = Math.floor(ember.y / cell.h) * h;
+      /* Gone by the top of `vanish`, if set. */
+      const climbed = 1 - ember.y / height;
+      const fadeOut = vanish ? Math.max(0, Math.min(1, (vanish[1] - climbed) / (vanish[1] - vanish[0] || 1))) : 1;
+      context.globalAlpha = alpha * flick * fadeOut;
+      context.drawImage(atlas.canvas, glyph * w, (ember.tone * HEAT_STEPS + level) * h, w, h, x, y, w, h);
     }
     context.globalAlpha = 1;
   }

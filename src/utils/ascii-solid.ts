@@ -10,10 +10,66 @@
  *   like dead pixels, more of them toward the corners.
  * - small helpers: seeded random numbers, a CSS cubic-bezier, 3 × 3 turns.
  */
-import { HALF, KEY, LIGHT, mix, pickGlyph, type Rgb } from "@/utils/ascii.ts";
+import { HALF, KEY, LIGHT, mix, pickGlyph, toRgb, type Rgb } from "@/utils/ascii.ts";
 
 export type Glyph = { x: number; y: number; gx: number; gy: number; c: string; col: Rgb };
-export type SolidLook = { green: Rgb; ramp: string[]; coverage: number[]; cw: number; ch: number; font: string };
+export type SolidLook = {
+  green: Rgb;
+  ramp: string[];
+  coverage: number[];
+  cw: number;
+  ch: number;
+  font: string;
+  /** Colours to run the solid through, top left to bottom right, instead
+      of plain green; and the colour its highlights catch. */
+  palette?: Rgb[];
+  highlight?: Rgb;
+  /** The paint's colours, deep to pale, for solids drawn with paint. */
+  paint?: Rgb[];
+};
+
+/** A scene's colours from its canvas: `--scene-palette` (colours, top left
+    to bottom right of each solid) and `--scene-highlight`, if set. */
+export function sceneColours(canvas: HTMLElement): Pick<SolidLook, "palette" | "highlight" | "paint"> {
+  const style = getComputedStyle(canvas);
+  const list = (name: string) => style.getPropertyValue(name).trim().split(/[\s,]+/).filter(Boolean).map(toRgb);
+  const palette = list("--scene-palette");
+  const paint = list("--scene-paint");
+  const highlight = style.getPropertyValue("--scene-highlight").trim();
+  return {
+    ...(palette.length > 0 && { palette }),
+    ...(paint.length > 0 && { paint }),
+    ...(highlight && { highlight: toRgb(highlight) }),
+  };
+}
+
+/** A scene's ground from its canvas's `--scene-ground`, else the panel's
+    usual near-black. */
+export const sceneGround = (canvas: HTMLElement) =>
+  getComputedStyle(canvas).getPropertyValue("--scene-ground").trim() || "#181818";
+
+/** The site's liquid colours (`--ascii-paint`, deep to pale), read from an
+    element or the page. */
+export const readPaint = (element: Element = document.documentElement) =>
+  getComputedStyle(element)
+    .getPropertyValue("--ascii-paint")
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(toRgb);
+
+/** How bright a glyph is where the liquid is at `value` (0 to 1): its
+    brightness from the light, times this, so the glyphs thicken where the
+    liquid is bright. */
+export const paintLight = (value: number) => 0.72 + 0.44 * value;
+
+/** The colour `at` (0 to 1) of the way through a palette. */
+export function through(palette: Rgb[], at: number): Rgb {
+  if (palette.length === 1) return palette[0];
+  const place = clamp01(at) * (palette.length - 1);
+  const index = Math.min(palette.length - 2, Math.floor(place));
+  return mix(palette[index], palette[index + 1], place - index);
+}
 /** A solid as a signed distance, in its own units, from a point. */
 export type Solid = (x: number, y: number, z: number) => number;
 
@@ -79,7 +135,6 @@ export const turnZ = (a: number) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), 
 
 /* ---------- Solids, each about a unit across, centred ---------- */
 
-const length2 = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 export function sdBox(px: number, py: number, pz: number) {
   const qx = Math.abs(px) - 0.5;
@@ -115,44 +170,118 @@ function sdPyramid(px: number, py: number, pz: number) {
   return Math.sqrt((d2 + qz * qz) / m2) * Math.sign(Math.max(qz, -y));
 }
 
+/* A box `x` × `y` × `z` across, its edges rounded by `r`. */
+function sdBlock(px: number, py: number, pz: number, x: number, y: number, z: number, r: number) {
+  const qx = Math.abs(px) - x / 2 + r;
+  const qy = Math.abs(py) - y / 2 + r;
+  const qz = Math.abs(pz) - z / 2 + r;
+  return (
+    Math.sqrt(Math.max(qx, 0) ** 2 + Math.max(qy, 0) ** 2 + Math.max(qz, 0) ** 2) +
+    Math.min(Math.max(qx, Math.max(qy, qz)), 0) -
+    r
+  );
+}
+
+/* A cross of three bars, one along each axis, like a jack. */
+function sdCross(px: number, py: number, pz: number) {
+  const long = 1.05;
+  const thin = 0.3;
+  return Math.min(
+    sdBlock(px, py, pz, long, thin, thin, 0.03),
+    sdBlock(px, py, pz, thin, long, thin, 0.03),
+    sdBlock(px, py, pz, thin, thin, long, 0.03),
+  );
+}
+
+/* A pill lying on its side: a rod with round ends, 1.1 long. */
+function sdPill(px: number, py: number, pz: number) {
+  const half = 0.3;
+  const r = 0.25;
+  const x = px - Math.max(-half, Math.min(half, px));
+  return Math.sqrt(x * x + py * py + pz * pz) - r;
+}
+
 function sdSphere(px: number, py: number, pz: number) {
   return Math.sqrt(px * px + py * py + pz * pz) - 0.56;
-}
-
-function sdCylinder(px: number, py: number, pz: number) {
-  const dx = length2(px, pz) - 0.42;
-  const dy = Math.abs(py) - 0.48;
-  return Math.min(Math.max(dx, dy), 0) + length2(Math.max(dx, 0), Math.max(dy, 0)) - 0.02;
-}
-
-/* A cone, base radius 0.52, 1 tall (a capped cone with a point). */
-function sdCone(px: number, py: number, pz: number) {
-  const h = 0.5;
-  const r1 = 0.52;
-  const r2 = 0;
-  const qx = length2(px, pz);
-  const qy = py;
-  const k2x = r2 - r1;
-  const k2y = 2 * h;
-  const cax = qx - Math.min(qx, qy < 0 ? r1 : r2);
-  const cay = Math.abs(qy) - h;
-  const t = clamp01(((r2 - qx) * k2x + (h - qy) * k2y) / (k2x * k2x + k2y * k2y));
-  const cbx = qx - r2 + k2x * t;
-  const cby = qy - h + k2y * t;
-  const s = cbx < 0 && cay < 0 ? -1 : 1;
-  return s * Math.sqrt(Math.min(cax * cax + cay * cay, cbx * cbx + cby * cby));
-}
-
-function sdTorus(px: number, py: number, pz: number) {
-  return length2(length2(px, pz) - 0.36, py) - 0.17;
 }
 
 function sdOctahedron(px: number, py: number, pz: number) {
   return (Math.abs(px) + Math.abs(py) + Math.abs(pz) - 0.66) * 0.57735;
 }
 
-/** The basic shapes, in the order the belt makes them. */
-export const SOLIDS: Solid[] = [sdBox, sdPyramid, sdSphere, sdCylinder, sdCone, sdTorus, sdOctahedron];
+/** The basic shapes, in the order the belt makes them, chosen so no two
+    look alike in ASCII at a small size, all of a like weight: a cube, a
+    sphere, a pyramid, a cross, a diamond and a pill. */
+export const SOLIDS: Solid[] = [sdBox, sdSphere, sdPyramid, sdCross, sdOctahedron, sdPill];
+
+/* ---------- Paint: marbled colour flowing over a solid ---------- */
+
+/* A fixed number in [0, 1) for a lattice point. */
+function lattice(i: number, j: number, k: number) {
+  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1440662683);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/* Smooth value noise in 3D, 0 to 1. */
+function noise(x: number, y: number, z: number) {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const fx = x - xi;
+  const fy = y - yi;
+  const fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const w = fz * fz * (3 - 2 * fz);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const plane = (k: number) =>
+    lerp(
+      lerp(lattice(xi, yi, k), lattice(xi + 1, yi, k), u),
+      lerp(lattice(xi, yi + 1, k), lattice(xi + 1, yi + 1, k), u),
+      v,
+    );
+  return lerp(plane(zi), plane(zi + 1), w);
+}
+
+/* Four octaves of it, 0 to 1: a cloudy texture, big soft blotches with
+   finer grain in them. */
+function clouds(x: number, y: number, z: number) {
+  return (
+    noise(x, y, z) * 0.53 +
+    noise(x * 2.03 + 17.1, y * 2.03, z * 2.03) * 0.27 +
+    noise(x * 4.07, y * 4.07 + 9.3, z * 4.07) * 0.13 +
+    noise(x * 8.11, y * 8.11, z * 8.11 + 4.7) * 0.07
+  );
+}
+
+/** Paint at time `time` (seconds): for a point on a solid, as seen (the
+    view's own space, x to the right, y up, centred on the solid), how far
+    through the paint's colours it is, 0 to 1.
+
+    The way Quake made its liquids: a cloudy texture, its coordinates
+    rippled by slow sine waves (each axis pushed by a wave along the next),
+    so the blotches stretch, fold and wobble like hot liquid. The whole
+    texture also slides sideways, fast and for good, so the solid's outline
+    is a window onto a liquid running past behind it. Stretched just enough
+    that it reads as soft blotches rather than an even mist. */
+export function paintAt(time: number) {
+  const scale = 1.9;
+  const wave = { size: 0.2, along: 2.6, speed: 0.92 };
+  /* Units a second: a solid is about one across, so the liquid crosses it
+     in well under a second. */
+  const flow = { x: 1.28, y: 0, z: 0.04 };
+  const t = time;
+  return (x: number, y: number, z: number) => {
+    /* The ripple, then the drift. */
+    const rx = x + wave.size * Math.sin(y * wave.along + t * wave.speed);
+    const ry = y + wave.size * Math.sin(z * wave.along + t * wave.speed * 1.13);
+    const rz = z + wave.size * Math.sin(x * wave.along + t * wave.speed * 0.91);
+    const v = clouds((rx + t * flow.x) * scale, (ry + t * flow.y) * scale, (rz + t * flow.z) * scale);
+    /* Stretched, but gently, so the colours blend into each other. */
+    return clamp01((v - 0.24) / 0.52);
+  };
+}
 
 /* ---------- Drawing a solid in glyphs ---------- */
 
@@ -161,7 +290,14 @@ const HIGHLIGHT: Rgb = [255, 255, 250];
 
 /** The glyphs of `solid` turned by `R`, `scale` px to a unit, centred on
     (cx, cy), on a grid of the glyph cells around it. Each glyph keeps its
-    cell (`gx`, `gy`, from the centre), the same from frame to frame. */
+    cell (`gx`, `gy`, from the centre), the same from frame to frame.
+
+    With `paint` (see `paintAt`) and the look's `paint` colours, the surface
+    is painted: each glyph takes the paint's colour where it lands on the
+    solid, as seen (in the view's space, so the solid's outline is a window
+    onto it and the paint does not turn with the solid); and the paint also
+    thins the glyphs in its darker streaks and thickens them in its bright
+    ones, so it shows in the ASCII itself. */
 export function solidGlyphs(
   solid: Solid,
   R: number[],
@@ -169,6 +305,7 @@ export function solidGlyphs(
   cx: number,
   cy: number,
   look: SolidLook,
+  paint?: (x: number, y: number, z: number) => number,
 ): Glyph[] {
   const { cw, ch } = look;
   const reach = 1.05 * scale;
@@ -179,6 +316,7 @@ export function solidGlyphs(
   const spec = new Float32Array(n);
   const depth = new Float32Array(n);
   const hit = new Uint8Array(n);
+  const painted = paint && look.paint ? new Float32Array(n) : null;
   const sdf = (x: number, y: number, z: number) =>
     solid(R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z);
   for (let gy = 0; gy < half.y * 2; gy++) {
@@ -226,6 +364,11 @@ export function solidGlyphs(
       const tone = 0.5 + 0.5 * (wnx * KEY[0] + wny * KEY[1] + wnz * KEY[2]);
       bright[i] = Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp);
       spec[i] = sp;
+      if (painted && paint) {
+        const v = paint(px, py, z);
+        painted[i] = v;
+        bright[i] = Math.min(1, bright[i] * paintLight(v));
+      }
     }
   }
   /* The silhouette and the solid's own edges read brighter. */
@@ -247,8 +390,13 @@ export function solidGlyphs(
       if (!hit[i] || b <= 0.003) continue;
       const c = pickGlyph(look.ramp, look.coverage, b, gx, gy);
       if (c === " ") continue;
-      let color = look.green;
-      if (spec[i] > 0.3) color = mix(color, HIGHLIGHT, Math.min(1, (spec[i] - 0.3) * 1.3) * 0.7);
+      let color =
+        painted && look.paint
+          ? through(look.paint, painted[i])
+          : look.palette
+            ? through(look.palette, 0.5 + 0.25 * ((gx - half.x) / half.x + (gy - half.y) / half.y))
+            : look.green;
+      if (spec[i] > 0.3) color = mix(color, look.highlight ?? HIGHLIGHT, Math.min(1, (spec[i] - 0.3) * 1.3) * 0.7);
       const lum = Math.min(1.25, 0.55 + 0.45 * b);
       glyphs.push({
         x: cx + (gx - half.x) * cw,
@@ -261,6 +409,108 @@ export function solidGlyphs(
     }
   }
   return glyphs;
+}
+
+/* ---------- A glow of ASCII round a solid ---------- */
+
+/** The glow: how far it reaches past the empty ring kept round the solid
+    (px), how strong it is where it starts, the characters from faint to
+    strong, and how fast it flickers (re-rolls a second). */
+const GLOW = { reach: 66, strength: 0.6, chars: ".:-=+", flicker: 7 };
+
+/** Draws a glow of ASCII round a solid's glyphs (from `solidGlyphs`, centred
+    on cx, cy), on the same grid: every cell near the solid gets a faint
+    character, fainter and sparser the further it is, flickering a little.
+    The cells touching the solid stay empty, a one-glyph ring that keeps its
+    outline clear. Draw it before the solid. `strength` (0 to 1) fades it,
+    as the solid grows in; `seed` keeps each solid's flicker its own; the
+    colour is the brightest of the look's paint, else its green. */
+export function drawGlow(
+  context: CanvasRenderingContext2D,
+  glyphs: { gx: number; gy: number }[],
+  cx: number,
+  cy: number,
+  look: SolidLook,
+  { strength, seed, time }: { strength: number; seed: [number, number]; time: number },
+) {
+  if (glyphs.length === 0 || strength <= 0.02) return;
+  const { cw, ch } = look;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const { gx, gy } of glyphs) {
+    x0 = Math.min(x0, gx);
+    x1 = Math.max(x1, gx);
+    y0 = Math.min(y0, gy);
+    y1 = Math.max(y1, gy);
+  }
+  const ring = cw;
+  const rx = Math.ceil((GLOW.reach + ring) / cw) + 1;
+  const ry = Math.ceil((GLOW.reach + ring) / ch) + 1;
+  x0 -= rx;
+  x1 += rx;
+  y0 -= ry;
+  y1 += ry;
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  /* Distance in px from each cell to the nearest solid cell (a two-pass
+     chamfer over the grid, cells being cw wide and ch tall), and the cells
+     touching it. */
+  const dist = new Float32Array(w * h).fill(1e9);
+  const touching = new Uint8Array(w * h);
+  for (const { gx, gy } of glyphs) {
+    const x = gx - x0;
+    const y = gy - y0;
+    dist[y * w + x] = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) touching[(y + dy) * w + (x + dx)] = 1;
+  }
+  const dg = Math.hypot(cw, ch);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let d = dist[i];
+      if (x > 0) d = Math.min(d, dist[i - 1] + cw);
+      if (y > 0) {
+        d = Math.min(d, dist[i - w] + ch);
+        if (x > 0) d = Math.min(d, dist[i - w - 1] + dg);
+        if (x < w - 1) d = Math.min(d, dist[i - w + 1] + dg);
+      }
+      dist[i] = d;
+    }
+  for (let y = h - 1; y >= 0; y--)
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      let d = dist[i];
+      if (x < w - 1) d = Math.min(d, dist[i + 1] + cw);
+      if (y < h - 1) {
+        d = Math.min(d, dist[i + w] + ch);
+        if (x < w - 1) d = Math.min(d, dist[i + w + 1] + dg);
+        if (x > 0) d = Math.min(d, dist[i + w - 1] + dg);
+      }
+      dist[i] = d;
+    }
+  const beat = Math.floor(time * GLOW.flicker);
+  const [r, g, b] = look.paint?.[look.paint.length - 1] ?? look.green;
+  const [si, sj] = seed;
+  context.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const d = dist[i];
+      if (touching[i] || d >= ring + GLOW.reach) continue;
+      const fall = 1 - (d - ring) / GLOW.reach;
+      /* Each cell its own flicker, re-rolled a few times a second. */
+      const flick = lattice(si * 97 + x + x0, sj * 89 + y + y0, beat);
+      const v = fall * fall * GLOW.strength * strength * (0.55 + 0.45 * flick);
+      /* Sparse at the edge of the glow: a cell only lights if it beats a
+         random bar, so the glow breaks up as it fades. */
+      if (v < 0.04 || lattice(x + x0, y + y0, si * 7 + sj + 911) > v * 2.2) continue;
+      const c = GLOW.chars[Math.min(GLOW.chars.length - 1, Math.floor(v * GLOW.chars.length * 1.6))];
+      context.globalAlpha = Math.min(1, 0.25 + v * 1.2);
+      context.fillText(c, cx + (x + x0) * cw, cy + (y + y0) * ch);
+    }
+  context.globalAlpha = 1;
 }
 
 /* ---------- Dead pixels round a frame's edges ---------- */
@@ -324,6 +574,15 @@ export function deadEdges(seed: number) {
       for (const k of cells) {
         if (!dead[k]) continue;
         context.clearRect((k % columns) * CELL.w, Math.floor(k / columns) * CELL.h, CELL.w, CELL.h);
+      }
+    },
+    /** For a scene drawn under the canvas rather than on it: paints the
+        dead cells in `colour` (the panel's), so they look the same. */
+    cover(context: CanvasRenderingContext2D, colour: string) {
+      context.fillStyle = colour;
+      for (const k of cells) {
+        if (!dead[k]) continue;
+        context.fillRect((k % columns) * CELL.w, Math.floor(k / columns) * CELL.h, CELL.w, CELL.h);
       }
     },
   };
