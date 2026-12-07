@@ -1,0 +1,129 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"span"> & {
+  /** Set to `false` to skip rendering this component and its children. */
+  render?: boolean;
+  /** The text it types in, written as it should read: `10+`, `3 Pros`. */
+  value?: string;
+  /** Seconds it takes to resolve. Defaults to 0.8. */
+  duration?: number;
+};
+
+const { render = true, value, duration, class: className, ...rest } = Astro.props;
+---
+
+{/*
+  Text that types in left to right over flickering glyphs, as the loader's
+  words do (src/utils/scramble.ts). Pieces inside one `data-scramble-group`
+  start one after another; a piece outside any group is its own. A hidden
+  copy of the text holds its width, so the flicker never moves the layout.
+*/}
+{
+  render && value && (
+    <span class:list={["scramble_wrap", className]} {...rest}>
+      <span class="sr-only">{value}</span>
+      <span class="scramble_size" aria-hidden="true">{value}</span>
+      <span
+        class="scramble_text"
+        aria-hidden="true"
+        data-scramble={value}
+        data-scramble-duration={duration}
+      >
+        {value}
+      </span>
+    </span>
+  )
+}
+
+<script>
+  import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { scramble } from "@/utils/scramble.ts";
+
+  const DURATION = 0.8;
+  /* Each piece of a group starts this long after the one before it. */
+  const STAGGER = 0.12;
+
+  onPage(() => {
+    if (document.documentElement.classList.contains("stacki-designer")) return;
+    const pieces = gsap.utils.toArray<HTMLElement>(".scramble_text");
+    if (pieces.length === 0) return;
+
+    const groups = new Map<HTMLElement, HTMLElement[]>();
+    pieces.forEach((piece) => {
+      const group = piece.closest<HTMLElement>("[data-scramble-group]") ?? piece;
+      groups.set(group, [...(groups.get(group) ?? []), piece]);
+    });
+
+    /* With reduced motion the text simply shows. */
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const stops: (() => void)[] = [];
+      groups.forEach((members, group) => {
+        members.forEach((piece) => (piece.textContent = ""));
+        const timeline = gsap.timeline({ paused: true });
+        members.forEach((piece, index) => {
+          timeline.add(
+            scramble(
+              piece,
+              piece.dataset.scramble ?? "",
+              Number(piece.dataset.scrambleDuration) || DURATION,
+            ),
+            index * STAGGER,
+          );
+        });
+
+        /* On the first screen it types in with its intro step, once the
+           rules have drawn; further down, when it scrolls into view. */
+        if (group.closest("[data-step]") && ScrollTrigger.isInViewport(group)) {
+          let call: gsap.core.Tween | null = null;
+          const stop = onIntroStep(stepOf(group), () => {
+            call = gsap.delayedCall(LEAD, () => timeline.play());
+          });
+          stops.push(() => {
+            stop();
+            call?.kill();
+          });
+        } else {
+          const trigger = ScrollTrigger.create({
+            trigger: group,
+            start: "top 85%",
+            once: true,
+            onEnter: () => timeline.play(),
+          });
+          stops.push(() => trigger.kill());
+        }
+
+        stops.push(() => {
+          timeline.kill();
+          members.forEach((piece) => (piece.textContent = piece.dataset.scramble ?? ""));
+        });
+      });
+      return () => stops.forEach((stop) => stop());
+    });
+    return () => mm.revert();
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    /* The hidden copy sets the size; the typing text lies over it, out of
+       the flow, so wider glyphs on the way never stretch the piece. */
+    .scramble_wrap {
+      position: relative;
+      display: inline-block;
+      white-space: pre;
+    }
+
+    .scramble_size {
+      visibility: hidden;
+    }
+
+    .scramble_text {
+      position: absolute;
+      inset: 0 auto auto 0;
+    }
+  }
+</style>

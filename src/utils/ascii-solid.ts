@@ -423,15 +423,21 @@ const GLOW = { reach: 66, strength: 0.6, chars: ".:-=+", flicker: 7 };
     character, fainter and sparser the further it is, flickering a little.
     The cells touching the solid stay empty, a one-glyph ring that keeps its
     outline clear. Draw it before the solid. `strength` (0 to 1) fades it,
-    as the solid grows in; `seed` keeps each solid's flicker its own; the
-    colour is the brightest of the look's paint, else its green. */
+    as the solid grows in; `seed` keeps each solid's flicker its own;
+    `reach` (px) shortens or lengthens it; the colour is the brightest of
+    the look's paint, else its green. */
 export function drawGlow(
   context: CanvasRenderingContext2D,
   glyphs: { gx: number; gy: number }[],
   cx: number,
   cy: number,
   look: SolidLook,
-  { strength, seed, time }: { strength: number; seed: [number, number]; time: number },
+  {
+    strength,
+    seed,
+    time,
+    reach = GLOW.reach,
+  }: { strength: number; seed: [number, number]; time: number; reach?: number },
 ) {
   if (glyphs.length === 0 || strength <= 0.02) return;
   const { cw, ch } = look;
@@ -446,8 +452,8 @@ export function drawGlow(
     y1 = Math.max(y1, gy);
   }
   const ring = cw;
-  const rx = Math.ceil((GLOW.reach + ring) / cw) + 1;
-  const ry = Math.ceil((GLOW.reach + ring) / ch) + 1;
+  const rx = Math.ceil((reach + ring) / cw) + 1;
+  const ry = Math.ceil((reach + ring) / ch) + 1;
   x0 -= rx;
   x1 += rx;
   y0 -= ry;
@@ -498,8 +504,8 @@ export function drawGlow(
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const d = dist[i];
-      if (touching[i] || d >= ring + GLOW.reach) continue;
-      const fall = 1 - (d - ring) / GLOW.reach;
+      if (touching[i] || d >= ring + reach) continue;
+      const fall = 1 - (d - ring) / reach;
       /* Each cell its own flicker, re-rolled a few times a second. */
       const flick = lattice(si * 97 + x + x0, sj * 89 + y + y0, beat);
       const v = fall * fall * GLOW.strength * strength * (0.55 + 0.45 * flick);

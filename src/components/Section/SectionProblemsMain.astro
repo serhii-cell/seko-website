@@ -4,7 +4,7 @@ import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
 import Button from "@/components/Button.astro";
 import type { ComponentProps } from "astro/types";
-import { grip, panel, PLACE, STILL, STEP, W, H } from "@/utils/dial-scene.ts";
+import { grip, panel, print, PLACE, STILL, STEP, W, H } from "@/utils/dial-scene.ts";
 import gearTeam from "@/assets/home/problems/problem-2-gear-team.svg?raw";
 import {
   BUBBLES,
@@ -108,9 +108,9 @@ const bubbles = (["left", "right"] as const)
 
 const visuals = [
   prepare(
-    `<svg viewBox="0 0 ${W} ${H}"><g transform="${PLACE}"><g id="Panel">${panel(STILL)}</g><g id="Grip">${grip(STILL * STEP)}</g></g></svg>`,
+    `<svg viewBox="0 0 ${W} ${H}"><g id="Print">${print()}</g><g transform="${PLACE}"><g id="Panel">${panel(STILL)}</g><g id="Grip">${grip(STILL * STEP)}</g></g></svg>`,
     "problem-1",
-    { Panel: "panel", Grip: "grip" },
+    { Print: "print", Panel: "panel", Grip: "grip" },
   ),
   prepare(gear, "problem-2", {
     PersonLeft: "person-left",
@@ -611,6 +611,7 @@ const total = String(Math.min(problems.length, visuals.length));
       ...visual.querySelectorAll<SVGPathElement>("[data-symbol]"),
     ];
     const body = visual.querySelector<SVGGElement>(".dial-knob");
+    const printed = visual.querySelector<SVGGElement>('[data-part="print"]');
     const settings = [...visual.querySelectorAll<SVGGElement>(".dial-setting")];
     const holder = knob?.parentElement;
     if (!knob || !glow || !body || !holder || frames.length === 0) return;
@@ -665,7 +666,7 @@ const total = String(Math.min(problems.length, visuals.length));
        from the top, clockwise. The knob starts turning once they're in. */
     const sky = skyOver(visual);
     const cloud = sky.add(knobGlyphs(STILL * STEP), holder);
-    const vector = [body, knob, glow, ...settings];
+    const vector = [body, knob, glow, ...settings, ...(printed ? [printed] : [])];
     gsap.set(vector, { opacity: 0 });
 
     /* The fly-in runs half as slow again as the rest of the intro. */
@@ -701,6 +702,12 @@ const total = String(Math.min(problems.length, visuals.length));
       })
       .to(
         [body, knob],
+        { opacity: 1, duration: 0.6, ease: "power1.out" },
+        LANDED + 0.1,
+      )
+      /* The panel's frame and corner labels come up with the knob. */
+      .to(
+        printed ?? [],
         { opacity: 1, duration: 0.6, ease: "power1.out" },
         LANDED + 0.1,
       )
@@ -1502,7 +1509,9 @@ const total = String(Math.min(problems.length, visuals.length));
       background-color: color-mix(in srgb, var(--text) 5%, var(--background));
       border: var(--border-width) solid
         color-mix(in srgb, var(--text) 18%, transparent);
-      color: color-mix(in srgb, var(--text) 75%, transparent);
+      /* The text colour at 60%, like the "Problem" label above the drawing
+         (.color-faded). */
+      color: color-mix(in srgb, var(--text) 60%, transparent);
       font-size: clamp(0.625rem, 2.2cqw, 0.75rem);
       letter-spacing: 0.02em;
       line-height: 1;

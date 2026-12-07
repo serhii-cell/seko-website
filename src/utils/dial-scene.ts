@@ -181,6 +181,39 @@ export function panel(lit: number) {
   );
 }
 
+/* The panel's print: a thin frame 24 in from the drawing's edge, and a
+   label in each corner 48 in, like the markings on an appliance. In the
+   drawing's own units (outside `PLACE`), as in Figma. */
+const FRAME_INSET = 24;
+const LABEL_INSET = 48;
+const LABEL_SIZE = 12;
+/* From the top of a 12px IBM Plex Mono line (line height 100%) to its
+   baseline, measured against the Figma render. */
+const LABEL_BASELINE = 12;
+const LABELS = [
+  { text: "Settings", right: false, bottom: false },
+  { text: "Status", right: true, bottom: false },
+  { text: "Mode", right: false, bottom: true },
+  { text: "Power", right: true, bottom: true },
+];
+
+/** The frame round the panel and the labels in its corners. */
+export function print() {
+  const edge = FRAME_INSET + 0.5;
+  const frame = `<rect x="${edge}" y="${edge}" width="${W - edge * 2}" height="${H - edge * 2}" stroke="${LINE}" fill="none"/>`;
+  const labels = LABELS.map(({ text, right, bottom }) => {
+    const x = right ? W - LABEL_INSET : LABEL_INSET;
+    const top = bottom ? H - LABEL_INSET - LABEL_SIZE : LABEL_INSET;
+    return `<text x="${x}" y="${f(top + LABEL_BASELINE)}"${right ? ` text-anchor="end"` : ""}>${text.toUpperCase()}</text>`;
+  }).join("");
+  return (
+    frame +
+    /* In the page's text colour at 60%, like the "Problem" label above the
+       drawing (.color-faded). */
+    `<g fill="currentColor" fill-opacity="0.6" font-size="${LABEL_SIZE}" letter-spacing="${(LABEL_SIZE * 0.02).toFixed(2)}" style="font-family: var(--mono-family)">${labels}</g>`
+  );
+}
+
 /** Glyphs from light to dark. */
 export const RAMP = " .:-=+*#%@";
 /** The glyph grid's cell, in drawing units. */

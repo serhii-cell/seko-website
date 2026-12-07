@@ -61,6 +61,7 @@ const drums = ["01", "01234567890", "01234567890"];
 <script>
   import { gsap } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { scramble } from "@/utils/scramble.ts";
   import {
     GLYPH,
     clamp,
@@ -99,8 +100,9 @@ const drums = ["01", "01234567890", "01234567890"];
   const LANDED = REST + SPREAD + JITTER + TRAVEL;
   /* The page starts its first-screen steps this long before the glyphs land,
      so the hero's panel has opened (its step 4, 1.0s after the steps start)
-     just before they arrive and its loop starts (1.5s) right after. */
-  const HANDOFF = 1.45;
+     just before they arrive and its loop starts (1.5s) the moment they land,
+     with no pause between the two. */
+  const HANDOFF = 1.5;
 
   /* ---------- small helpers ---------- */
   type Matrix = number[];
@@ -119,7 +121,12 @@ const drums = ["01", "01234567890", "01234567890"];
     y0: number;
     y1: number;
   };
-  type Glyph = { x: number; y: number; c: string; col: Rgb };
+  /* `p`: the point on the cube it shows, in camera space; `shade`: how it
+     is lit, so it can be drawn again under a later moment of the liquid. */
+  type Glyph = { x: number; y: number; c: string; col: Rgb; p?: number[]; shade?: Shade };
+  /* `base`: brightness before the liquid; `edge`: on an edge, drawn at
+     least half bright; `gx`, `gy`: its cell, for the glyph ramp. */
+  type Shade = { base: number; spec: number; edge: boolean; gx: number; gy: number };
   /* `paint`: the site's liquid colours, if set (see paintAt). */
   type CubeLook = { green: Rgb; ramp: string[]; coverage: number[]; paint?: Rgb[] };
   type Paint = (x: number, y: number, z: number) => number;
@@ -196,6 +203,23 @@ const drums = ["01", "01234567890", "01234567890"];
     );
   }
 
+  /** A cell's glyph and colour: lit as `shade`, under the liquid's value
+      `v` there (null for plain green). Null when the cell shows nothing. */
+  function glyphLook(look: CubeLook, shade: Shade, v: number | null) {
+    let b = shade.base;
+    if (v !== null) b = Math.min(1, b * paintLight(v));
+    if (shade.edge) b = Math.max(b, 0.5);
+    if (b <= 0.003) return null;
+    const c = pickGlyph(look.ramp, look.coverage, b, shade.gx, shade.gy);
+    if (c === " ") return null;
+    let color = v !== null && look.paint ? through(look.paint, v) : look.green;
+    if (shade.spec > 0.3) {
+      color = mix(color, HIGHLIGHT, Math.min(1, (shade.spec - 0.3) * 1.3) * 0.7);
+    }
+    const lum = Math.min(1.25, 0.55 + 0.45 * b);
+    return { c, col: color.map((value) => Math.min(255, value * lum)) as Rgb };
+  }
+
   /** The glyphs of one unit cube centred at `at`, turned by `R`, in the cells
       x0..x1, y0..y1 of `grid`, painted with `paint` (the hero's liquid, as
       seen) when given. */
@@ -203,10 +227,12 @@ const drums = ["01", "01234567890", "01234567890"];
     const { ox, oy, cw, ch, cx, cy, scale, x0, x1, y0, y1 } = grid;
     const w = x1 - x0;
     const n = w * (y1 - y0);
-    const bright = new Float32Array(n);
     const spec = new Float32Array(n);
     const depth = new Float32Array(n);
     const hit = new Uint8Array(n);
+    const point = new Float32Array(n * 3);
+    const base = new Float32Array(n);
+    const edge = new Uint8Array(n);
     const painted = paint && look.paint ? new Float32Array(n) : null;
     const [bx, by, bz] = at;
     const sdf = (x: number, y: number, z: number) =>
@@ -248,6 +274,9 @@ const drums = ["01", "01234567890", "01234567890"];
         const e = 0.008;
         hit[i] = 1;
         depth[i] = z;
+        point[i * 3] = px;
+        point[i * 3 + 1] = py;
+        point[i * 3 + 2] = z;
         let nx = sdf(px + e, py, z) - sdf(px - e, py, z);
         let ny = sdf(px, py + e, z) - sdf(px, py - e, z);
         let nz = sdf(px, py, z + e) - sdf(px, py, z - e);
@@ -267,13 +296,9 @@ const drums = ["01", "01234567890", "01234567890"];
         const wny = R[1] * nx + R[4] * ny + R[7] * nz;
         const wnz = R[2] * nx + R[5] * ny + R[8] * nz;
         const tone = 0.5 + 0.5 * (wnx * KEY[0] + wny * KEY[1] + wnz * KEY[2]);
-        bright[i] = Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp);
+        base[i] = Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp);
         spec[i] = sp;
-        if (painted && paint) {
-          const v = paint(px, py, z);
-          painted[i] = v;
-          bright[i] = Math.min(1, bright[i] * paintLight(v));
-        }
+        if (painted && paint) painted[i] = paint(px, py, z);
       }
     }
     /* The silhouette and the cube's own edges read brighter. */
@@ -282,7 +307,7 @@ const drums = ["01", "01234567890", "01234567890"];
       for (const j of [i - 1, i + 1, i - w, i + w]) {
         if (j < 0 || j >= n) continue;
         if (!hit[j] || Math.abs(depth[j] - depth[i]) > 0.12) {
-          bright[i] = Math.max(bright[i], 0.5);
+          edge[i] = 1;
           break;
         }
       }
@@ -291,24 +316,17 @@ const drums = ["01", "01234567890", "01234567890"];
     for (let gy = y0; gy < y1; gy++) {
       for (let gx = x0; gx < x1; gx++) {
         const i = (gy - y0) * w + (gx - x0);
-        const b = bright[i];
-        if (!hit[i] || b <= 0.003) continue;
-        const c = pickGlyph(look.ramp, look.coverage, b, gx, gy);
-        if (c === " ") continue;
-        let color = painted && look.paint ? through(look.paint, painted[i]) : look.green;
-        if (spec[i] > 0.3) {
-          color = mix(
-            color,
-            HIGHLIGHT,
-            Math.min(1, (spec[i] - 0.3) * 1.3) * 0.7,
-          );
-        }
-        const lum = Math.min(1.25, 0.55 + 0.45 * b);
+        if (!hit[i]) continue;
+        const shade = { base: base[i], spec: spec[i], edge: !!edge[i], gx, gy };
+        const shown = glyphLook(look, shade, painted ? painted[i] : null);
+        if (!shown) continue;
         glyphs.push({
           x: ox + gx * cw,
           y: oy + gy * ch,
-          c,
-          col: color.map((v) => Math.min(255, v * lum)) as Rgb,
+          c: shown.c,
+          col: shown.col,
+          p: [point[i * 3], point[i * 3 + 1], point[i * 3 + 2]],
+          shade,
         });
       }
     }
@@ -316,50 +334,6 @@ const drums = ["01", "01234567890", "01234567890"];
   }
 
   /* ---------- text effects ---------- */
-  const NOISE = "ABCDEFGHJKLMNOPRSTUXZ0123456789#%&*+=/<>";
-
-  /** `word` typing in, or out (`away`), left to right over random glyphs
-      that change about 20 times a second, so it resolves calmly. */
-  function scramble(
-    element: HTMLElement,
-    word: string,
-    duration: number,
-    away = false,
-  ) {
-    const state = { p: away ? 1 : 0 };
-    let noise: string[] = [];
-    let last = -1;
-    const render = () => {
-      const now = performance.now();
-      if (now - last > 50) {
-        noise = [...word].map(
-          () => NOISE[Math.floor(Math.random() * NOISE.length)],
-        );
-        last = now;
-      }
-      if (state.p >= 1) element.textContent = word;
-      else if (state.p <= 0) element.textContent = "";
-      else {
-        const settled = Math.floor(state.p * (word.length + 4)) - 4;
-        const shown = Math.ceil(state.p * (word.length + 4));
-        let out = "";
-        for (let i = 0; i < word.length; i++) {
-          if (word[i] === " " || i < settled) out += word[i];
-          else if (i >= shown) out += " ";
-          else out += noise[i];
-        }
-        element.textContent = out;
-      }
-    };
-    return gsap.to(state, {
-      p: away ? 0 : 1,
-      duration,
-      ease: "sine.inOut",
-      onStart: render,
-      onUpdate: render,
-    });
-  }
-
   /** Sets the percentage on its drums: the ones roll over at every step,
       each carry rolls the next drum with it, and the tens and hundreds slide
       in when first needed. */
@@ -494,17 +468,21 @@ const drums = ["01", "01234567890", "01234567890"];
       y1: Math.min(rows, Math.ceil((H / 2 + reach - oy) / ch)),
     };
 
-    /* It turns about all three axes, slowing over its last 1.1s to rest
-       exactly at the hero's opening view. */
+    /* It turns about all three axes, slowing over its last 1.1s to a
+       KEEP share of its speed as it passes the hero's opening view at REST,
+       then easing off over the next moments (COAST) while it is pulled
+       apart, so it never stands still. */
     const HERO_VIEW = rotation(0.66, 0.44);
     const SPIN = [1.25, 2.0, 0.75];
     const DECEL = 1.1;
+    const KEEP = 0.6;
+    const COAST = 0.3;
     const angle = (speed: number, t: number) => {
       const left = REST - t;
-      if (left <= 0) return 0;
+      if (left <= 0) return -speed * KEEP * COAST * (1 - Math.exp(left / COAST));
       return left < DECEL
-        ? (speed * left * left) / (2 * DECEL)
-        : speed * (left - DECEL / 2);
+        ? speed * (KEEP * left + ((1 - KEEP) * left * left) / (2 * DECEL))
+        : speed * (left - ((1 - KEEP) * DECEL) / 2);
     };
     const viewAt = (t: number) =>
       multiply(
@@ -570,6 +548,10 @@ const drums = ["01", "01234567890", "01234567890"];
     type Particle = {
       from: Glyph;
       to: Glyph;
+      /* When the pull reaches its cell and the live cube stops drawing it. */
+      release: number;
+      /* Where it is at its release, and so where it flies from. */
+      anchor?: { x: number; y: number };
       delay: number;
       seed: number;
       bend: number;
@@ -580,6 +562,7 @@ const drums = ["01", "01234567890", "01234567890"];
       centre: { x: number; y: number };
       dx: number;
       dy: number;
+      depth: number;
       lands: boolean;
     };
     const SCRAMBLE = "=+*ctxowq#M%@";
@@ -665,7 +648,8 @@ const drums = ["01", "01234567890", "01234567890"];
       const particles = source.map((glyph, k): Particle => {
         const front =
           ((glyph.x - from.x) * dx + (glyph.y - from.y) * dy) / depth;
-        const delay = (SPREAD * (1 - front)) / 2 + random() * JITTER;
+        const release = (SPREAD * (1 - front)) / 2;
+        const delay = release + random() * JITTER;
         const pair = pairs[k];
         let landing = pair;
         let dust = 0;
@@ -687,6 +671,7 @@ const drums = ["01", "01234567890", "01234567890"];
         return {
           from: glyph,
           to: landing,
+          release,
           delay,
           seed: (k * 2654435761) >>> 0,
           bend,
@@ -698,36 +683,81 @@ const drums = ["01", "01234567890", "01234567890"];
         centre: from,
         dx,
         dy,
+        depth,
         lands: pairs.some(Boolean),
       };
     }
 
     /* A vacuum: a slow start that keeps accelerating, then a short soft
-       landing (cubic-bezier 0.5, 0, 0.16, 1). */
-    const pull = (u: number) => {
-      if (u <= 0) return 0;
-      if (u >= 1) return 1;
+       landing (cubic-bezier 0.5, 0, 0.16, 1). Solved once into a table, as
+       it's asked for three times per glyph per frame. */
+    const PULL = (() => {
       const bx = (t: number) =>
         1.5 * t * (1 - t) ** 2 + 0.48 * t * t * (1 - t) + t ** 3;
       const by = (t: number) => 3 * t * t * (1 - t) + t ** 3;
-      let low = 0;
-      let high = 1;
-      for (let i = 0; i < 18; i++) {
-        const mid = (low + high) / 2;
-        if (bx(mid) < u) low = mid;
-        else high = mid;
+      const table = new Float32Array(513);
+      for (let k = 0; k <= 512; k++) {
+        const u = k / 512;
+        let low = 0;
+        let high = 1;
+        for (let i = 0; i < 24; i++) {
+          const mid = (low + high) / 2;
+          if (bx(mid) < u) low = mid;
+          else high = mid;
+        }
+        table[k] = by((low + high) / 2);
       }
-      return by((low + high) / 2);
+      return table;
+    })();
+    const pull = (u: number) => {
+      if (u <= 0) return 0;
+      if (u >= 1) return 1;
+      const k = u * 512;
+      const i = k | 0;
+      return PULL[i] + (PULL[i + 1] - PULL[i]) * (k - i);
     };
+    /* Where a glyph's point on the cube is at time t: the cube keeps turning
+       after REST, carrying each glyph along until the pull releases it. The
+       turn is kept for the few times asked for in a frame (a glyph and its
+       trail). */
+    const restView = viewAt(REST);
+    const restBack = [
+      restView[0], restView[3], restView[6],
+      restView[1], restView[4], restView[7],
+      restView[2], restView[5], restView[8],
+    ];
+    const turns = new Map<number, Matrix>();
+    function carried(glyph: Glyph, t: number) {
+      const p = glyph.p;
+      if (!p || t <= REST) return glyph;
+      let turn = turns.get(t);
+      if (!turn) {
+        if (turns.size > 8) turns.clear();
+        /* Back to the cube's own space at REST, then turned as it is now. */
+        turn = multiply(viewAt(t), restBack);
+        turns.set(t, turn);
+      }
+      const x = turn[0] * p[0] + turn[1] * p[1] + turn[2] * p[2];
+      const y = turn[3] * p[0] + turn[4] * p[1] + turn[5] * p[2];
+      const z = turn[6] * p[0] + turn[7] * p[1] + turn[8] * p[2];
+      const k = (CAM / (CAM - z)) * grid.scale;
+      return { x: grid.cx + x * k - grid.cw / 2, y: grid.cy - y * k - grid.ch / 2 };
+    }
     /* Where a glyph is at time t: it swells out a little with the whole cube
        and leans toward the hero, then is drawn in along a shallow arc. */
+    const swellAt = (since: number) => 0.07 * smooth(since / 0.5);
+    const leanAt = (since: number) => 26 * Math.pow(clamp(since / 1.2, 0, 1), 1.6);
     function place(flight: Flight, p: Particle, t: number) {
       const since = t - REST;
       const { centre, dx, dy } = flight;
-      const swell = 0.07 * smooth(since / 0.5);
-      const lean = 26 * Math.pow(clamp(since / 1.2, 0, 1), 1.6);
-      const sx = p.from.x + (p.from.x - centre.x) * swell + dx * lean;
-      const sy = p.from.y + (p.from.y - centre.y) * swell + dy * lean;
+      const swell = swellAt(since);
+      const lean = leanAt(since);
+      const from =
+        since >= p.release
+          ? (p.anchor ??= carried(p.from, REST + p.release))
+          : carried(p.from, t);
+      const sx = from.x + (from.x - centre.x) * swell + dx * lean;
+      const sy = from.y + (from.y - centre.y) * swell + dy * lean;
       const u = clamp((since - p.delay) / TRAVEL, 0, 1);
       const e = pull(u);
       const vx = p.to.x - sx;
@@ -735,24 +765,58 @@ const drums = ["01", "01234567890", "01234567890"];
       const arc = p.bend * Math.sin(Math.PI * e);
       return { x: sx + vx * e + vy * arc, y: sy + vy * e - vx * arc, u, e };
     }
-    function drawFlight(flight: Flight, t: number) {
+    /* What the pull hasn't reached yet is still the live cube, turning, with
+       its liquid flowing, swelling and leaning with the rest; each cell goes
+       as the pull's front passes it and its glyph flies on from there. */
+    function drawRemaining(flight: Flight, t: number) {
       if (!context) return;
+      const since = t - REST;
+      if (since >= SPREAD) return;
+      const { centre, dx, dy, depth } = flight;
+      const swell = swellAt(since);
+      const lean = leanAt(since);
+      for (const glyph of cubeAt(t)) {
+        const front = ((glyph.x - centre.x) * dx + (glyph.y - centre.y) * dy) / depth;
+        if (since >= (SPREAD * (1 - front)) / 2) continue;
+        const x = glyph.x + (glyph.x - centre.x) * swell + dx * lean;
+        const y = glyph.y + (glyph.y - centre.y) * swell + dy * lean;
+        context.clearRect(x, y, cw, ch);
+        context.fillStyle = rgb(glyph.col);
+        context.fillText(glyph.c, x, y);
+      }
+    }
+    function drawFlight(flight: Flight, t: number) {
+      if (!context || !look) return;
+      /* The hero's liquid is already flowing where the glyphs land: it runs
+         up to the moment they land, when the hero's own cube takes over at
+         the same moment of it (its time 0), so it never stands still. */
+      const heroPaint = look.paint ? paintAt(t - LANDED) : null;
       for (const p of flight.particles) {
+        /* Still part of the live cube (drawRemaining). */
+        if (t - REST < p.release) continue;
         const now = place(flight, p, t);
         const alpha = p.dust ? 1 - smooth(now.u / p.dust) : 1;
         if (alpha <= 0.01) continue;
+        let toC = p.to.c;
+        let toCol = p.to.col;
+        const { shade, p: point } = p.to;
+        if (heroPaint && !p.dust && now.e > 0 && shade && point) {
+          const shown = glyphLook(look, shade, heroPaint(point[0], point[1], point[2]));
+          toC = shown ? shown.c : " ";
+          if (shown) toCol = shown.col;
+        }
         const c =
           now.u <= 0.12
             ? p.from.c
             : !p.dust && now.u > 0.8
-              ? p.to.c
+              ? toC
               : SCRAMBLE[
                   Math.floor(
                     hash(p.seed + Math.floor(t * 12)) * SCRAMBLE.length,
                   )
                 ];
         const glow = 0.22 * Math.sin(Math.PI * now.e);
-        const color = mix(p.from.col, p.to.col, now.e);
+        const color = mix(p.from.col, toCol, now.e);
         context.fillStyle = rgb(mix(color, [255, 255, 255], glow));
         /* At speed, a short faint trail behind it. */
         if (now.u > 0 && now.u < 1) {
@@ -836,6 +900,7 @@ const drums = ["01", "01234567890", "01234567890"];
         return;
       }
       flight ??= launch();
+      drawRemaining(flight, t);
       drawFlight(flight, t);
     }
 

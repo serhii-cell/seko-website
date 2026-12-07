@@ -2,7 +2,6 @@
 import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
-import Button from "@/components/Button.astro";
 import largeBody from "@/assets/home/pricing/parts/box-large-body.svg";
 import largeLid from "@/assets/home/pricing/parts/box-large-lid-front.svg";
 import largeFlap from "@/assets/home/pricing/parts/box-large-lid-side.svg";
@@ -60,18 +59,20 @@ const largeCards = [
   { x: 34, y: 74, w: 114, h: 65 },
   { x: 24, y: 82, w: 118, h: 59, hours: "160h" },
 ];
+/* The timeline's stops, spread evenly across the container. */
 const weeks = [
-  { text: "Start", x: 48, align: "start" },
-  { text: "Week 2", x: 208.3, align: "center" },
-  { text: "Week 3", x: 368.7, align: "center" },
-  { text: "Handoff", x: 529, align: "end" },
+  { text: "Start", align: "start" },
+  { text: "Week 2", align: "center" },
+  { text: "Week 3", align: "center" },
+  { text: "Handoff", align: "end" },
 ];
 
-/* The subscription: a small box per month along a rising timeline. */
+/* The subscription: a small box per month along a rising timeline, spread
+   across the container (`at`: how far along it, 0 to 1). */
 const months = [
-  { text: "Month 1", hours: "80h", price: "$$", x: 48, y: 175, tick: [106, 295] },
-  { text: "Month 2", hours: "40h", price: "$", x: 231, y: 125, tick: [289, 245], faint: true },
-  { text: "Month 3", hours: "160h", price: "$$$", x: 413, y: 77, tick: [471, 197] },
+  { text: "Month 1", hours: "80h", price: "$", at: 0.2 },
+  { text: "Month 2", hours: "40h", price: "$", at: 0.5, faint: true },
+  { text: "Month 3", hours: "160h", price: "$$", at: 0.8 },
 ];
 ---
 
@@ -85,186 +86,198 @@ const months = [
       containerClass="pricing-main_container"
     >
       <div class="pricing-main_layout">
-        <div class="pricing-main_intro">
+        <div class="pricing-main_info">
           <Heading tag="h2" class="pricing-main_heading">
             {heading}
           </Heading>
-          <Button
-            element="link"
-            href="#contact"
-            data-modal-open="book-call"
+          <div
+            class="pricing-main_tabs"
+            role="tablist"
+            aria-label="Payment models"
             data-fade
           >
-            Book a Call
-          </Button>
-        </div>
-        <div class="pricing-main_block">
-          <div class="pricing-main_info">
-            <div
-              class="pricing-main_tabs"
-              role="tablist"
-              aria-label="Payment models"
-              data-fade
-            >
-              <span class="pricing-main_ghost" aria-hidden="true" />
-              <span class="pricing-main_indicator" aria-hidden="true" />
-              {plans.map((plan, i) => (
-                <button
-                  class="pricing-main_tab"
-                  type="button"
-                  role="tab"
-                  id={`${uid}-tab-${i}`}
-                  aria-controls={`${uid}-panel-${i}`}
-                  aria-selected={i === 0 ? "true" : "false"}
-                  tabindex={i === 0 ? 0 : -1}
-                >
-                  {plan.tab}
-                </button>
-              ))}
-            </div>
-            <div class="pricing-main_panels">
-              {plans.map((plan, i) => (
-                <div
-                  class:list={["pricing-main_panel", i === 0 && "is-active"]}
-                  role="tabpanel"
-                  id={`${uid}-panel-${i}`}
-                  aria-labelledby={`${uid}-tab-${i}`}
-                  tabindex="0"
-                >
-                  <div class="pricing-main_group">
-                    <Paragraph variant="label">Best choice for:</Paragraph>
-                    <Paragraph class="color-faded">{plan.text}</Paragraph>
-                  </div>
-                  <div class="pricing-main_group price">
-                    <Paragraph variant="label">{plan.priceLabel}</Paragraph>
-                    <Paragraph variant="h3">{plan.price}</Paragraph>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <span class="pricing-main_ghost" aria-hidden="true" />
+            <span class="pricing-main_indicator" aria-hidden="true" />
+            {plans.map((plan, i) => (
+              <button
+                class="pricing-main_tab"
+                type="button"
+                role="tab"
+                id={`${uid}-tab-${i}`}
+                aria-controls={`${uid}-panel-${i}`}
+                aria-selected={i === 0 ? "true" : "false"}
+                tabindex={i === 0 ? 0 : -1}
+              >
+                {plan.tab}
+              </button>
+            ))}
           </div>
-          <div class="pricing-main_visual hatched dashed dashed-top" data-fade>
-            <div class="pricing-main_art" aria-hidden="true">
-              {plans.map((plan, i) => (
-                <div
-                  class:list={["pricing-main_scene", i === 0 && "is-active"]}
-                >
-                  {plan.visual === "fixed" && (
-                    <>
-                      <img
-                        class="pricing-main_part"
-                        src={largeBody.src}
-                        alt=""
-                        style={at(193.3, 113.2, 191.451, 166.591)}
-                      />
-                      <span class="pricing-main_rule" style={at(49, 340, 480)} />
-                      {weeks.map((week) => (
-                        <span class="pricing-main_tick" style={at(week.x, 336)} />
-                      ))}
-                      <div class="pricing-main_pocket" style={at(200, 0, 200, 141)}>
-                        {largeCards.map((card) => (
-                          <div
-                            class="pricing-main_card"
-                            style={at(card.x, card.y, card.w, card.h)}
-                          >
-                            {card.hours && (
-                              <span class="pricing-main_hours large">
-                                {card.hours}
-                                <img src={clockLarge.src} alt="" />
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      <img
-                        class="pricing-main_part"
-                        src={largeLid.src}
-                        alt=""
-                        style={at(181.5, 138.7, 164.8, 47.3045)}
-                      />
-                      <img
-                        class="pricing-main_part"
-                        src={largeFlap.src}
-                        alt=""
-                        style={at(345.4, 113.2, 51.1107, 71.4821)}
-                      />
-                      <span class="pricing-main_caption faint" style={at(226, 216)}>
-                        Your project
-                      </span>
-                      {weeks.map((week) => (
-                        <span
-                          class:list={["pricing-main_caption", week.align]}
-                          style={at(week.x + 0.5, 361)}
-                        >
-                          {week.text}
-                        </span>
-                      ))}
-                    </>
-                  )}
-                  {plan.visual === "subscription" && (
-                    <>
-                      <span class="pricing-main_rule rising" style={at(-67, 345, 737)} />
-                      {months.map((month) => (
-                        <span
-                          class="pricing-main_tick"
-                          style={at(month.tick[0], month.tick[1])}
-                        />
-                      ))}
-                      {months.map((month) => (
+          <div class="pricing-main_panels">
+            {plans.map((plan, i) => (
+              <div
+                class:list={["pricing-main_panel", i === 0 && "is-active"]}
+                role="tabpanel"
+                id={`${uid}-panel-${i}`}
+                aria-labelledby={`${uid}-tab-${i}`}
+                tabindex="0"
+              >
+                <div class="pricing-main_group">
+                  <Paragraph variant="label">Best choice for:</Paragraph>
+                  <Paragraph class="color-faded">{plan.text}</Paragraph>
+                </div>
+                <div class="pricing-main_group price">
+                  <Paragraph variant="label">{plan.priceLabel}</Paragraph>
+                  <Paragraph variant="h3">{plan.price}</Paragraph>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="pricing-main_visual hatched dashed dashed-block dashed-inline" data-fade>
+          <div class="pricing-main_art" aria-hidden="true">
+            {plans.map((plan, i) => (
+              <div
+                class:list={["pricing-main_scene", i === 0 && "is-active"]}
+              >
+                {plan.visual === "fixed" && (
+                  <>
+                    <img
+                      class="pricing-main_part"
+                      src={largeBody.src}
+                      alt=""
+                      style={at(193.3, 113.2, 191.451, 166.591)}
+                    />
+                    <div class="pricing-main_pocket" style={at(200, 0, 200, 141)}>
+                      {largeCards.map((card) => (
                         <div
-                          class="pricing-main_box"
-                          style={at(month.x, month.y, 117, 88)}
+                          class="pricing-main_card"
+                          style={at(card.x, card.y, card.w, card.h)}
                         >
-                          <img
-                            class="pricing-main_part"
-                            src={smallBody.src}
-                            alt=""
-                            style={at(5.5, -0.5, 105.302, 89)}
-                          />
-                          <div class="pricing-main_pocket" style={at(25, -34, 65, 48)}>
-                            <div class="pricing-main_card" style={at(0, 0, 65, 48)}>
-                              <span class="pricing-main_hours">
-                                {month.hours}
-                                <img src={clockSmall.src} alt="" />
-                              </span>
-                            </div>
-                          </div>
-                          <img
-                            class="pricing-main_part"
-                            src={smallLid.src}
-                            alt=""
-                            style={at(-0.5, 13, 90.8032, 25.6076)}
-                          />
-                          <img
-                            class="pricing-main_part"
-                            src={smallFlap.src}
-                            alt=""
-                            style={at(89.1, -0.5, 28.52, 38.7318)}
-                          />
-                          <span
-                            class:list={["pricing-main_price", month.faint && "faint"]}
-                            style={at(6, 53, 84, 16)}
-                          >
-                            {[...month.price].map((glyph) => (
-                              <span>{glyph}</span>
-                            ))}
-                          </span>
+                          {card.hours && (
+                            <span class="pricing-main_hours large">
+                              {card.hours}
+                              <img src={clockLarge.src} alt="" />
+                            </span>
+                          )}
                         </div>
                       ))}
-                      {months.map((month) => (
-                        <span
-                          class="pricing-main_caption center"
-                          style={at(month.tick[0] + 0.5, month.tick[1] + 25)}
-                        >
-                          {month.text}
-                        </span>
-                      ))}
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
+                    </div>
+                    <img
+                      class="pricing-main_part"
+                      src={largeLid.src}
+                      alt=""
+                      style={at(181.5, 138.7, 164.8, 47.3045)}
+                    />
+                    <img
+                      class="pricing-main_part"
+                      src={largeFlap.src}
+                      alt=""
+                      style={at(345.4, 113.2, 51.1107, 71.4821)}
+                    />
+                    <span class="pricing-main_caption faint" style={at(226, 216)}>
+                      Your project
+                    </span>
+                  </>
+                )}
+              </div>
+            ))}
           </div>
+          {/* The subscription's months, spread across the whole container
+              along a timeline climbing at 15°, each box standing on its
+              month's point on it (the boxes' parts placed as before, from
+              that point). */}
+          {plans.map(
+            (plan, i) =>
+              plan.visual === "subscription" && (
+                <div
+                  class:list={["pricing-main_months pricing-main_extra", i === 0 && "is-active"]}
+                  data-scene={i}
+                  aria-hidden="true"
+                >
+                  <span class="pricing-main_climb" />
+                  {/* Its ends, ticked as the fixed plan's timeline is. */}
+                  {["start", "end"].map((end) => (
+                    <span class:list={["pricing-main_end", end]}>
+                      <span class="pricing-main_tick" style="--_x: 0; --_y: -4" />
+                    </span>
+                  ))}
+                  {months.map((month) => (
+                    <div class="pricing-main_month" style={`--_at: ${month.at}`}>
+                      <span class="pricing-main_tick" style="--_x: 0; --_y: -4" />
+                      <div class="pricing-main_box" style={at(-58, -124, 117, 88)}>
+                        <img
+                          class="pricing-main_part"
+                          src={smallBody.src}
+                          alt=""
+                          style={at(5.5, -0.5, 105.302, 89)}
+                        />
+                        <div class="pricing-main_pocket" style={at(25, -34, 65, 48)}>
+                          <div class="pricing-main_card" style={at(0, 0, 65, 48)}>
+                            <span class="pricing-main_hours">
+                              {month.hours}
+                              <img src={clockSmall.src} alt="" />
+                            </span>
+                          </div>
+                        </div>
+                        <img
+                          class="pricing-main_part"
+                          src={smallLid.src}
+                          alt=""
+                          style={at(-0.5, 13, 90.8032, 25.6076)}
+                        />
+                        <img
+                          class="pricing-main_part"
+                          src={smallFlap.src}
+                          alt=""
+                          style={at(89.1, -0.5, 28.52, 38.7318)}
+                        />
+                        <span
+                          class:list={["pricing-main_price", month.faint && "faint"]}
+                          style={at(6, 53, 84, 16)}
+                        >
+                          {[...month.price].map((glyph) => (
+                            <span>{glyph}</span>
+                          ))}
+                        </span>
+                      </div>
+                      <span
+                        class="pricing-main_caption center"
+                        style="--_x: 0.5; --_y: 21"
+                      >
+                        {month.text}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ),
+          )}
+          {/* The fixed plan's timeline runs across the whole container,
+              level with the picture's foot, its stops spread evenly. */}
+          {plans.map(
+            (plan, i) =>
+              plan.visual === "fixed" && (
+                <div
+                  class:list={["pricing-main_timeline pricing-main_extra", i === 0 && "is-active"]}
+                  data-scene={i}
+                  aria-hidden="true"
+                >
+                  {weeks.map((week, w) => (
+                    <span
+                      class="pricing-main_stop"
+                      style={`--_at: ${(w / (weeks.length - 1)).toFixed(4)}`}
+                    >
+                      <span class="pricing-main_tick" style="--_x: 0; --_y: -4" />
+                      <span
+                        class:list={["pricing-main_caption", week.align]}
+                        style="--_x: 0.5; --_y: 21"
+                      >
+                        {week.text}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              ),
+          )}
         </div>
       </div>
     </Section>
@@ -283,33 +296,22 @@ const months = [
       padding-block: var(--section-space-large);
     }
 
-    /* ========== Layout ========== */
+    /* ========== Layout ==========
+       Two blocks, as in Figma: the text on the left (the heading, the tabs
+       and the plan), and on the right a container as tall as the text with
+       the plan's picture centred in it. Their widths keep Figma's 519 : 957
+       and the gap between them its 162 (of 1640), so the split holds as the
+       page narrows. Below 1024 the picture goes under the text. */
     .pricing-main_layout {
       align-self: stretch;
       display: flex;
       flex-direction: column;
-      gap: var(--space-10);
-      @media (width >= 105rem) {
+      gap: var(--space-8);
+      @media (width >= 64rem) {
         display: grid;
-        grid-template-columns: minmax(0, 32.4375rem) 59.875rem;
-        justify-content: space-between;
-        align-items: start;
-      }
-    }
-    /* Beside the plans on the widest screens; above them elsewhere, the
-       heading centred with the button right under it. */
-    .pricing-main_intro {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-9);
-      text-align: center;
-      & > * {
-        margin-block: 0;
-      }
-      @media (width >= 105rem) {
-        align-items: flex-start;
-        text-align: start;
+        grid-template-columns: minmax(17.5rem, 519fr) minmax(0, 957fr);
+        column-gap: min(10.125rem, calc(162 / 1640 * 100%));
+        align-items: stretch;
       }
     }
     .pricing-main_heading,
@@ -320,20 +322,7 @@ const months = [
     }
     .pricing-main_heading {
       max-width: 32.5rem;
-    }
-    .pricing-main_block {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-7);
-      @media (width < 64rem) {
-        max-width: 36.125rem;
-      }
-      @media (width >= 64rem) {
-        display: grid;
-        grid-template-columns: minmax(18.75rem, 1fr) minmax(0, 36.125rem);
-        column-gap: calc(80 / 958 * 100%);
-        align-items: start;
-      }
+      margin-block: 0;
     }
 
     /* ========== Tabs ========== */
@@ -341,9 +330,7 @@ const months = [
       display: flex;
       flex-direction: column;
       gap: var(--space-7);
-      @media (width >= 64rem) {
-        max-width: 30rem;
-      }
+      max-width: 32.4375rem;
     }
     /* From Osmo's Bouncy Content Tabs, without the bounce: a square track,
        a black indicator (white text on it) that slides to the chosen tab
@@ -358,12 +345,16 @@ const months = [
       background-color: color-mix(in srgb, var(--text) 5%, var(--background));
       border: var(--border-width) solid
         color-mix(in srgb, var(--text) 12%, transparent);
+      /* The header buttons' rounding on the tabs, and the track round them
+         that much more (its padding), so the corners run parallel. */
+      border-radius: calc(var(--radius-button) + 0.1875rem);
     }
     .pricing-main_ghost,
     .pricing-main_indicator {
       position: absolute;
       top: 0;
       left: 0;
+      border-radius: var(--radius-button);
       pointer-events: none;
     }
     .pricing-main_ghost {
@@ -398,6 +389,7 @@ const months = [
       &:focus-visible {
         outline: 0.125rem solid var(--brand-500);
         outline-offset: 0.125rem;
+        border-radius: var(--radius-button);
       }
       @media (hover: hover) {
         &[aria-selected="false"]:hover {
@@ -409,6 +401,7 @@ const months = [
        itself. */
     .pricing-main_tabs:not(.is-ready) .pricing-main_tab[aria-selected="true"] {
       background-color: var(--dark-950);
+      border-radius: var(--radius-button);
     }
 
     /* ========== Plans ========== */
@@ -450,17 +443,103 @@ const months = [
     }
 
     /* ========== Picture ========== */
+    /* The picture's container: on its own row it is as tall as the
+       picture plus a margin; beside the text, as tall as the text, the
+       picture centred at its own size (578 × 422) or smaller to fit. */
     .pricing-main_visual {
-      --_dash-bottom: 0rem;
+      /* The picture's width: its own 578, or less to fit; and the padding
+         round it, which the layers laid over it keep too. */
+      --_art-w: min(100cqw, 36.125rem);
+      --_pad: var(--space-5);
+      position: relative;
+      container-type: inline-size;
+      display: grid;
+      place-items: center;
+      padding: var(--_pad);
       overflow: clip;
-      border-radius: 0.125rem;
+      border-radius: var(--radius-card);
       background-color: var(--background-2);
+      @media (width >= 64rem) {
+        --_art-w: min(100cqw, 36.125rem, 100cqh * 578 / 422);
+        --_pad: 0rem;
+        container-type: size;
+        padding: 0;
+      }
     }
     .pricing-main_art {
       --_u: calc(100cqw / 578);
       position: relative;
       container-type: inline-size;
       aspect-ratio: 578 / 422;
+      width: var(--_art-w);
+      overflow: clip;
+    }
+    /* The fixed plan's timeline: across the container, inset as its
+       padding, level with where the picture's foot is (340 of its 422,
+       the picture centred); ticks and captions at the picture's scale. */
+    .pricing-main_timeline {
+      --_u: calc(var(--_art-w) / 578);
+      position: absolute;
+      left: var(--space-7);
+      right: var(--space-7);
+      top: calc(50% + var(--_art-w) * 129 / 578);
+      height: var(--border-width);
+      background: repeating-linear-gradient(
+        to right,
+        var(--stroke) 0 0.125rem,
+        transparent 0 0.25rem
+      );
+    }
+    /* The layers laid over the picture (a plan's timeline, the months)
+       show with their plan. */
+    .pricing-main_extra:not(.is-active) {
+      visibility: hidden;
+      opacity: 0;
+    }
+    /* The months, over the container's content box, the picture's scale:
+       the timeline climbs 15° through the middle, set 57 below the centre
+       so the whole group (cards above, captions below) sits centred. */
+    .pricing-main_months {
+      --_u: calc(var(--_art-w) / 578);
+      --_mid: calc(50% + 57 * var(--_u));
+      position: absolute;
+      inset: var(--_pad);
+    }
+    .pricing-main_climb {
+      position: absolute;
+      left: 50%;
+      top: var(--_mid);
+      width: calc((100cqw - 2 * var(--space-7)) / 0.96593);
+      height: var(--border-width);
+      translate: -50% 0;
+      rotate: -15deg;
+      background: repeating-linear-gradient(
+        to right,
+        var(--stroke) 0 0.125rem,
+        transparent 0 0.25rem
+      );
+    }
+    /* The timeline's ends, where it meets the container's padding. */
+    .pricing-main_end {
+      position: absolute;
+      left: var(--space-7);
+      top: calc(var(--_mid) + (50cqw - var(--space-7)) * 0.26795);
+      &.end {
+        left: calc(100% - var(--space-7));
+        top: calc(var(--_mid) - (50cqw - var(--space-7)) * 0.26795);
+      }
+    }
+    /* A month: its point on the timeline, its box, tick and caption placed
+       from it. */
+    .pricing-main_month {
+      position: absolute;
+      left: calc(var(--_at) * 100%);
+      top: calc(var(--_mid) - (var(--_at) - 0.5) * 100cqw * 0.26795);
+    }
+    .pricing-main_stop {
+      position: absolute;
+      top: 0;
+      left: calc(var(--_at) * 100%);
     }
     .pricing-main_scene {
       position: absolute;
@@ -471,7 +550,6 @@ const months = [
       }
     }
     .pricing-main_part,
-    .pricing-main_rule,
     .pricing-main_tick,
     .pricing-main_pocket,
     .pricing-main_card,
@@ -493,19 +571,6 @@ const months = [
     .pricing-main_part {
       display: block;
       max-width: none;
-    }
-    .pricing-main_rule {
-      width: calc(var(--_w) * var(--_u));
-      height: var(--border-width);
-      background: repeating-linear-gradient(
-        to right,
-        var(--stroke) 0 0.125rem,
-        transparent 0 0.25rem
-      );
-      &.rising {
-        transform-origin: 0 50%;
-        rotate: -15deg;
-      }
     }
     .pricing-main_tick {
       width: var(--border-width);
@@ -623,8 +688,17 @@ const months = [
         0,
         tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
       );
+      /* A plan's layers outside its picture (its timeline, the months), so
+         they can span the container. */
+      const extras = [
+        ...root.querySelectorAll<HTMLElement>(".pricing-main_extra"),
+      ];
+      const extrasOf = (index: number) =>
+        extras.filter((layer) => layer.dataset.scene === String(index));
       const cardsOf = (index: number) =>
-        scenes[index]?.querySelectorAll(".pricing-main_card") ?? [];
+        [scenes[index], ...extrasOf(index)].flatMap((layer) =>
+          layer ? [...layer.querySelectorAll(".pricing-main_card")] : [],
+        );
 
       /* The indicator is driven by its two edges, so it stretches between
          tabs of different widths as it slides. */
@@ -686,8 +760,8 @@ const months = [
         const direction = index > current ? 1 : -1;
         const fromPanel = panels[current];
         const toPanel = panels[index];
-        const leaving = [panels[current], scenes[current]].filter(Boolean);
-        const entering = [panels[index], scenes[index]].filter(Boolean);
+        const leaving = [panels[current], scenes[current], ...extrasOf(current)].filter(Boolean);
+        const entering = [panels[index], scenes[index], ...extrasOf(index)].filter(Boolean);
         current = index;
         if (motion) slideTo(index);
         else place(index);
