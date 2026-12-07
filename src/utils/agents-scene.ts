@@ -9,8 +9,9 @@
  * background colour, glitching like the page loader's words, cut into the
  * parts at the bar, and the parts show whole behind it. Words glitch in as
  * the page loader's do.
- * The first sweep uncovers the set's dashed frame, its name and its column
- * names; then each row of variants. Once the set is whole it holds, and the
+ * The first sweep writes the set's name while its dashed frame draws in;
+ * the next uncovers its column names, if it has them; then each row of
+ * variants. Once the set is whole it holds, and the
  * camera moves on to the right, the set sliding off to the left, and the
  * next set is built in the fresh space, so the work seems to add up rather
  * than start over. Three sets, then round again:
@@ -94,7 +95,8 @@ const HOMES = [
 
 type Box = { x: number; y: number; w: number; h: number };
 /** One variant: where it goes, its row, its classes and its markup. Row -1
-    is the set's head: its frame, name and column names. */
+    is a grid set's column names; the set's name is swept before it, as
+    row -2. */
 type Part = Box & { row: number; className: string; html: string };
 /** A property name round a set: a column's above it, a row's beside it. */
 type Label = Box & { row: number; text: string; column?: boolean };
@@ -337,7 +339,10 @@ export function agentsScene(root: HTMLElement) {
       layer.append(element);
       return { element, box, seed: ++seed * 7919 };
     };
-    /* By row: the head (-1), then each row of variants. */
+    /* By row: the set's name (-2), its column names (-1, a grid set's
+       only), then each row of variants. The name has a sweep of its own in
+       every set, so a cursor always writes it rather than it opening by
+       itself under the column names' sweep. */
     const rows = new Map<number, Piece[]>();
     const add = (row: number, item: Piece) => rows.set(row, [...(rows.get(row) ?? []), item]);
     /* The frame isn't swept: its dashed outline draws itself in (the site's
@@ -345,7 +350,7 @@ export function agentsScene(root: HTMLElement) {
        cursor stops at the name rather than riding the frame's top edge to
        its far end. */
     const frame = piece("agents-scene_frame dashed dashed-block dashed-inline", set.frame, "").element;
-    add(-1, piece("agents-scene_tag", set.tag, `<canvas class="agents-scene_gem" aria-hidden="true"></canvas>${word(set.name)}`));
+    add(-2, piece("agents-scene_tag", set.tag, `<canvas class="agents-scene_gem" aria-hidden="true"></canvas>${word(set.name)}`));
     set.labels.forEach((label) =>
       add(label.row, piece(`agents-scene_label${label.column ? " is-column" : ""}`, label, word(label.text.toUpperCase()))),
     );
@@ -363,18 +368,16 @@ export function agentsScene(root: HTMLElement) {
         return {
           pieces,
           x0: Math.min(...pieces.map((item) => item.box.x)),
-          x1:
-            row < 0
-              ? Math.max(nameEnd, ...pieces.filter((item) => !item.element.classList.contains("agents-scene_tag")).map((item) => item.box.x + item.box.w))
-              : Math.max(...pieces.map((item) => item.box.x + item.box.w)),
-          /* The head's cursor runs along the column names, or the set's
-             name; a row's along its variants' middle. */
+          /* The name's sweep stops where its letters end. */
+          x1: row === -2 ? nameEnd : Math.max(...pieces.map((item) => item.box.x + item.box.w)),
+          /* The cursor runs along the set's name, along the column names,
+             or along a row of variants' middle. */
           y:
-            row < 0
-              ? columns.length > 0
+            row === -2
+              ? set.tag.y + TAG_BOX.h / 2
+              : row === -1
                 ? columns[0].y + 6
-                : set.tag.y + TAG_BOX.h / 2
-              : Math.min(...parts.map((part) => part.y)) + Math.min(...parts.map((part) => part.h), 34) / 2,
+                : Math.min(...parts.map((part) => part.y)) + Math.min(...parts.map((part) => part.h), 34) / 2,
           line: -Infinity,
           layer: index,
         };
@@ -659,7 +662,7 @@ export function agentsScene(root: HTMLElement) {
           ),
         ),
       );
-      /* The head's sweep draws the frame in, from its top left, as long
+      /* The name's sweep draws the frame in, from its top left, as long
          as the sweep runs (if not shorter than FRAME_DRAW). */
       if (n === 0) {
         const draw = Math.max(FRAME_DRAW, run + tail);
