@@ -244,9 +244,29 @@ export function beltScene(canvas: HTMLCanvasElement) {
       return points;
     };
     const end = ring(near);
-    path(hull([...ring(far), ...end]));
+    const body = hull([...ring(far), ...end]);
+    path(body);
     context.fillStyle = ground;
     context.fill();
+    /* The body's outline, but not where it runs along the near end: that
+       end is drawn on its own below, with turning dashes, and two dash
+       patterns over the same arc came out as a doubled line. */
+    const onEnd = new Set(end);
+    const skip = (k: number) => onEnd.has(body[k]) && onEnd.has(body[(k + 1) % body.length]);
+    const from = body.findIndex((_, k) => skip((k + body.length - 1) % body.length) && !skip(k));
+    context.beginPath();
+    for (let step = 0, pen = false; step < body.length; step++) {
+      const k = (Math.max(0, from) + step) % body.length;
+      const [px, py] = body[k];
+      const [qx, qy] = body[(k + 1) % body.length];
+      if (skip(k)) {
+        pen = false;
+        continue;
+      }
+      if (!pen) context.moveTo(px, py);
+      context.lineTo(qx, qy);
+      pen = true;
+    }
     context.stroke();
     /* Its end's dashes turn with it: moved along the ring by the arc the
        roller has turned through, measured on screen. */

@@ -48,7 +48,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       class="workflow-main_wrap"
       containerClass="workflow-main_container"
     >
-      {/* Embers in the section's green-to-yellow rising behind it all. */}
+      {/* Green embers rising behind it all. */}
       <canvas slot="background" class="workflow-main_particles" aria-hidden="true" />
 
       <Heading tag="h2" class="workflow-main_heading">
@@ -138,8 +138,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
   import { onPage } from "@/utils/lifecycle.ts";
   import { networkScene } from "@/utils/network-scene.ts";
   import { beltScene } from "@/utils/belt-scene.ts";
-  import { asciiParticles } from "@/utils/ascii-particles.ts";
-  import { GLYPH } from "@/utils/ascii.ts";
+  import { greenEmbers } from "@/utils/ascii-particles.ts";
 
   import { agentsScene } from "@/utils/agents-scene.ts";
   import { deployScene } from "@/utils/deploy-scene.ts";
@@ -288,17 +287,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       /* Embers in the section's colours, rising the whole height and gone
          before the top, while the section is on screen. */
       const ember = root.querySelector<HTMLCanvasElement>(".workflow-main_particles");
-      const particles = ember
-        ? asciiParticles(ember, {
-            palette: getComputedStyle(ember).getPropertyValue("--particle-palette").trim().split(/\s+/),
-            fade: false,
-            reach: 3.2,
-            vanish: [0.55, 1],
-            density: 0.55,
-            /* The tab scenes' glyph size. */
-            glyph: GLYPH.min,
-          })
-        : null;
+      const particles = ember ? greenEmbers(ember) : null;
       const burning = new IntersectionObserver((entries) => {
         if (entries[entries.length - 1].isIntersecting) particles?.start();
         else particles?.stop();
@@ -328,10 +317,8 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       position: relative;
     }
 
-    /* Embers rising behind the whole section, in greens only: from a dark
-       green to the brand green. */
+    /* Embers rising behind the whole section (greenEmbers). */
     .workflow-main_particles {
-      --particle-palette: #2b7d28 #45a02f var(--brand-600) var(--brand-500);
       position: absolute;
       inset: 0;
       z-index: 0;
@@ -413,6 +400,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       justify-content: center;
       height: var(--tab-height);
       padding: 0 var(--tab-pad);
+      border-radius: var(--radius-card) var(--radius-card) 0 0;
       background-color: color-mix(in srgb, var(--background), var(--text) 2.5%);
       color: color-mix(in srgb, var(--text) 40%, transparent);
       border: 0;
@@ -479,6 +467,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     .workflow-main_panels {
       display: grid;
       padding: var(--_pad);
+      border-radius: var(--radius-card);
       background-color: var(--_panel);
     }
 
@@ -538,6 +527,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     .workflow-main_model {
       aspect-ratio: 558 / 464;
       overflow: hidden;
+      border-radius: var(--radius-card);
       background-color: #222;
       @media (width < 64rem) {
         order: -1;

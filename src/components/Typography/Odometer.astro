@@ -244,6 +244,12 @@ const {
       margin: -0.05em;
     }
 
+    /* A space between words (`3 Pros`) keeps its width; on its own in a
+       flex item it would collapse. */
+    .odometer_static {
+      white-space: pre;
+    }
+
     .odometer_mask {
       overflow: clip;
     }

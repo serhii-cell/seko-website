@@ -63,6 +63,9 @@
   /* Radius */
   --radius-small: 0.375rem;
   --radius-main: 1rem;
+  /* The slight rounding of the service cards, the problem drawings' frames,
+     the work thumbnails and the AI workflow folder. */
+  --radius-card: 0.125rem;
   --radius-round: 100vw;
   --radius-button: var(--radius-small);
 

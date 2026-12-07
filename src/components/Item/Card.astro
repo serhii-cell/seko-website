@@ -372,7 +372,7 @@ if (import.meta.env.DEV && render) {
       container: card / inline-size;
       gap: 0;
       background-color: transparent;
-      border-radius: 0.125rem;
+      border-radius: var(--radius-card);
       overflow: visible;
       outline: var(--focus-width) solid transparent;
       outline-offset: 0;
@@ -388,7 +388,7 @@ if (import.meta.env.DEV && render) {
     .work > .card_visual {
       display: grid;
       aspect-ratio: var(--_visual-ratio);
-      border-radius: 0;
+      border-radius: var(--radius-card);
       isolation: isolate;
     }
 

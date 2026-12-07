@@ -118,6 +118,12 @@ const LIFT = 12;
 /** A set name's box: tall enough for its gem, and raised by `RAISE` so
     the name sits where it did. */
 const TAG_BOX = { w: 220, h: 28 };
+/** The set's name in its tag: where its letters start (the 28px gem, less
+    its -4px margin, then the 4px gap) and each mono letter's width at
+    11px. */
+const TAG_NAME = { lead: 28, char: 11 * 0.6 };
+/** The frame draws itself in over at least this long. */
+const FRAME_DRAW = 0.8;
 const RAISE = 7;
 /** The component mark by each set's name: a small 3D ASCII diamond, the
     belt's octahedron, turning and painted with the site's liquid like the
@@ -289,7 +295,7 @@ export const CURSOR = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5
 
 /** Something a sweep uncovers: a part, a name or a frame, in its set's
     own px. */
-type Piece = { element: HTMLElement; box: Box; seed: number; ring?: boolean };
+type Piece = { element: HTMLElement; box: Box; seed: number };
 /** A sweep: the pieces in one row of a set, its line's x (set px) and
     where the cursor runs. */
 type Sweep = { pieces: Piece[]; x0: number; x1: number; y: number; line: number; layer: number };
@@ -334,8 +340,11 @@ export function agentsScene(root: HTMLElement) {
     /* By row: the head (-1), then each row of variants. */
     const rows = new Map<number, Piece[]>();
     const add = (row: number, item: Piece) => rows.set(row, [...(rows.get(row) ?? []), item]);
-    /* The frame paints only its outline, so only its edge cells dither. */
-    add(-1, { ...piece("agents-scene_frame dashed dashed-block dashed-inline", set.frame, ""), ring: true });
+    /* The frame isn't swept: its dashed outline draws itself in (the site's
+       `--draw`) while the first agent writes the set's name, so that
+       cursor stops at the name rather than riding the frame's top edge to
+       its far end. */
+    const frame = piece("agents-scene_frame dashed dashed-block dashed-inline", set.frame, "").element;
     add(-1, piece("agents-scene_tag", set.tag, `<canvas class="agents-scene_gem" aria-hidden="true"></canvas>${word(set.name)}`));
     set.labels.forEach((label) =>
       add(label.row, piece(`agents-scene_label${label.column ? " is-column" : ""}`, label, word(label.text.toUpperCase()))),
@@ -343,6 +352,9 @@ export function agentsScene(root: HTMLElement) {
     set.parts.forEach((part) => add(part.row, piece(`agents-scene_part ${part.className}`, part, part.html)));
     track.append(layer);
     const columns = set.labels.filter((label) => label.column);
+    /* Where the set's name ends: the gem, the gap, then its letters (the
+       tag's box is wider than its name). */
+    const nameEnd = set.tag.x + TAG_NAME.lead + set.name.length * TAG_NAME.char;
     const sweeps: Sweep[] = [...rows.keys()]
       .sort((a, b) => a - b)
       .map((row) => {
@@ -351,7 +363,10 @@ export function agentsScene(root: HTMLElement) {
         return {
           pieces,
           x0: Math.min(...pieces.map((item) => item.box.x)),
-          x1: Math.max(...pieces.map((item) => item.box.x + item.box.w)),
+          x1:
+            row < 0
+              ? Math.max(nameEnd, ...pieces.filter((item) => !item.element.classList.contains("agents-scene_tag")).map((item) => item.box.x + item.box.w))
+              : Math.max(...pieces.map((item) => item.box.x + item.box.w)),
           /* The head's cursor runs along the column names, or the set's
              name; a row's along its variants' middle. */
           y:
@@ -364,7 +379,7 @@ export function agentsScene(root: HTMLElement) {
           layer: index,
         };
       });
-    return { set, layer, sweeps, pieces: [...rows.values()].flat() };
+    return { set, layer, sweeps, frame, pieces: [...rows.values()].flat() };
   });
   /* Each set's gem: its canvas, drawn at the drawing's scale. */
   const gems = layers.map((layer, n) => {
@@ -490,8 +505,7 @@ export function agentsScene(root: HTMLElement) {
         const r0 = Math.floor(box.y / CELL.h);
         const r1 = Math.ceil((box.y + box.h) / CELL.h) - 1;
         for (let c = c0; c <= c1; c++) {
-          const side = !item.ring || c === first || c === last;
-          for (let r = r0; r <= r1; r += side ? 1 : Math.max(1, r1 - r0)) {
+          for (let r = r0; r <= r1; r++) {
             const x = c * CELL.w + offset;
             const y = r * CELL.h;
             const roll1 = hash(c * 31 + roll * 977, r * 13 + item.seed);
@@ -546,16 +560,21 @@ export function agentsScene(root: HTMLElement) {
   type Layer = (typeof layers)[number];
   const clear = (layer: Layer) => {
     layer.sweeps.forEach((sweep) => active.delete(sweep));
+    /* Only reset: the loop's own draw tween for it may be queued after this
+       call on the same timeline. */
+    gsap.set(layer.frame, { "--draw": 0 });
     layer.pieces.forEach((item) => {
       uncover(item, -Infinity);
       words(item.element).forEach((slotElement) => (slotElement.textContent = ""));
     });
   };
-  const whole = (layer: Layer) =>
+  const whole = (layer: Layer) => {
+    gsap.set(layer.frame, { "--draw": 1 });
     layer.pieces.forEach((item) => {
       uncover(item, Infinity);
       words(item.element).forEach((slotElement) => (slotElement.textContent = slotElement.dataset.word ?? ""));
     });
+  };
   layers.forEach(clear);
 
   /* Each word's slot held at its word's width, so letters already settled
@@ -640,6 +659,13 @@ export function agentsScene(root: HTMLElement) {
           ),
         ),
       );
+      /* The head's sweep draws the frame in, from its top left, as long
+         as the sweep runs (if not shorter than FRAME_DRAW). */
+      if (n === 0) {
+        const draw = Math.max(FRAME_DRAW, run + tail);
+        timeline.fromTo(layer.frame, { "--draw": 0 }, { "--draw": 1, duration: draw, ease: "power1.inOut" }, start);
+        built = Math.max(built, start + draw);
+      }
       free[a] = start + run;
       built = Math.max(built, start + run + tail, start + run + TIME.type);
     });
