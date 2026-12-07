@@ -11,7 +11,7 @@ type Stage = {
   /** What AI takes on in this stage, and what the team does with it. */
   text: string;
   /** Whose expertise the stage rests on, a small label at the bottom
-      ("Designer", "Engineer"). */
+      ("Designer", "Developer"). */
   lead: string;
   /** One short sentence under it: what that expertise adds. */
   role: string;
@@ -48,7 +48,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       class="workflow-main_wrap"
       containerClass="workflow-main_container"
     >
-      {/* Embers in the section's green-to-yellow rising behind it all. */}
+      {/* Green embers rising behind it all. */}
       <canvas slot="background" class="workflow-main_particles" aria-hidden="true" />
 
       <Heading tag="h2" class="workflow-main_heading">
@@ -138,8 +138,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
   import { onPage } from "@/utils/lifecycle.ts";
   import { networkScene } from "@/utils/network-scene.ts";
   import { beltScene } from "@/utils/belt-scene.ts";
-  import { asciiParticles } from "@/utils/ascii-particles.ts";
-  import { GLYPH } from "@/utils/ascii.ts";
+  import { greenEmbers } from "@/utils/ascii-particles.ts";
 
   import { agentsScene } from "@/utils/agents-scene.ts";
   import { deployScene } from "@/utils/deploy-scene.ts";
@@ -288,17 +287,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       /* Embers in the section's colours, rising the whole height and gone
          before the top, while the section is on screen. */
       const ember = root.querySelector<HTMLCanvasElement>(".workflow-main_particles");
-      const particles = ember
-        ? asciiParticles(ember, {
-            palette: getComputedStyle(ember).getPropertyValue("--particle-palette").trim().split(/\s+/),
-            fade: false,
-            reach: 3.2,
-            vanish: [0.55, 1],
-            density: 0.55,
-            /* The tab scenes' glyph size. */
-            glyph: GLYPH.min,
-          })
-        : null;
+      const particles = ember ? greenEmbers(ember) : null;
       const burning = new IntersectionObserver((entries) => {
         if (entries[entries.length - 1].isIntersecting) particles?.start();
         else particles?.stop();
@@ -328,10 +317,8 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       position: relative;
     }
 
-    /* Embers rising behind the whole section, in greens only: from a dark
-       green to the brand green. */
+    /* Embers rising behind the whole section (greenEmbers). */
     .workflow-main_particles {
-      --particle-palette: #2b7d28 #45a02f var(--brand-600) var(--brand-500);
       position: absolute;
       inset: 0;
       z-index: 0;
@@ -413,6 +400,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       justify-content: center;
       height: var(--tab-height);
       padding: 0 var(--tab-pad);
+      border-radius: var(--radius-card) var(--radius-card) 0 0;
       background-color: color-mix(in srgb, var(--background), var(--text) 2.5%);
       color: color-mix(in srgb, var(--text) 40%, transparent);
       border: 0;
@@ -479,6 +467,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     .workflow-main_panels {
       display: grid;
       padding: var(--_pad);
+      border-radius: var(--radius-card);
       background-color: var(--_panel);
     }
 
@@ -538,6 +527,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     .workflow-main_model {
       aspect-ratio: 558 / 464;
       overflow: hidden;
+      border-radius: var(--radius-card);
       background-color: #222;
       @media (width < 64rem) {
         order: -1;
@@ -914,19 +904,14 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     }
 
     /* ---------- The Development tab's deploy run (src/utils/deploy-scene.ts) ----------
-       A background-tasks panel and a deploy card on the agents scene's
-       stage, in the same greys, green and type. */
+       A background-tasks panel and, under it, the release card on the
+       agents scene's stage, in the same greys, green and type. */
     .deploy-scene .agents-scene_track > * {
       position: absolute;
       box-sizing: border-box;
       white-space: pre;
     }
     .deploy-scene .agents-scene_word {
-      &.is-title {
-        font-size: 15px;
-        font-weight: 500;
-        color: #fff;
-      }
       &.is-name {
         color: #e8e8e8;
       }
@@ -942,11 +927,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         color: var(--_faint);
       }
     }
-    .deploy-scene_mono {
-      font-family: var(--mono-family);
-    }
-
-    /* The panel: a window holding the phases. */
+    /* The panel and the release card: the same window. */
     .deploy-scene_window {
       background-color: #262626;
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -956,31 +937,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         opacity: 0.25;
       }
     }
-    .deploy-scene_count,
-    .deploy-scene_num {
-      font-family: var(--mono-family);
-      font-size: 10px;
-      font-weight: 400;
-      color: #d6d6d6;
-    }
 
-    /* A phase: its name and count, its progress squares. */
-    .deploy-scene_phase {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .deploy-scene_phase-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+    /* The progress squares, a row of them across the panel, filling as the
+       work adds up; the next one blinks while the agents run. */
     .deploy-scene_squares {
-      display: flex;
-      gap: 5px;
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 6px;
       & i {
-        width: 14px;
-        height: 14px;
+        aspect-ratio: 1;
         box-sizing: border-box;
         border: 1px solid rgba(255, 255, 255, 0.2);
         &.is-busy {
@@ -993,20 +958,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         }
       }
     }
-    /* The agent rows and their column names: everything but the name set
-       at its column, centred on the row; tokens and time right-aligned. */
+    /* The agent rows and their column names: the status first, then the
+       name, each set at its column (from the script), centred on the row. */
     .deploy-scene_columns > span,
     .deploy-scene_agent > span {
       position: absolute;
       top: 50%;
       translate: 0 -50%;
-      &.is-num {
-        text-align: right;
-      }
     }
     .deploy-scene_agent {
-      display: flex;
-      align-items: center;
       font-family: var(--mono-family);
       font-size: 10px;
     }
@@ -1028,12 +988,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         font-weight: 400;
       }
     }
+    /* The status square: an outline while queued, filled grey while
+       running, green only once done. */
     .deploy-scene_agent.is-running .deploy-scene_status {
       color: #d6d6d6;
+      /* Solid, so the border doesn't read as a lighter ring over the fill:
+         a dark grey, quieter than the green of a finished agent. */
       & i {
-        border-color: var(--_green);
-        background-color: var(--_green);
-        animation: deploy-blink 0.8s steps(2, jump-none) infinite;
+        border-color: #555;
+        background-color: #555;
       }
     }
     .deploy-scene_agent.is-done .deploy-scene_status {
@@ -1042,56 +1005,13 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         background-color: var(--_green);
       }
     }
-    .deploy-scene_agent.is-queued .deploy-scene_num {
-      color: var(--_faint);
-    }
 
-    /* The deploy card, in a dashed frame as the component sets are. */
-    .deploy-scene_frame.dashed {
-      --_dash-color: rgba(255, 255, 255, 0.22);
-    }
-    /* The frame's label, at the frame's inset (set from the script), on
-       the card's left edge. */
-    .deploy-scene_frame-label {
-      position: absolute;
-      height: 12px;
-      line-height: 12px;
-    }
-    .deploy-scene_card {
-      background-color: #2a2a2a;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .deploy-scene_reviewed {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .deploy-scene_avatars {
-      display: flex;
-      gap: 6px;
-      & img {
-        display: block;
-        width: 24px;
-        height: 24px;
-        border-radius: 4px;
-        object-fit: cover;
-      }
-    }
-    .deploy-scene_mark {
-      display: grid;
-      place-items: center;
-      background-color: var(--brand-tint);
-      border: 1px solid color-mix(in srgb, var(--_green) 40%, transparent);
-      & svg {
-        width: 34px;
-        height: 34px;
-        max-width: none;
-        fill: none;
-        stroke: var(--_green);
-        stroke-width: 1.6;
-        stroke-linejoin: round;
-        stroke-linecap: round;
-      }
+    /* The release card's diamond: a canvas the size of its box, drawn at
+       three pixels to the drawing's px (src/utils/deploy-scene.ts). */
+    .deploy-scene_gem canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
     .deploy-scene_ready {
       display: flex;
@@ -1119,23 +1039,6 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       &.is-pressed {
         background-color: var(--brand-600);
         scale: 0.97;
-      }
-    }
-    .deploy-scene_check {
-      display: grid;
-      place-items: center;
-      & svg {
-        width: 96px;
-        height: 96px;
-        max-width: none;
-        fill: none;
-        stroke: var(--_green);
-        stroke-width: 5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      & path {
-        stroke-dasharray: 1;
       }
     }
   }

@@ -649,9 +649,13 @@ const { render = true, class: className, ...rest } = Astro.props;
       container-type: size;
     }
 
+    /* Pinned to the stage's box, so the canvas never takes its size from its
+       own pixels: in normal flow its height followed the shape it was last
+       drawn at, so after a resize it could stay square, spill out of the
+       stage and draw the cube off-centre. */
     .ascii-stage_visual {
-      width: 100%;
-      height: 100%;
+      position: absolute;
+      inset: 0;
     }
 
     .ascii-stage_cubes {

@@ -456,7 +456,7 @@ const ANSWER =
 
 <script>
   import { onPage } from "@/utils/lifecycle.ts";
-  import { asciiParticles } from "@/utils/ascii-particles.ts";
+  import { greenEmbers } from "@/utils/ascii-particles.ts";
 
   /* Each sheet's particles run only while that sheet is open. */
   onPage(() => {
@@ -469,7 +469,8 @@ const ANSWER =
         ".service-modal_particles",
       );
       if (!canvas) return;
-      const particles = asciiParticles(canvas);
+      /* The same green embers as behind the AI workflow section. */
+      const particles = greenEmbers(canvas);
       const start = () => particles.start();
       const stop = () => particles.stop();
       modal.addEventListener("modal-open", start);
@@ -516,6 +517,11 @@ const ANSWER =
 
 <style is:global>
   @layer components {
+    /* As the AI workflow section's embers are drawn. */
+    .service-modal_particles {
+      opacity: 0.85;
+    }
+
     .service-modal_wrap {
       --_gap: 7.5rem;
       --_inset: 5rem;

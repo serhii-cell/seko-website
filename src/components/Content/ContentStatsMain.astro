@@ -2,7 +2,7 @@
 import type { ImageMetadata } from "astro";
 import type { HTMLAttributes } from "astro/types";
 import Paragraph from "@/components/Typography/Paragraph.astro";
-import Odometer from "@/components/Typography/Odometer.astro";
+import Scramble from "@/components/Typography/Scramble.astro";
 import Img from "@/components/Media/Img.astro";
 import person from "@/assets/home/workflow/expert.svg?raw";
 
@@ -35,7 +35,7 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
   render && stats.length > 0 && (
     <div class:list={["stats-main_wrap", className]} {...rest}>
       <span class="stats-main_rule dashed dashed-top" aria-hidden="true" />
-      <ul class="stats-main_list hatched" data-odometer-group>
+      <ul class="stats-main_list hatched" data-scramble-group>
         {stats.map((stat) => (
           <li class="stats-main_tile dashed">
             <Paragraph variant="label" class="stats-main_label color-faded">
@@ -44,7 +44,7 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
             {stat.people ? (
               <div class="stats-main_figure">
                 <Paragraph variant="h2" class="stats-main_value">
-                  <Odometer value={stat.value} />
+                  <Scramble value={stat.value} />
                 </Paragraph>
                 <ul class="stats-main_people" aria-hidden="true" data-fade>
                   {stat.people.map((member) => (
@@ -68,7 +68,7 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
               </div>
             ) : (
               <Paragraph variant="h2" class="stats-main_value">
-                <Odometer value={stat.value} />
+                <Scramble value={stat.value} />
               </Paragraph>
             )}
             {stat.logo && (
@@ -94,9 +94,10 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
   import { onPage } from "@/utils/lifecycle.ts";
   import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
 
-  /* The band's hatching slides in from the left as it fades in, with the
-     figures: on the first screen once the rules have drawn, further down
-     when it scrolls into view. With reduced motion it simply shows. */
+  /* The band's hatching slides in from the left as it fades in, while the
+     figures type in (Scramble): on the first screen once the rules have
+     drawn, further down when it scrolls into view. With reduced motion it
+     simply shows. */
   onPage(() => {
     if (document.documentElement.classList.contains("stacki-designer")) return;
     const lists = gsap.utils.toArray<HTMLElement>(".stats-main_list");

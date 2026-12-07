@@ -12,8 +12,6 @@ import SectionReviewsMain from "@/components/Section/SectionReviewsMain.astro";
 import SectionFaqMain from "@/components/Section/SectionFaqMain.astro";
 import ContentServiceModals from "@/components/Content/ContentServiceModals.astro";
 import WorkSceneBidl from "@/components/Media/WorkSceneBidl.astro";
-import teamPhoto1 from "@/assets/home/team/team-photo-1.jpg";
-import teamPhoto2 from "@/assets/home/team/team-photo-2.png";
 import workAdaptive from "@/assets/home/works/work-adaptive-co-clean.jpg";
 import workWyr from "@/assets/home/works/work-wyr-clean.jpg";
 import workHomeRumble from "@/assets/home/works/work-home-rumble-clean.jpg";
@@ -46,7 +44,7 @@ const loremLong =
       { label: "Years of experience", value: "10+" },
       { label: "Finished projects", value: "20+" },
       /* Two photos so far; the third is a placeholder. */
-      { label: "Team size", value: "3", people: [{ photo: teamPhoto2 }, { photo: teamPhoto1 }, {}] },
+      { label: "Team size", value: "3 Pros" },
       /* For now; no client logos for now either (2026-12-06). */
       { label: "Launched", value: "2026" },
     ]}
@@ -164,7 +162,7 @@ const loremLong =
         outcomes: ["Interface weak points map", "Issues ranked by impact and effort", "Detailed plan for improvements"],
         illustration: auditTile,
         /* Toward the viewer: the lens's front is its back moved this way. */
-        glow: { beam: "Face_3", toward: [10.6, -9.1] },
+        glow: { beam: "Face_3", toward: [10.6, -9.1], strength: 0.85 },
       },
     ]}
   />
@@ -199,7 +197,7 @@ const loremLong =
         tab: "Development",
         title: "Less routine code, more real engineering",
         text: "AI writes the repetitive layers: boilerplate, scaffolding and the code that ties the parts together. Your engineer spends that time on architecture, integrations and the decisions that carry real risk.",
-        lead: "Engineer",
+        lead: "Developer",
         role: "Owns the architecture and reviews every line before it ships.",
       },
     ]}

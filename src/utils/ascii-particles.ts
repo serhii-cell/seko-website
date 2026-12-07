@@ -11,7 +11,7 @@
  * `asciiParticles(canvas, options)` returns `start` and `stop`; it only runs
  * between them. With reduced motion it draws one still frame instead.
  *
- * Options, all off by default (the service modals' grey fire):
+ * Options, all off by default (grey fire; see greenEmbers below for the green set):
  * - `palette`: colours (#rrggbb) to tint the embers by where they rise, the
  *   first at the left edge, the last at the right, each burning from pale to
  *   deep in its own colour instead of grey;
@@ -348,4 +348,22 @@ export function asciiParticles(
       resize.disconnect();
     },
   };
+}
+
+/** Embers of the AI workflow section, also used under the open service
+    sheets: greens only, from a dark green to the brand green, at the tab
+    scenes' glyph size, rising the whole height and gone before the top,
+    with no dark fade. (Density 0.66: 20% more than the 0.55 they had, on
+    the user's ask, 2026-12-07.) */
+export function greenEmbers(canvas: HTMLCanvasElement) {
+  const style = getComputedStyle(document.documentElement);
+  const brand = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  return asciiParticles(canvas, {
+    palette: ["#2b7d28", "#45a02f", brand("--brand-600", "#66b524"), brand("--brand-500", "#7bd52d")],
+    fade: false,
+    reach: 3.2,
+    vanish: [0.55, 1],
+    density: 0.66,
+    glyph: GLYPH.min,
+  });
 }
