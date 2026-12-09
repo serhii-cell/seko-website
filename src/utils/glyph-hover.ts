@@ -135,7 +135,7 @@ export function glyphHover(card: HTMLElement) {
       }
     })());
 
-  /* Sized to the picture's box, which scales with it on hover. */
+  /* Sized to the picture's box. */
   function fit() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.round(canvas!.clientWidth * ratio);
