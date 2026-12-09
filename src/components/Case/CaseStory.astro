@@ -4,14 +4,34 @@ import CaseShot, { type ShotLayer } from "@/components/Case/CaseShot.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
 
-type Item = {
-  title: string;
-  text: string;
-  /** Where the screenshots sit: beside the text, either side, or across
-      the whole width under it. */
-  layout: "shot-left" | "shot-right" | "wide";
-  shot: { size: [number, number]; mobileRatio?: number; layers: ShotLayer[] };
-};
+type Shot = { size: [number, number]; mobileRatio?: number; layers: ShotLayer[] };
+type Item =
+  | {
+      title: string;
+      text: string;
+      /** Where the screenshots sit: beside the text, either side, or across
+          the whole width under it. */
+      layout: "shot-left" | "shot-right" | "wide";
+      /** For "wide": the text 568 wide instead of 860 (at 1920). */
+      narrow?: boolean;
+      shot: Shot;
+    }
+  | {
+      title: string;
+      text: string;
+      /** Text alone: the number in a column of its own, the heading and
+          text 568 wide to its right. */
+      layout: "text";
+      /** Columns (292 each at 1920) the point is moved right by, so points
+          in a row can step across the page. */
+      indent?: number;
+    }
+  | {
+      /** Screenshots alone across the width, with no number: one picture
+          for the points above it. */
+      layout: "shot";
+      shot: Shot;
+    };
 
 interface Props {
   /** A centred heading over the points. */
@@ -22,7 +42,9 @@ interface Props {
 }
 
 const { intro, items, start = 1 } = Astro.props;
-const number = (index: number) => String(start + index).padStart(2, "0");
+/* Points are numbered in order; screenshots on their own take no number. */
+const number = (index: number) =>
+  String(start + items.slice(0, index).filter((item) => item.layout !== "shot").length).padStart(2, "0");
 ---
 
 <CaseSection class="case-story">
@@ -37,18 +59,27 @@ const number = (index: number) => String(start + index).padStart(2, "0");
       </div>
     )}
     <div class="case-story_items">
-      {items.map((item, index) => (
-        <article class:list={["case-story_item", `is-${item.layout}`]}>
-          <div class="case-story_text">
-            <p class="case-number text-style-h4" aria-hidden="true" data-lines>{number(index)}</p>
-            <Heading tag={intro ? "h3" : "h2"} variant="h3" class="case-story_title">
-              {item.title}
-            </Heading>
-            <Paragraph variant="main" class="case-story_body color-faded">{item.text}</Paragraph>
+      {items.map((item, index) =>
+        item.layout === "shot" ? (
+          <div class="case-story_item is-shot">
+            <CaseShot class="case-story_shot" {...item.shot} />
           </div>
-          <CaseShot class="case-story_shot" {...item.shot} />
-        </article>
-      ))}
+        ) : (
+          <article
+            class:list={["case-story_item", `is-${item.layout}`, "narrow" in item && item.narrow && "is-narrow"]}
+            style={"indent" in item && item.indent ? `--_indent: ${item.indent};` : undefined}
+          >
+            <div class="case-story_text">
+              <p class="case-number text-style-h4" aria-hidden="true" data-lines>{number(index)}</p>
+              <Heading tag={intro ? "h3" : "h2"} variant="h3" class="case-story_title">
+                {item.title}
+              </Heading>
+              <Paragraph variant="main" class="case-story_body color-faded">{item.text}</Paragraph>
+            </div>
+            {"shot" in item && <CaseShot class="case-story_shot" {...item.shot} />}
+          </article>
+        ),
+      )}
     </div>
   </div>
 </CaseSection>
@@ -129,11 +160,60 @@ const number = (index: number) => String(start + index).padStart(2, "0");
         }
       }
 
+      /* Narrower text over the box: 568 (at 1920). */
+      &.is-wide.is-narrow .case-story_text {
+        max-width: 35.5rem;
+      }
+
+      /* Text alone, stepped in by its indent: the number in a 292 column,
+         the heading and text 568 wide beside it (at 1920). */
+      &.is-text {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "text";
+        padding-inline-start: calc(var(--_indent, 0) * 292 * var(--case-px));
+
+        & .case-story_text {
+          display: grid;
+          grid-template-columns: calc(292 * var(--case-px)) minmax(0, calc(568 * var(--case-px)));
+          align-items: start;
+          column-gap: 0;
+          row-gap: var(--space-9);
+        }
+
+        & .case-number {
+          grid-row: 1 / span 2;
+        }
+
+        & :is(.case-story_title, .case-story_body) {
+          grid-column: 2;
+        }
+      }
+
+      /* Screenshots alone, across the width. */
+      &.is-shot {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "shot";
+      }
+
       @media (width < 64rem) {
         &,
         &.is-shot-right {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: "text" "shot";
+        }
+
+        &.is-text {
+          grid-template-areas: "text";
+          padding-inline-start: 0;
+
+          & .case-story_text {
+            display: flex;
+            row-gap: var(--space-5);
+          }
+        }
+
+        &.is-shot {
+          grid-template-areas: "shot";
         }
       }
     }

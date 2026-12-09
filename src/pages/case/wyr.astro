@@ -1,0 +1,221 @@
+---
+import Layout from "@/layouts/BaseLayout.astro";
+import CaseBar from "@/components/Case/CaseBar.astro";
+import CaseIntro from "@/components/Case/CaseIntro.astro";
+import CaseHero from "@/components/Case/CaseHero.astro";
+import CaseAbout from "@/components/Case/CaseAbout.astro";
+import CaseJourney from "@/components/Case/CaseJourney.astro";
+import CaseStory from "@/components/Case/CaseStory.astro";
+import CaseCta from "@/components/Case/CaseCta.astro";
+import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import logo from "@/assets/case/wyr/logo.svg?raw";
+import hero1 from "@/assets/case/wyr/hero-1.webp";
+import hero2 from "@/assets/case/wyr/hero-2.webp";
+import hero3 from "@/assets/case/wyr/hero-3.webp";
+import hero4 from "@/assets/case/wyr/hero-4.webp";
+import hero5 from "@/assets/case/wyr/hero-5.webp";
+import stepConcept from "@/assets/case/wyr/step-1.webp";
+import stepStructure from "@/assets/case/wyr/step-2.webp";
+import stepWireframes from "@/assets/case/wyr/step-3.webp";
+import overviewHome from "@/assets/case/wyr/overview-home.webp";
+import overviewCards from "@/assets/case/wyr/overview-cards.webp";
+import overviewBusiness from "@/assets/case/wyr/overview-business.webp";
+import transferNew from "@/assets/case/wyr/transfer-new-hd.webp";
+import transferBeneficiary from "@/assets/case/wyr/transfer-beneficiary-hd.webp";
+import transferReview from "@/assets/case/wyr/transfer-review-hd.webp";
+import manage from "@/assets/case/wyr/manage.webp";
+import accounts from "@/assets/case/wyr/accounts-tall.webp";
+import recipient from "@/assets/case/wyr/recipient-tall.webp";
+import componentLibrary from "@/assets/case/wyr/component-library-clear.webp";
+
+const TITLE = "WYR";
+/* The boxes the screenshots sit in, kept to these shapes on every screen
+   so the design's framing holds. */
+const BOX: [number, number] = [860, 500];
+const WIDE: [number, number] = [1442, 753];
+---
+
+<Layout
+  theme="light"
+  nav={false}
+  reveal
+  title={`${TITLE} case study`}
+  description="How Seko turned WYR’s early fintech concept into a structured mobile MVP: core financial journeys, the product logic that connects them and a reusable foundation for development."
+  type="article"
+>
+  <CaseBar title={TITLE} />
+
+  <CaseIntro
+    title={TITLE}
+    facts={[
+      { label: "Services", value: "Product Design" },
+      { label: "Industry", value: "Fintech" },
+      { label: "Period", value: "X months" },
+      { label: "Year", value: "2025" },
+    ]}
+  />
+
+  {/* Phone screens, 365 × 791 at 1920. */}
+  <CaseHero
+    shotSize={[365, 791]}
+    mobileWidth={44}
+    shots={[
+      { src: hero1, alt: "The WYR app’s welcome screen: “Empowering your financial freedom”" },
+      { src: hero2, alt: "The Overview screen: total balance and the account’s cards" },
+      { src: hero3, alt: "All transactions, grouped by day" },
+      { src: hero4, alt: "Business cards and an earning and spending chart" },
+      { src: hero5, alt: "Setting a card’s daily and monthly limits" },
+    ]}
+  />
+
+  <CaseAbout
+    logo={logo}
+    name={TITLE}
+    logoWidth={178}
+    text="WYR started as an early fintech concept for the UK market. The client knew what kind of product they wanted and already had a UI concept that set the visual direction. What didn’t exist yet was the product behind it: how accounts, balances, transfers and cards should work together. We turned that starting point into a structured mobile MVP. We defined the core financial journeys, from checking your balance and recent activity to sending money, managing cards and holding more than one currency. We set the product logic that connects those journeys, so every action feels familiar and every step is clear before any money moves. And we built a reusable foundation of components, patterns and states that the team could take into development and keep building on."
+  />
+
+  <CaseJourney
+    steps={[
+      {
+        title: "Starting from a visual concept, not a product",
+        text: "The project began early. The client had a clear direction and an existing WYR UI concept that set the visual language, but not the product itself. We had to turn it into a coherent mobile app for the UK market, deciding how accounts, transactions, transfers and cards should work together.",
+        image: stepConcept,
+        alt: "WYR’s visual concept: a green poster “Empower your finances, anytime, anywhere” and the brand’s shapes",
+      },
+      {
+        title: "Familiar fintech patterns, built into WYR",
+        text: "We built on patterns people already know from modern banking apps, so there was less to learn. But the work went well beyond adapting an interface: we restructured the information architecture, rebuilt the main journeys and created a product system that supports WYR as its own app.",
+        image: stepStructure,
+        alt: "The app’s new information architecture: entry, the bottom navigation’s five sections and shared states",
+      },
+      {
+        title: "A new financial product that feels familiar",
+        text: "Fintech is complex from day one. Users need to see where their money is, what has changed, how to move it and what will happen before they confirm. Our challenge was to give WYR enough functionality to be a credible financial product, while keeping the core simple enough to use without explanation.",
+        image: stepWireframes,
+        alt: "Wireframes of the core screens: overview, transactions, transfers, cards and team",
+      },
+    ]}
+  />
+
+  <CaseStory
+    items={[
+      {
+        title: "Making the financial overview useful before asking users to do anything",
+        text: "The home screen answers the first questions: how much money do I have, where is it, and what has changed? We built it around balances, accounts, recent activity and common actions. It’s a clear starting point for deeper workflows, not a collection of features.",
+        layout: "wide",
+        narrow: true,
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: 145,
+              top: 173,
+              width: 1152,
+              gap: 24,
+              images: [
+                { src: overviewHome, alt: "The Overview screen: a total balance of $178,467 and the account’s cards" },
+                { src: overviewCards, alt: "A card’s details: card number, expiry date and billing address" },
+                { src: overviewBusiness, alt: "Business cards above an earning and spending chart" },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "Treating money transfers as one of the product’s core journeys",
+        text: "Moving money is frequent, but riskier than most everyday actions, so the transfer flow had to balance speed with confidence. We split it into clear stages: choosing the source and destination, entering the amount and details, reviewing, and confirming. The goal wasn’t fewer steps, but making each step show exactly what the user needs before moving on.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 89,
+              width: 700,
+              gap: 24,
+              /* Whole phone screens that end just below the box: they keep
+                 their Figma size, and their feet come into view as they
+                 rise. */
+              cover: false,
+              images: [
+                { src: transferNew, alt: "A new transfer of €1,285: the source account and the recipient" },
+                { src: transferBeneficiary, alt: "Adding a new beneficiary: bank and personal details" },
+                { src: transferReview, alt: "Reviewing the transfer to James Bond before sending €1,285" },
+              ],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseCta />
+
+  <CaseStory
+    start={3}
+    items={[
+      {
+        title: "Creating one system for different types of financial assets",
+        text: "The product needed to support more than a single balance or account type. WYR was designed around both traditional currencies and digital assets, which introduced additional complexity in how balances, values, and money movement were represented. Rather than treating each asset type as a separate product, we created a shared interaction model wherever the underlying behaviour was similar. This helped keep the experience consistent while leaving room for the financial offering to expand.",
+        layout: "text",
+      },
+      {
+        title: "Keeping cards connected to the wider account experience",
+        text: "Card management was another important part of the product, but we did not want it to behave like a disconnected feature. We connected card-related actions with the broader account and transaction experience, using the same interaction principles across balances, spending, transfers, and card management. That consistency made it easier for users to move through the product without learning a different system every time the financial context changed.",
+        layout: "text",
+        indent: 1,
+      },
+      {
+        layout: "shot",
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: 146,
+              top: 146,
+              width: 1150,
+              gap: 24,
+              images: [
+                { src: manage, alt: "The Manage screen: account info, beneficiaries, team and payment links" },
+                { src: accounts, alt: "A GBP account with a £727,314 balance and its details" },
+                { src: recipient, alt: "A recipient’s details, with Send money and Delete beneficiary" },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "Designing the MVP as a system the team could continue building on",
+        text: "Because the product was being created from scratch, every early design decision had consequences for what came next. We therefore treated reusable components, interaction patterns, states, and shared rules as part of the product work rather than something to organize later. The final design gave the development team more than a set of individual screens. It established a consistent foundation they could use when implementing the first version and expanding the product over time.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 80,
+              width: 700,
+              /* A cut-out at its Figma size, as in 02. */
+              cover: false,
+              images: [
+                {
+                  src: componentLibrary,
+                  alt: "Part of the app’s component library: buttons, switches, card states, card details and card management",
+                  /* A cut-out: the box's hatching shows between the
+                     components, as in Figma. */
+                  clear: true,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseOutcome
+    text="By the end of the engagement, WYR had a defined mobile product covering its core financial journeys — including account management, balances, transactions, transfers, cards, and support for different financial assets. The initial visual concept had been transformed into a connected product experience with clear flows, reusable patterns, and a design foundation prepared for development. Our role was not simply to produce the interface. We helped define how the product should work."
+    quote="Seko helped us take the initial direction for WYR and turn it into a complete product. They brought structure to a complex set of financial features, helped define how the core journeys should work, and created a system our team could confidently take into development. By the end of the project, we had much more than a visual concept — we had a clear product foundation."
+  />
+</Layout>
