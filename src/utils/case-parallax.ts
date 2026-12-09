@@ -10,7 +10,8 @@
  *   designed as the box comes in at the bottom and only rises from there
  *   (for tall screenshots placed high). A screenshot too short to cover its
  *   box for the whole drift is scaled up just enough (from its top), never
- *   slowed down.
+ *   slowed down, unless it is marked as a whole picture that may show its
+ *   own foot (`data-case-cover="false"`), which keeps its designed size.
  * - `pan()`: a row wider than its window slides from its first item to its
  *   last as its section passes through the screen, from the moment it comes
  *   in (or from the top of the page, if it starts on screen) until it has
@@ -43,10 +44,21 @@ export function shotParallax(root: ParentNode = document): () => void {
       const start = layer.dataset.caseParallax === "start";
       const from = () => (start ? 0 : half());
       const to = () => (start ? -2 * half() : -half());
-      /* Tall enough that at its highest it still reaches the box's foot. */
+      /* Tall enough that at its highest it still reaches the box's foot,
+         under every screenshot: a row of screenshots of different heights
+         is measured by its shortest. */
       const fit = () => {
+        if (layer.dataset.caseCover === "false") return;
         const need = box.clientHeight - to() - layer.offsetTop;
-        gsap.set(layer, { scale: Math.max(1, need / layer.offsetHeight) });
+        const reaches = Array.from(layer.children, (child) => {
+          const el = child as HTMLElement;
+          return el.offsetHeight > 0 ? el.offsetTop + el.offsetHeight : 0;
+        }).filter((reach) => reach > 0);
+        /* Rounding can leave a screenshot a pixel short of its row; only a
+           really shorter one counts. */
+        const shortest = Math.min(...reaches);
+        const reach = shortest < layer.offsetHeight - 1 ? shortest : layer.offsetHeight;
+        gsap.set(layer, { scale: Math.max(1, need / reach) });
       };
       fit();
       fits.push(fit);

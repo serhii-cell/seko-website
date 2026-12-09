@@ -6,9 +6,18 @@ import type { ShotImage } from "@/components/Case/CaseShot.astro";
 interface Props {
   /** The pages shown side by side, wider together than the frame. */
   shots: ShotImage[];
+  /** Each page's size in the design, in px (900 × 943 by default); the
+      band shows the top 614 of them whatever their shape. */
+  shotSize?: [number, number];
+  /** Each page's width below 48rem, as a share of the frame in %. */
+  mobileWidth?: number;
 }
 
-const { shots } = Astro.props;
+const { shots, shotSize = [900, 943], mobileWidth = 80 } = Astro.props;
+const [SW, SH] = shotSize;
+/* Only pages of another size than the default set their own, so the
+   default band's markup stays as it was. */
+const custom = SW !== 900 || SH !== 943 || mobileWidth !== 80;
 ---
 
 {/* The site's pages in a row on the hatched grey, cut off by the section's
@@ -20,15 +29,19 @@ const { shots } = Astro.props;
     hatching slides in and the pages rise into place (ScrollReveal fades
     each [data-fade]). */}
 <CaseSection class="case-hero" hatched frameClass="hatch-in" data-step="6">
-  <div class="case-hero_view" data-case-pan-view>
+  <div
+    class="case-hero_view"
+    data-case-pan-view
+    style={custom ? `--_shot-w: ${SW}; --_shot-h: ${SH}; --_shot-mobile: ${mobileWidth}cqw;` : undefined}
+  >
     <div class="case-hero_row" data-case-pan-row>
       {shots.map((shot, index) => (
         <Image
           class="case-hero_shot"
           src={shot.src}
           alt={shot.alt}
-          widths={[900, 1350, 1800].map((w) => Math.min(w, shot.src.width))}
-          sizes="(width < 48rem) 80vw, 47vw"
+          widths={[SW, SW * 1.5, SW * 2].map((w) => Math.min(Math.round(w), shot.src.width))}
+          sizes={`(width < 48rem) ${mobileWidth}vw, ${Math.round((SW / 1920) * 100)}vw`}
           loading={index === 0 ? "eager" : "lazy"}
           decoding="async"
           data-fade
@@ -54,11 +67,11 @@ const { shots } = Astro.props;
 
 <style is:global>
   @layer components {
-    /* 900 × 943 pages, 24 apart, the frame 146 above them and their lower
-       part cut off at 614 (at 1920). */
+    /* 900 × 943 pages (or the size given), 24 apart, the frame 146 above
+       them and their lower part cut off at 614 (at 1920). */
     .case-hero_view {
-      --_shot: calc(900 * var(--case-px));
-      height: calc(var(--case-inset) + var(--_shot) * 614 / 900);
+      --_shot: calc(var(--_shot-w, 900) * var(--case-px));
+      height: calc(var(--case-inset) + var(--_shot) * 614 / var(--_shot-w, 900));
       padding-top: var(--case-inset);
       overflow: hidden;
       /* The pages stop short of the rails and the section's foot, so its
@@ -66,7 +79,7 @@ const { shots } = Astro.props;
       clip-path: inset(0 var(--border-width) var(--border-width));
 
       @media (width < 48rem) {
-        --_shot: 80cqw;
+        --_shot: var(--_shot-mobile, 80cqw);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -87,7 +100,7 @@ const { shots } = Astro.props;
       display: block;
       width: var(--_shot);
       height: auto;
-      aspect-ratio: 900 / 943;
+      aspect-ratio: var(--_shot-w, 900) / var(--_shot-h, 943);
       object-fit: cover;
       object-position: top;
       background-color: var(--background);

@@ -2,7 +2,13 @@
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
-export type ShotImage = { src: ImageMetadata; alt: string };
+export type ShotImage = {
+  src: ImageMetadata;
+  alt: string;
+  /** A picture with see-through parts (a cut-out, not a screen): the box's
+      hatching shows through them instead of a white backing. */
+  clear?: boolean;
+};
 /** Screenshots laid side by side, placed in the box's design pixels. */
 export type ShotLayer = {
   left: number;
@@ -15,6 +21,10 @@ export type ShotLayer = {
       the screenshot only rising from there. "start" suits a screenshot
       much taller than its box, placed high so it has room to rise. */
   from?: "middle" | "start";
+  /** false for whole pictures (complete phone screens, a cut-out) that
+      may show their own foot as they rise: they keep their designed size
+      instead of being scaled up to cover the box for the whole drift. */
+  cover?: boolean;
   images: ShotImage[];
 };
 
@@ -51,16 +61,18 @@ const share = W / 1920;
 >
   <div class="case-shot_window">
   {layers.map((layer) => {
+    /* Each screenshot's width as drawn, in design px. */
     const each = (layer.width - (layer.gap ?? 0) * (layer.images.length - 1)) / layer.images.length;
     return (
       <div
         class="case-shot_layer"
         style={`left: ${cq(layer.left)}; top: ${cq(layer.top)}; width: ${cq(layer.width)}; gap: ${cq(layer.gap ?? 0)};`}
         data-case-parallax={layer.from ?? "middle"}
+        data-case-cover={layer.cover === false ? "false" : undefined}
       >
         {layer.images.map((image) => (
           <Image
-            class="case-shot_image"
+            class:list={["case-shot_image", image.clear && "is-clear"]}
             src={image.src}
             alt={image.alt}
             widths={[Math.round(each), Math.round(each * 2)].map((w) => Math.min(w, image.src.width))}
@@ -141,6 +153,10 @@ const share = W / 1920;
       width: 100%;
       height: auto;
       background-color: var(--background);
+
+      &.is-clear {
+        background-color: transparent;
+      }
     }
   }
 </style>

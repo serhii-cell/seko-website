@@ -97,10 +97,13 @@ const { theme = "light", hatched = false, frameClass, class: className, ...rest 
 
     /* A light section meets a dark one below it edge to edge, with no rule
        between them (as on the home page), also when the dark one is held
-       on screen inside its pin's spacer. */
+       on screen inside its pin's spacer, or a component's script sits
+       between the two. */
     .case-section.theme-light:is(
         :has(+ .case-section.theme-dark),
-        :has(+ .pin-spacer > .case-section.theme-dark)
+        :has(+ .pin-spacer > .case-section.theme-dark),
+        :has(+ script + .case-section.theme-dark),
+        :has(+ script + .pin-spacer > .case-section.theme-dark)
       ) {
       --_dash-bottom: 0rem;
     }

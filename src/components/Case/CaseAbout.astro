@@ -9,14 +9,17 @@ interface Props {
   name: string;
   /** Who the client is and what was done. */
   text: string;
+  /** The logo's width in the design's 568-wide box, in px, when it is not
+      the default 263. */
+  logoWidth?: number;
 }
 
-const { logo, name, text } = Astro.props;
+const { logo, name, text, logoWidth } = Astro.props;
 ---
 
 <CaseSection class="case-about">
   <div class="case-about_inner case-inner">
-    <div class="case-about_logo hatched hatch-in dashed dashed-block dashed-inline" data-fade role="img" aria-label={`${name} logo`}>
+    <div class="case-about_logo hatched hatch-in dashed dashed-block dashed-inline" data-fade role="img" aria-label={`${name} logo`} style={logoWidth ? `--_logo: ${((logoWidth / 568) * 100).toFixed(2)}%;` : undefined}>
       <Fragment set:html={logo} />
     </div>
     <Paragraph variant="main" class="case-about_text color-faded">{text}</Paragraph>
@@ -81,7 +84,7 @@ const { logo, name, text } = Astro.props;
       --_hatch: 3%;
 
       & svg {
-        width: 46.3%;
+        width: var(--_logo, 46.3%);
         height: auto;
       }
     }
