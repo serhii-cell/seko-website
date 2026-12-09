@@ -23,8 +23,9 @@ export const isWaveText = (element: Element) =>
 export type Wave = {
   /** Lights the letters one after another over time, after `delay` seconds. */
   play: (delay?: number) => void;
-  /** Ties the letters to the scroll from here on. */
-  scrub: () => void;
+  /** Ties the letters to the scroll from here on: the page's, or that of
+      `scroller` (a sheet that scrolls on its own). */
+  scrub: (scroller?: Element) => void;
   /** Puts the text back as it was. */
   revert: () => void;
 };
@@ -135,13 +136,14 @@ export function createWave(element: HTMLElement): Wave {
         onUpdate: update,
       });
     },
-    scrub() {
+    scrub(scroller) {
       if (tween) return;
       tween = gsap.to(progress, {
         value: 1,
         ease: "none",
         scrollTrigger: {
           trigger: element,
+          ...(scroller && { scroller }),
           start: SCROLL_START,
           end: SCROLL_END,
           scrub: SCRUB,

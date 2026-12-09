@@ -3,6 +3,7 @@ import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
 import Odometer from "@/components/Typography/Odometer.astro";
+import { tile, type TileGlow } from "@/utils/service-tile.ts";
 
 type Stat = {
   /** The figure, as written. */
@@ -23,15 +24,8 @@ type Service = {
   /** The 120 × 120 illustration tile: SVG markup (imported `?raw`), drawn
       inline so its glow can come on. */
   illustration: string;
-  /**
-   * What glows, by the id of an element in the tile: `light` for a light
-   * shape already drawn in the tile (the box's), or `beam` for a green
-   * face (the screen, the lens) that sends out light the same way: the
-   * face's outline swept `toward` the viewer ([x, y] in the tile's units)
-   * and filled with a green that fades out along it, starting at
-   * `strength` (0–1, 0.55 by default) by the face.
-   */
-  glow?: { light?: string; beam?: string; toward?: [number, number]; strength?: number };
+  /** What glows in the tile (see `TileGlow` in src/utils/service-tile.ts). */
+  glow?: TileGlow;
 };
 
 interface Props {
@@ -52,88 +46,6 @@ interface Props {
 
 const { render = true, label, heading, stats = [], services = [] } = Astro.props;
 
-/* A face's outline, from its path (absolute M, L, H and V, as Figma
-   writes them). */
-function outline(d: string) {
-  const points: [number, number][] = [];
-  let x = 0;
-  let y = 0;
-  for (const [, command, args] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
-    const n = args.trim().split(/[\s,]+/).filter(Boolean).map(Number);
-    if (command === "M" || command === "L")
-      for (let i = 0; i + 1 < n.length; i += 2) points.push([(x = n[i]), (y = n[i + 1])]);
-    else if (command === "H") n.forEach((v) => points.push([(x = v), y]));
-    else if (command === "V") n.forEach((v) => points.push([x, (y = v)]));
-  }
-  return points;
-}
-
-/* The convex hull of points (monotone chain). */
-function hull(points: [number, number][]) {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: number[], a: number[], b: number[]) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: [number, number][]) => {
-    const out: [number, number][] = [];
-    for (const p of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
-      out.push(p);
-    }
-    out.pop();
-    return out;
-  };
-  return [...half(sorted), ...half([...sorted].reverse())];
-}
-
-const round = (v: number) => Math.round(v * 100) / 100;
-
-/* A tile made ready to draw inline: its ids prefixed with the card's own
-   key, so the three tiles' gradients and clips don't share names on the
-   page, and its glow marked (`services-main_glow`), so the script can bring
-   it on as the card comes forward. A beam is drawn as the box's light is:
-   the face swept toward the viewer, a flat shape filled with green that
-   fades out from the face, with the face itself cut out of it, so the
-   light shows past its edges and the face stays as drawn. */
-function tile(svg: string, key: string, glow: Service["glow"] = {}) {
-  const id = (name: string) => `${key}-${name.replace(/\s+/g, "_")}`;
-  let out = svg
-    .replace(/\sid="([^"]+)"/g, (_, name: string) => ` id="${id(name)}"`)
-    .replace(/url\(#([^)]+)\)/g, (_, name: string) => `url(#${id(name)})`)
-    .replace(/<svg\b/, '<svg class="services-main_tile" aria-hidden="true" focusable="false"');
-  if (glow.light) {
-    out = out.replace(`id="${id(glow.light)}"`, `id="${id(glow.light)}" class="services-main_glow is-light"`);
-  }
-  if (glow.beam && glow.toward) {
-    const from = out.indexOf(`id="${id(glow.beam)}"`);
-    const d = /\sd="([^"]+)"/.exec(out.slice(from))?.[1];
-    if (from >= 0 && d) {
-      const face = outline(d);
-      const [dx, dy] = glow.toward;
-      const shape = hull([...face, ...face.map(([x, y]) => [x + dx, y + dy] as [number, number])]);
-      /* The fade runs along the sweep, from the face's nearest point to
-         the far end of the beam, as the box's runs from its floor up. */
-      const length = Math.hypot(dx, dy);
-      const [ux, uy] = [dx / length, dy / length];
-      const along = face.map(([x, y]) => x * ux + y * uy);
-      const [cx, cy] = face.reduce(([sx, sy], [x, y]) => [sx + x / face.length, sy + y / face.length], [0, 0]);
-      const mid = cx * ux + cy * uy;
-      const near = Math.min(...along) - mid;
-      const far = Math.max(...along) - mid + length;
-      const fade = `${key}-beam`;
-      const path = `M${shape.map(([x, y]) => `${round(x)} ${round(y)}`).join("L")}Z ${d}`;
-      /* `data-gradient`, not `data-fade`: the page's scroll reveal fades
-         anything with `data-fade` itself, which fought the glow. */
-      const beam = `<path class="services-main_glow is-beam" data-gradient="${fade}" fill-rule="evenodd" d="${path}" fill="url(#${fade})"/>`;
-      const gradient = `<linearGradient id="${fade}" gradientUnits="userSpaceOnUse" x1="${round(cx + near * ux)}" y1="${round(cy + near * uy)}" x2="${round(cx + far * ux)}" y2="${round(cy + far * uy)}">
-<stop stop-color="#7BD52D" stop-opacity="${glow.strength ?? 0.55}"/><stop offset="1" stop-color="#7BD52D" stop-opacity="0"/>
-</linearGradient>`;
-      const at = out.lastIndexOf("<defs>");
-      const close = out.lastIndexOf("</g>", at);
-      out = out.slice(0, close) + beam + out.slice(close, at) + "<defs>" + gradient + out.slice(at + 6);
-    }
-  }
-  return out;
-}
 ---
 
 {
@@ -270,6 +182,7 @@ function tile(svg: string, key: string, glow: Service["glow"] = {}) {
   import { hatchIn } from "@/utils/hatch-in.ts";
   import { dissolveCards } from "@/utils/dissolve.ts";
   import { createLines } from "@/utils/lines.ts";
+  import { dimDown, hideGlows, lightUp, resetGlows } from "@/utils/service-glow.ts";
 
   const CARD = ".services-main_card";
   /* Seconds the deck takes to catch up with the scroll: small, so it
@@ -365,7 +278,7 @@ function tile(svg: string, key: string, glow: Service["glow"] = {}) {
         const glows = cards.map((card) => card.querySelector<SVGElement>(".services-main_glow"));
         const lit = new Set<HTMLElement>();
         let awake = false;
-        gsap.set(glows.filter(Boolean), { opacity: 0 });
+        hideGlows(glows.filter((glow): glow is SVGElement => !!glow));
         light = () => {
           if (!awake) return;
           cards.forEach((card, i) => {
@@ -374,35 +287,13 @@ function tile(svg: string, key: string, glow: Service["glow"] = {}) {
             const pos = posOf(card);
             if (pos === 0 && !lit.has(card)) {
               lit.add(card);
-              const fade = glow.dataset.gradient ? document.getElementById(glow.dataset.gradient) : null;
-              /* Starts the moment the card is in front, on a soft ease
-                 with no hard start or stop. */
-              const tween = { duration: 1, ease: "sine.out", overwrite: true };
-              if (fade) {
-                /* A beam reaches out: its fade starts short, near the
-                   face, and runs out to its full length. */
-                const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((name) => Number(fade.dataset[name] ?? fade.getAttribute(name)));
-                Object.assign(fade.dataset, { x1, y1, x2, y2 });
-                gsap.fromTo(
-                  fade,
-                  { attr: { x2: x1 + (x2 - x1) * 0.35, y2: y1 + (y2 - y1) * 0.35 } },
-                  { attr: { x2, y2 }, ...tween },
-                );
-                gsap.fromTo(glow, { opacity: 0 }, { opacity: 1, ...tween });
-              } else {
-                /* The box's light rises from its floor. GSAP sets an SVG
-                   element's origin itself, from its box. */
-                gsap.fromTo(
-                  glow,
-                  { opacity: 0, scaleY: 0.3, transformOrigin: "50% 100%" },
-                  { opacity: 1, scaleY: 1, ...tween },
-                );
-              }
+              /* Starts the moment the card is in front. */
+              lightUp(glow);
             } else if (pos > 0 && lit.has(card)) {
               lit.delete(card);
               /* Faded rather than cut: going back up the deck, the card
                  is still half in view as it steps behind. */
-              gsap.to(glow, { opacity: 0, duration: 0.35, ease: "power1.out", overwrite: true });
+              dimDown(glow);
             }
           });
         };
@@ -417,16 +308,7 @@ function tile(svg: string, key: string, glow: Service["glow"] = {}) {
         });
         unglow.push(() => {
           waking.kill();
-          gsap.killTweensOf(glows);
-          gsap.set(glows.filter(Boolean), { clearProps: "opacity,transform" });
-          /* Beams' fades back to their full length. */
-          glows.forEach((glow) => {
-            const fade = glow?.dataset.gradient ? document.getElementById(glow.dataset.gradient) : null;
-            if (!fade?.dataset.x2) return;
-            gsap.killTweensOf(fade);
-            fade.setAttribute("x2", fade.dataset.x2);
-            fade.setAttribute("y2", fade.dataset.y2 ?? "");
-          });
+          resetGlows(glows.filter((glow): glow is SVGElement => !!glow));
         });
       }
 

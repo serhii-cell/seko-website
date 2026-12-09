@@ -1,5 +1,4 @@
 ---
-import type { ImageMetadata } from "astro";
 import Modal from "@/components/Interactive/Modal.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
@@ -7,18 +6,66 @@ import Button from "@/components/Button.astro";
 import Accordion from "@/components/Interactive/Accordion.astro";
 import AccordionItem from "@/components/Interactive/AccordionItem.astro";
 import StepForm from "@/components/Form/StepForm.astro";
-import crtMonitor from "@/assets/home/modals/icon-website-crt-monitor.svg";
-import openBox from "@/assets/home/modals/icon-product-open-box.svg";
-import magnifyingGlass from "@/assets/home/modals/icon-audit-magnifying-glass.svg";
-import suitcase from "@/assets/home/modals/card-website-corporate-suitcase.svg";
-import cart from "@/assets/home/modals/card-website-ecommerce-cart.svg";
-import target from "@/assets/home/modals/card-website-landing-target.svg";
-import rocket from "@/assets/home/modals/card-product-mvp-rocket.svg";
-import desktop from "@/assets/home/modals/card-product-web-desktop.svg";
-import phone from "@/assets/home/modals/card-product-mobile-phone.svg";
-import clipboard from "@/assets/home/modals/card-audit-report-clipboard.svg";
-import signpost from "@/assets/home/modals/card-audit-roadmap-signpost.svg";
-import barChart from "@/assets/home/modals/card-audit-metrics-bar-chart.svg";
+import websiteTile from "@/assets/home/services/service-website-tile.svg?raw";
+import productTile from "@/assets/home/services/service-product-tile.svg?raw";
+import auditTile from "@/assets/home/services/service-audit-tile.svg?raw";
+import { glowingArt, shine, tile, TILE_GLOWS, type PartGlow } from "@/utils/service-tile.ts";
+import suitcase from "@/assets/home/modals/card-website-corporate-suitcase.svg?raw";
+import cart from "@/assets/home/modals/card-website-ecommerce-cart.svg?raw";
+import target from "@/assets/home/modals/card-website-landing-target.svg?raw";
+import rocket from "@/assets/home/modals/card-product-mvp-rocket.svg?raw";
+import desktop from "@/assets/home/modals/card-product-web-desktop.svg?raw";
+import phone from "@/assets/home/modals/card-product-mobile-phone.svg?raw";
+import clipboard from "@/assets/home/modals/card-audit-report-clipboard.svg?raw";
+import signpost from "@/assets/home/modals/card-audit-roadmap-signpost.svg?raw";
+import barChart from "@/assets/home/modals/card-audit-metrics-bar-chart.svg?raw";
+
+/* The lights from the pictures' green parts: out of a face toward the
+   viewer (down and right, the drawings' iso view), up off a floor or a
+   bar's top, or the rocket's own flame. */
+const FRONT: [number, number] = [15.6, 9];
+const GLOWS: Record<string, PartGlow[]> = {
+  suitcase: [
+    { id: "Buckle 1", toward: FRONT },
+    { id: "Buckle 2", toward: FRONT },
+  ],
+  /* The handle lights up along its length, out of both ends. */
+  cart: [
+    { id: "Face_12", toward: [-22, 9.3] },
+    { id: "Side_13", toward: [22, -9.3], cover: ["Face_12"] },
+  ],
+  target: [
+    { id: "Inner ring", toward: FRONT, cover: ["Side_2", "Side outline_2", "Face_2", "Feather_2", "Feather_2 shine"] },
+    { id: "Feather", toward: FRONT, strength: 0.4 },
+    { id: "Feather_2", toward: FRONT, strength: 0.4 },
+  ],
+  rocket: [{ id: "Flame", light: true, origin: "100% 0%" }],
+  desktop: [{ id: "Card_2", toward: FRONT }],
+  phone: [
+    { id: "App (accent)", toward: FRONT },
+    { id: "App (accent)_2", toward: FRONT },
+  ],
+  clipboard: [
+    { id: "Check", toward: FRONT },
+    { id: "Check_2", toward: FRONT },
+    { id: "Check_3", toward: FRONT },
+    { id: "Bullet", toward: FRONT },
+  ],
+  signpost: [{ id: "Face_5", toward: FRONT }],
+  barChart: [{ id: "Face_2", toward: [0, -28] }],
+};
+/* The green parts that get a white shine over them, as the service tiles'
+   screen and lens have. */
+const SHINES: Record<string, string[]> = {
+  suitcase: ["Buckle 1", "Buckle 2"],
+  cart: ["Side_13"],
+  target: ["Inner ring", "Feather", "Feather_2"],
+  desktop: ["Card_2"],
+  phone: ["App (accent)", "App (accent)_2"],
+  clipboard: ["Check", "Check_2", "Check_3", "Bullet"],
+  signpost: ["Face_5"],
+  barChart: ["Side_2"],
+};
 
 type Props = {
   /** Set to `false` to skip rendering this component and its children. */
@@ -30,11 +77,15 @@ const { render = true } = Astro.props;
 type Service = {
   id: string;
   title: string;
-  icon: ImageMetadata;
+  /** The service card's 120 × 120 tile (SVG markup), drawn inline with its
+      glow, which comes on as the sheet opens. */
+  tile: string;
   process: string;
   stages: { name: string; items: string[] }[];
   offerHeading: string;
-  cards: { title: string; text: string; art: ImageMetadata }[];
+  /** Each card's picture: SVG markup (imported `?raw`), and the lights
+      from its green parts. */
+  cards: { title: string; text: string; art: string; glows: PartGlow[]; shine?: string[] }[];
   cardButtons: boolean;
   /** A client's words that fit this service, with who they are. */
   testimonial: { quote: string; client: string; about: string };
@@ -45,7 +96,7 @@ const SERVICES: Service[] = [
   {
     id: "service-website",
     title: "Website design and development",
-    icon: crtMonitor,
+    tile: websiteTile,
     process:
       "A website is first and foremost a product. Built for a result, and measured by whether it gets there. A <strong>four-stage process</strong> takes it from business requirements to a site running in production.",
     stages: [
@@ -89,16 +140,22 @@ const SERVICES: Service[] = [
         title: "Corporate websites",
         text: "A site with the structure and design system defined, whether it is built new or rebuilt from what exists.",
         art: suitcase,
+        glows: GLOWS.suitcase,
+        shine: SHINES.suitcase,
       },
       {
         title: "E-Commerce",
         text: "A store built to remove the steps that lose buyers between interest and payment.",
         art: cart,
+        glows: GLOWS.cart,
+        shine: SHINES.cart,
       },
       {
         title: "Landing pages",
         text: "A single page for one product or campaign, built to be measured and changed fast.",
         art: target,
+        glows: GLOWS.target,
+        shine: SHINES.target,
       },
     ],
     cardButtons: true,
@@ -120,7 +177,7 @@ const SERVICES: Service[] = [
   {
     id: "service-product",
     title: "Product design",
-    icon: openBox,
+    tile: productTile,
     process:
       "The process moves from <strong>understanding</strong> how the <strong>business</strong> works to a documented system that your  team can keep building on.",
     stages: [
@@ -168,16 +225,21 @@ const SERVICES: Service[] = [
         title: "MVP design",
         text: "A first version built around the one thing the product must get right, with everything else left for later.",
         art: rocket,
+        glows: GLOWS.rocket,
       },
       {
         title: "Web / desktop apps",
         text: "An interface for sustained use, designed so complexity in the product does not become complexity on screen.",
         art: desktop,
+        glows: GLOWS.desktop,
+        shine: SHINES.desktop,
       },
       {
         title: "Mobile apps",
         text: "Mobile products designed for smaller screens, shorter sessions, and users who need to get things done on the go.",
         art: phone,
+        glows: GLOWS.phone,
+        shine: SHINES.phone,
       },
     ],
     cardButtons: true,
@@ -199,7 +261,7 @@ const SERVICES: Service[] = [
   {
     id: "service-audit",
     title: "UX / UI Audit",
-    icon: magnifyingGlass,
+    tile: auditTile,
     process:
       "The audit moves from a walkthrough of your product to a <strong>ranked list of fixes</strong>, your team can act on.",
     stages: [
@@ -247,16 +309,22 @@ const SERVICES: Service[] = [
         title: "Audit report",
         text: "Every issue documented with where it appears, why it costs users or revenue, and how severe it is. Written to be read without a designer in the room.",
         art: clipboard,
+        glows: GLOWS.clipboard,
+        shine: SHINES.clipboard,
       },
       {
         title: "Implementation roadmap",
         text: "The issues ordered by impact and effort, so the team knows what to fix this sprint and what can wait a quarter.",
         art: signpost,
+        glows: GLOWS.signpost,
+        shine: SHINES.signpost,
       },
       {
         title: "Metrics baseline",
         text: "The numbers before any changes: conversion, drop-off, task completion. After the fixes, the same numbers show what worked.",
         art: barChart,
+        glows: GLOWS.barChart,
+        shine: SHINES.barChart,
       },
     ],
     cardButtons: false,
@@ -295,16 +363,9 @@ const ANSWER =
         <canvas slot="backdrop" class="service-modal_particles" />
         <header class="service-modal_header dashed dashed-block dashed-inline">
           <div class="service-modal_intro">
-            <div class="service-modal_icon hatched">
-              <img
-                src={service.icon.src}
-                width={service.icon.width}
-                height={service.icon.height}
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
+            <Fragment
+              set:html={tile(service.tile, `${service.id}-tile`, TILE_GLOWS[service.id], "service-modal_icon")}
+            />
             <Heading tag="h2" variant="h3" class="service-modal_title">
               {service.title}
             </Heading>
@@ -332,6 +393,7 @@ const ANSWER =
           <Paragraph
             variant="h4"
             class="service-modal_process-text heading-accent"
+            data-wave
           >
             <Fragment set:html={service.process} />
           </Paragraph>
@@ -345,13 +407,13 @@ const ANSWER =
                   <Paragraph variant="label" class="color-faded">
                     {`Stage ${index + 1}`}
                   </Paragraph>
-                  <Heading tag="h3" variant="h5">
+                  <Heading tag="h3" variant="h5" data-lines>
                     {stage.name}
                   </Heading>
                 </div>
                 <ul class="service-modal_stage-items">
                   {stage.items.map((item) => (
-                    <li class="color-faded">{item}</li>
+                    <li class="color-faded" data-lines>{item}</li>
                   ))}
                 </ul>
               </li>
@@ -360,25 +422,20 @@ const ANSWER =
         </div>
 
         <div class="service-modal_offer">
-          <Heading tag="h3" variant="h4" class="service-modal_centered">
+          <Heading tag="h3" variant="h4" class="service-modal_centered" data-wave>
             {service.offerHeading}
           </Heading>
           <div class="service-modal_band dashed dashed-block">
             <ul class="service-modal_cards">
-              {service.cards.map((card) => (
+              {service.cards.map((card, index) => (
                 <li class="service-modal_card hatched dashed dashed-inline">
-                  <div class="service-modal_art">
-                    <img
-                      src={card.art.src}
-                      width={card.art.width}
-                      height={card.art.height}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
+                  <div class="service-modal_art" data-art>
+                    <Fragment
+                      set:html={glowingArt(shine(card.art, card.shine ?? []), `${service.id}-art-${index}`, card.glows, "service-modal_art-picture")}
                     />
                   </div>
                   <div class="service-modal_card-text">
-                    <Heading tag="h4" variant="h5">
+                    <Heading tag="h4" variant="h5" data-lines>
                       {card.title}
                     </Heading>
                     <Paragraph variant="main" class="color-faded">
@@ -415,7 +472,7 @@ const ANSWER =
 
         <figure class="service-modal_quote hatched dashed dashed-block">
           <blockquote>
-            <Paragraph variant="h4" class="service-modal_quote-text">
+            <Paragraph variant="h4" class="service-modal_quote-text" data-lines>
               {service.testimonial.quote}
             </Paragraph>
           </blockquote>
@@ -429,7 +486,7 @@ const ANSWER =
 
         <div class="service-modal_faq">
           <div class="service-modal_faq-title dashed dashed-bottom">
-            <Heading tag="h3" variant="h4" class="service-modal_centered">
+            <Heading tag="h3" variant="h4" class="service-modal_centered" data-wave>
               Frequently asked questions
             </Heading>
           </div>
@@ -457,6 +514,63 @@ const ANSWER =
 <script>
   import { onPage } from "@/utils/lifecycle.ts";
   import { greenEmbers } from "@/utils/ascii-particles.ts";
+  import { revealSheet } from "@/utils/sheet-reveal.ts";
+  import { artIntro, prepareArt } from "@/utils/art-intro.ts";
+  import { whenIdle } from "@/utils/glyph-sky.ts";
+
+  /* Blocks with no text of their own, faded in as on the homepage. */
+  const FADE = [
+    ".service-modal_icon",
+    ".service-modal_actions > *",
+    ".service-modal_card-button",
+    ".service-modal_offer > .button",
+    ".service-modal_faq-list",
+    ".service-modal_steps",
+  ].join(", ");
+
+  /* Each sheet's text, blocks and tile glow come in as on the homepage each
+     time it opens, and are put back when it closes. With reduced motion
+     they simply show. */
+  onPage(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const modals = document.querySelectorAll<HTMLDialogElement>(".service-modal_wrap");
+    const stops: (() => void)[] = [];
+    modals.forEach((modal) => {
+      const body = modal.querySelector<HTMLElement>(".modal_body");
+      if (!body) return;
+      /* The card pictures build themselves out of glyphs, read off them
+         while the page is idle. */
+      const pictures = [...body.querySelectorAll<HTMLElement>("[data-art]")]
+        .map((holder) => ({ holder, svg: holder.querySelector<SVGSVGElement>("svg") }))
+        .filter((art): art is { holder: HTMLElement; svg: SVGSVGElement } => !!art.svg);
+      if (!reduce.matches) whenIdle(() => pictures.forEach(({ svg }) => prepareArt(svg)));
+      let undo: (() => void) | null = null;
+      const open = () => {
+        undo?.();
+        undo = reduce.matches
+          ? null
+          : revealSheet(
+              body,
+              modal,
+              FADE,
+              pictures.map(({ svg, holder }) => artIntro(svg, holder)),
+            );
+      };
+      const close = () => {
+        undo?.();
+        undo = null;
+      };
+      modal.addEventListener("modal-open", open);
+      modal.addEventListener("modal-close", close);
+      if (modal.open) requestAnimationFrame(open);
+      stops.push(() => {
+        close();
+        modal.removeEventListener("modal-open", open);
+        modal.removeEventListener("modal-close", close);
+      });
+    });
+    return () => stops.forEach((stop) => stop());
+  });
 
   /* Each sheet's particles run only while that sheet is open. */
   onPage(() => {
@@ -606,22 +720,13 @@ const ANSWER =
       }
     }
 
+    /* The service card's tile, its own hatching and glow drawn in. */
     .service-modal_icon {
-      --_hatch: 2%;
       flex: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: block;
       width: 7.5rem;
       height: 7.5rem;
       background-color: var(--background-2);
-      overflow: clip;
-
-      & img {
-        width: auto;
-        max-width: 92%;
-        height: auto;
-      }
 
       @media (width < 64rem) {
         width: 5rem;
@@ -792,18 +897,30 @@ const ANSWER =
     }
 
     .service-modal_art {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
       height: 14.8125rem;
       background-color: var(--background);
+    }
 
-      & img {
-        width: auto;
-        max-width: 80%;
-        height: auto;
-        max-height: 80%;
-      }
+    .service-modal_art-picture {
+      display: block;
+      width: auto;
+      max-width: 80%;
+      height: auto;
+      max-height: 80%;
+      overflow: visible;
+    }
+
+    /* The glyphs a picture builds itself out of, over it. */
+    .service-modal_glyphs {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
 
     .service-modal_card-text {

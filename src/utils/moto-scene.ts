@@ -528,7 +528,11 @@ export function beam(id: string) {
   return (
     `<defs><linearGradient id="${id}" x1="${f(from[0])}" y1="${f(from[1])}" x2="${f(to[0])}" y2="${f(to[1])}" gradientUnits="userSpaceOnUse"><stop stop-color="${ACCENT}" stop-opacity="0.9"/><stop offset="1" stop-color="${ACCENT}" stop-opacity="0"/></linearGradient></defs>` +
     `<polygon class="moto-beam" points="${cone}" fill="url(#${id})"/>` +
-    `<polygon class="moto-lamp" points="${glass()}" fill="${ACCENT}" stroke="${ACCENT}"/>`
+    `<polygon class="moto-lamp" points="${glass()}" fill="${ACCENT}" stroke="${ACCENT}"/>` +
+    /* A white shine over the lit glass, as the service tiles' screen and
+       lens have: brightest at the upper right, fading out. */
+    `<defs><radialGradient id="${id}-shine" cx="0.68" cy="0.3" r="0.75"><stop stop-color="white" stop-opacity="0.85"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>` +
+    `<polygon class="moto-lamp-shine" points="${glass()}" fill="url(#${id}-shine)"/>`
   );
 }
 
