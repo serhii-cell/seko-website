@@ -395,7 +395,6 @@ if (import.meta.env.DEV && render) {
     .card_media {
       position: absolute;
       inset: 0;
-      transition: scale calc(var(--hover-duration) * 3) var(--hover-ease);
 
       > * {
         width: 100%;
@@ -408,7 +407,7 @@ if (import.meta.env.DEV && render) {
       height: 80%;
     }
 
-    /* The ASCII drawn on hover, over the picture and scaled with it. */
+    /* The ASCII drawn on hover, over the picture. */
     .card_glyphs {
       position: absolute;
       inset: 0;
@@ -503,12 +502,6 @@ if (import.meta.env.DEV && render) {
 
     .work:has(.card_link:focus-visible) .card_caption > .heading {
       color: var(--brand-500);
-    }
-
-    @media (hover: hover) {
-      .work:has(.card_link):hover .card_media {
-        scale: 1.04;
-      }
     }
 
     .card_wrap:has(.button_wrap) {
