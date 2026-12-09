@@ -142,8 +142,15 @@ export function grip(angle: number) {
   );
   const top = slab([end(-1, GRIP_RISE), end(1, GRIP_RISE)], GRIP, TOP);
   const [px, py] = end(1, GRIP_RISE);
-  const pointer = `<path d="M${f(px)} ${f(py)}L${f(px - dx * 30)} ${f(py - dy * 30)}" stroke="${ACCENT}" stroke-width="4" stroke-linecap="round"/>`;
-  return side + top + pointer;
+  const tip = `M${f(px)} ${f(py)}L${f(px - dx * 30)} ${f(py - dy * 30)}`;
+  /* A white shine along it, as the service tiles' green faces have: whitest
+     at its outer tip, fading to the green toward the middle. */
+  const shine =
+    `<defs><linearGradient id="dial-pointer-shine" gradientUnits="userSpaceOnUse" x1="${f(px)}" y1="${f(py)}" x2="${f(px - dx * 30)}" y2="${f(py - dy * 30)}"><stop stop-color="white" stop-opacity="0.75"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs>`;
+  const pointer =
+    `<path d="${tip}" stroke="${ACCENT}" stroke-width="6" stroke-linecap="round"/>` +
+    `<path d="${tip}" stroke="url(#dial-pointer-shine)" stroke-width="6" stroke-linecap="round"/>`;
+  return side + top + shine + pointer;
 }
 
 /** The setting the knob is on at `angle`, or -1 between settings. */
@@ -246,7 +253,7 @@ export function knobGlyphs(angle: number) {
   const [px, py] = end(1, GRIP_RISE);
   const pointerEnd: [number, number] = [px - dx * 30, py - dy * 30];
   const density = (x: number, y: number) => {
-    if (toSegment(x, y, [px, py], pointerEnd) <= 4) return 1;
+    if (toSegment(x, y, [px, py], pointerEnd) <= 5) return 1;
     const top = toSegment(x, y, end(-1, GRIP_RISE), end(1, GRIP_RISE));
     if (top <= GRIP) return top > GRIP - 4 ? 0.8 : 0.5;
     for (let lift = 0; lift < GRIP_RISE; lift += 2) {

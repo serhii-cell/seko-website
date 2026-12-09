@@ -34,6 +34,8 @@ const HUB = { radius: 75.5, height: 13.6 };
 const DISC = 45;
 /** The hole's colour while it is just a hole. */
 export const HOLE = SIDE;
+/** The grey outline the hole has until it lights up. */
+export const HOLE_LINE = LINE;
 const GLOW = 45;
 
 const f = (value: number) => value.toFixed(1);
@@ -131,7 +133,17 @@ export function hub() {
   return (
     `<path d="${side}" fill="${SIDE}" stroke="${LINE}" stroke-linejoin="round"/>` +
     `<ellipse cx="${CX}" cy="${f(HUB_TOP)}" rx="${r}" ry="${f(HUB_RY)}" fill="${TOP}" stroke="${LINE}"/>` +
-    `<ellipse class="gear-hole" cx="${CX}" cy="${f(HUB_TOP)}" rx="${DISC}" ry="${f(DISC * SQUASH)}" fill="${ACCENT}" stroke="${LINE}"/>`
+    `<ellipse class="gear-hole" cx="${CX}" cy="${f(HUB_TOP)}" rx="${DISC}" ry="${f(DISC * SQUASH)}" fill="${ACCENT}"/>`
+  );
+}
+
+/** A white shine over the hole's green, top to bottom: plain green at the
+    back, whitening toward the front. Drawn over the
+    light rising from the hole, which would hide its upper half. */
+export function holeShine(id: string) {
+  return (
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0.15" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white" stop-opacity="0.85"/></linearGradient></defs>` +
+    `<ellipse class="gear-hole-shine" cx="${CX}" cy="${f(HUB_TOP)}" rx="${DISC}" ry="${f(DISC * SQUASH)}" fill="url(#${id})"/>`
   );
 }
 

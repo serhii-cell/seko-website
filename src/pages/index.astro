@@ -21,6 +21,7 @@ import workHomeRumbleGlyphs from "@/assets/home/works/work-home-rumble-glyphs.pn
 import websiteTile from "@/assets/home/services/service-website-tile.svg?raw";
 import productTile from "@/assets/home/services/service-product-tile.svg?raw";
 import auditTile from "@/assets/home/services/service-audit-tile.svg?raw";
+import { TILE_GLOWS } from "@/utils/service-tile.ts";
 import logoNokia from "@/assets/home/reviews/logo-nokia.svg";
 import logoSmartValor from "@/assets/home/reviews/logo-smart-valor.svg";
 import logoNftport from "@/assets/home/reviews/logo-nftport.svg";
@@ -145,7 +146,7 @@ const loremLong =
         outcomes: ["Higher credibility with visitors", "Higher conversions", "Organic traffic increase"],
         illustration: websiteTile,
         /* Toward the viewer: the screen's front is its back moved this way. */
-        glow: { beam: "Face_5", toward: [14.4, 7.1] },
+        glow: TILE_GLOWS["service-website"],
       },
       {
         modal: "service-product",
@@ -153,7 +154,7 @@ const loremLong =
         description: "We learn how the business and the product work, design the interface and system of components end to end, document the reasoning behind the decisions and the guidelines that keep it consistent as it grows.",
         outcomes: ["Optimized path from intent to result", "Less load on support team", "Scaling features with a system"],
         illustration: productTile,
-        glow: { light: "Glow" },
+        glow: TILE_GLOWS["service-product"],
       },
       {
         modal: "service-audit",
@@ -162,7 +163,7 @@ const loremLong =
         outcomes: ["Interface weak points map", "Issues ranked by impact and effort", "Detailed plan for improvements"],
         illustration: auditTile,
         /* Toward the viewer: the lens's front is its back moved this way. */
-        glow: { beam: "Face_3", toward: [10.6, -9.1], strength: 0.85 },
+        glow: TILE_GLOWS["service-audit"],
       },
     ]}
   />
