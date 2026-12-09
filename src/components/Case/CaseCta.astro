@@ -1,0 +1,80 @@
+---
+import CaseSection from "@/components/Case/CaseSection.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Button from "@/components/Button.astro";
+
+interface Props {
+  heading?: string;
+  button?: string;
+}
+
+const { heading = "Let’s work together", button = "Book a Call" } = Astro.props;
+---
+
+{/* A call to action on the green liquid plasma (cta-plasma.ts), drawn in
+    ASCII behind the white title. */}
+<CaseSection theme="dark" class="case-cta">
+  <canvas class="case-cta_plasma" data-plasma aria-hidden="true" data-fade></canvas>
+  <div class="case-cta_inner case-inner">
+    <Heading tag="h2" class="case-cta_heading">{heading}</Heading>
+    <Button element="link" href="#contact" data-modal-open="book-call" data-fade>{button}</Button>
+  </div>
+</CaseSection>
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { createPlasma } from "@/utils/cta-plasma.ts";
+
+  onPage(() => {
+    const plasmas = Array.from(document.querySelectorAll<HTMLCanvasElement>("[data-plasma]"), (canvas) => {
+      const plasma = createPlasma(canvas);
+      plasma.play();
+      return plasma;
+    });
+    const onResize = () => plasmas.forEach((plasma) => plasma.resize());
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      plasmas.forEach((plasma) => plasma.destroy());
+    };
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    /* The liquid covers the whole band, with no rails over it. */
+    .case-cta {
+      isolation: isolate;
+      background-color: #0b1d06;
+
+      & .case-section_frame {
+        --_dash-left: 0rem;
+        --_dash-right: 0rem;
+        position: static;
+      }
+    }
+
+    .case-cta_plasma {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .case-cta_inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-7);
+      padding-block: var(--section-space-xlarge);
+      text-align: center;
+    }
+
+    .case-cta_heading {
+      margin-block: 0;
+    }
+  }
+</style>

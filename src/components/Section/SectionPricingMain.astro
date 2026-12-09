@@ -82,7 +82,7 @@ const months = [
       id="pricing"
       theme="light"
       frame
-      class="pricing-main_wrap dashed dashed-bottom"
+      class="pricing-main_wrap"
       containerClass="pricing-main_container"
     >
       <div class="pricing-main_layout">
@@ -287,10 +287,10 @@ const months = [
 <style is:global>
   @layer components {
     /* ========== Section ========== */
+    /* No rule along its bottom: the light section meets the dark one
+       below edge to edge. */
     .pricing-main_wrap {
-      --_dash-color: var(--dark-750);
       --_ink: var(--dark-900);
-      padding-bottom: var(--border-width);
     }
     .pricing-main_container {
       padding-block: var(--section-space-large);

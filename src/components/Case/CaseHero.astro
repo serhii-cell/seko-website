@@ -1,0 +1,96 @@
+---
+import { Image } from "astro:assets";
+import CaseSection from "@/components/Case/CaseSection.astro";
+import type { ShotImage } from "@/components/Case/CaseShot.astro";
+
+interface Props {
+  /** The pages shown side by side, wider together than the frame. */
+  shots: ShotImage[];
+}
+
+const { shots } = Astro.props;
+---
+
+{/* The site's pages in a row on the hatched grey, cut off by the section's
+    foot. As the section comes up the screen the row slides left from the
+    first page to the end of the last, there by the time the section's
+    top reaches the top of the screen (pan() in case-parallax.ts). On
+    the first screen it is the last step in, after the facts' values have
+    started (step 6, ahead of ScrollReveal's 7 for unmarked parts): its
+    hatching slides in and the pages rise into place (ScrollReveal fades
+    each [data-fade]). */}
+<CaseSection class="case-hero" hatched frameClass="hatch-in" data-step="6">
+  <div class="case-hero_view" data-case-pan-view>
+    <div class="case-hero_row" data-case-pan-row>
+      {shots.map((shot, index) => (
+        <Image
+          class="case-hero_shot"
+          src={shot.src}
+          alt={shot.alt}
+          widths={[900, 1350, 1800].map((w) => Math.min(w, shot.src.width))}
+          sizes="(width < 48rem) 80vw, 47vw"
+          loading={index === 0 ? "eager" : "lazy"}
+          decoding="async"
+          data-fade
+        />
+      ))}
+    </div>
+  </div>
+</CaseSection>
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { pan } from "@/utils/case-parallax.ts";
+
+  onPage(() => {
+    const undo = Array.from(document.querySelectorAll<HTMLElement>(".case-hero"), (section) => {
+      const view = section.querySelector<HTMLElement>("[data-case-pan-view]");
+      const row = section.querySelector<HTMLElement>("[data-case-pan-row]");
+      return view && row ? pan(section, view, row) : () => {};
+    });
+    return () => undo.forEach((fn) => fn());
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    /* 900 × 943 pages, 24 apart, the frame 146 above them and their lower
+       part cut off at 614 (at 1920). */
+    .case-hero_view {
+      --_shot: calc(900 * var(--case-px));
+      height: calc(var(--case-inset) + var(--_shot) * 614 / 900);
+      padding-top: var(--case-inset);
+      overflow: hidden;
+      /* The pages stop short of the rails and the section's foot, so its
+         dashed lines stay unbroken over them. */
+      clip-path: inset(0 var(--border-width) var(--border-width));
+
+      @media (width < 48rem) {
+        --_shot: 80cqw;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        overflow-x: auto;
+      }
+    }
+
+    .case-hero_row {
+      display: flex;
+      gap: calc(24 * var(--case-px));
+      width: max-content;
+      padding-inline: var(--case-inset);
+      will-change: transform;
+    }
+
+    .case-hero_shot {
+      flex: none;
+      display: block;
+      width: var(--_shot);
+      height: auto;
+      aspect-ratio: 900 / 943;
+      object-fit: cover;
+      object-position: top;
+      background-color: var(--background);
+    }
+  }
+</style>

@@ -53,9 +53,28 @@ const drums = ["01", "01234567890", "01234567890"];
 </div>
 
 <script is:inline>
-  if (!document.documentElement.classList.contains("stacki-designer")) {
-    document.documentElement.classList.add("page-intro");
-  }
+  /* The loader plays when the site is opened (from another site, a typed
+     address or a bookmark) and when the page is reloaded. Going from page
+     to page on the site, or back and forward (when the page isn't kept
+     whole by the browser), gets the quick pixel wave instead (PageSwap),
+     or with reduced motion shows the page straight away. */
+  (() => {
+    const root = document.documentElement;
+    if (root.classList.contains("stacki-designer")) return;
+    const entry = performance.getEntriesByType?.("navigation")[0];
+    const type =
+      entry?.type ??
+      ["navigate", "reload", "back_forward"][performance.navigation?.type] ??
+      "navigate";
+    let fromSite = false;
+    try {
+      fromSite = new URL(document.referrer).origin === location.origin;
+    } catch {}
+    const first = type === "reload" || (type === "navigate" && !fromSite);
+    if (first) root.classList.add("page-intro");
+    else if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      root.classList.add("page-swap");
+  })();
 </script>
 
 <script>
@@ -85,12 +104,12 @@ const drums = ["01", "01234567890", "01234567890"];
   /* ---------- timing, in seconds ---------- */
   /* The percentage runs 0 → 100 over this span. */
   const LOAD_START = 0.2;
-  const LOAD_END = 3.4;
+  const LOAD_END = 2.2;
   /* If the page hasn't loaded by ~85%, everything waits here. */
   const WAIT = LOAD_END - 0.55;
   /* The cube comes to rest facing as the hero's first cube does, and the
      pull begins. */
-  const REST = 3.6;
+  const REST = 2.4;
   /* The glyphs nearest the hero go first, the far side last, each on its
      own trip. */
   const SPREAD = 0.55;
@@ -992,11 +1011,11 @@ const drums = ["01", "01234567890", "01234567890"];
     );
     /* The + opens out of the cube as it grows, and the words type in past
        its ends. */
-    timeline.to(cross, { r: 1, duration: 1.0, ease: "power2.inOut" }, 0.7);
+    timeline.to(cross, { r: 1, duration: 0.8, ease: "power2.inOut" }, 0.5);
     wordEls.forEach((word, i) =>
       timeline.add(
-        scramble(word, word.dataset.word ?? "", 0.7),
-        1.25 + i * 0.1,
+        scramble(word, word.dataset.word ?? "", 0.6),
+        0.9 + i * 0.08,
       ),
     );
     /* Out: the words dissolve, the + is drawn back into the cube just as the

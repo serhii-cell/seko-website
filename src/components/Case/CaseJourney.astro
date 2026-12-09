@@ -1,0 +1,259 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import CaseSection from "@/components/Case/CaseSection.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Paragraph from "@/components/Typography/Paragraph.astro";
+
+interface Props {
+  /** How the work went, step by step: each with its picture. */
+  steps: { title: string; text: string; image: ImageMetadata; alt: string }[];
+}
+
+const { steps } = Astro.props;
+---
+
+{/* The project's first steps, side by side on the dark. From 48rem up,
+    with motion, the section holds on screen and scrolling the page slides
+    the steps along; on the track above them a 3D ASCII ball rolls from the
+    start to the flag at the end (roll-scene.ts), in step with the row.
+    Below 48rem, or with reduced motion, the row scrolls sideways by itself
+    and the ball follows that. */}
+<CaseSection theme="dark" class="case-journey">
+  <div class="case-journey_block" data-journey-block>
+    <div class="case-journey_track case-inner">
+      <canvas class="case-journey_scene" data-roll-scene aria-hidden="true" data-fade></canvas>
+    </div>
+    <div class="case-journey_view" data-journey-view>
+      <ol class="case-journey_row" data-journey-row role="list">
+        {steps.map((step, index) => (
+          <li class="case-journey_step">
+            <div class="case-journey_text">
+              <p class="case-number text-style-h4" aria-hidden="true" data-lines>
+                {String(index + 1).padStart(2, "0")}
+              </p>
+              <Heading tag="h2" variant="h3" class="case-journey_title">
+                {step.title}
+              </Heading>
+              <Paragraph variant="main" class="color-faded">{step.text}</Paragraph>
+            </div>
+            <div class="case-journey_picture" data-fade>
+              <Image
+                src={step.image}
+                alt={step.alt}
+                widths={[798, 1596].map((w) => Math.min(w, step.image.width))}
+                sizes="(width < 48rem) 85vw, 42vw"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</CaseSection>
+
+<script>
+  import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { createRollScene } from "@/utils/roll-scene.ts";
+
+  /* Shares of the held scroll spent still: on the first step before the
+     row moves, so it settles there for a moment, and at the end, once the
+     ball has reached the flag, so the flag lighting up is seen before the
+     page moves on, even when scrolling fast. */
+  const HOLD = 0.08;
+  const END = 0.2;
+  const MOVE = 1 - HOLD - END;
+
+  function setup(section: HTMLElement) {
+    const block = section.querySelector<HTMLElement>("[data-journey-block]");
+    const view = section.querySelector<HTMLElement>("[data-journey-view]");
+    const row = section.querySelector<HTMLElement>("[data-journey-row]");
+    const canvas = section.querySelector<HTMLCanvasElement>("[data-roll-scene]");
+    if (!block || !view || !row) return () => {};
+
+    const scene = canvas ? createRollScene(canvas) : null;
+    const shift = () => Math.max(0, row.scrollWidth - view.clientWidth);
+
+    /* The row's own scroll (small screens, reduced motion) moves the ball. */
+    const follow = () => {
+      const max = view.scrollWidth - view.clientWidth;
+      scene?.setProgress(max > 0 ? view.scrollLeft / max : 0);
+    };
+    view.addEventListener("scroll", follow, { passive: true });
+    follow();
+
+    const onResize = () => scene?.resize();
+    window.addEventListener("resize", onResize);
+
+    const mm = gsap.matchMedia();
+    mm.add("(width >= 48rem) and (prefers-reduced-motion: no-preference)", () => {
+      section.classList.add("is-pinned");
+      view.scrollLeft = 0;
+      const tween = gsap.timeline({
+        scrollTrigger: {
+          trigger: block,
+          /* Held with the track and the row centred in the screen under
+             the case's bar. */
+          start: () => {
+            const bar = document.querySelector<HTMLElement>("[data-case-bar]")?.offsetHeight ?? 0;
+            return `top ${bar + Math.max(0, (innerHeight - bar - block.offsetHeight) / 2)}`;
+          },
+          end: () => `+=${shift() / MOVE}`,
+          pin: section,
+          pinSpacing: true,
+          scrub: 0.6,
+          invalidateOnRefresh: true,
+        },
+      });
+      tween.to(
+        row,
+        {
+          x: () => -shift(),
+          ease: "none",
+          duration: MOVE,
+          onUpdate() {
+            scene?.setProgress(this.progress());
+          },
+        },
+        HOLD,
+      );
+      tween.to({}, { duration: END });
+      return () => {
+        section.classList.remove("is-pinned");
+        gsap.set(row, { clearProps: "transform" });
+        follow();
+      };
+    });
+
+    return () => {
+      mm.revert();
+      view.removeEventListener("scroll", follow);
+      window.removeEventListener("resize", onResize);
+      scene?.destroy();
+    };
+  }
+
+  onPage(() => {
+    const undo = Array.from(document.querySelectorAll<HTMLElement>(".case-journey"), setup);
+    /* Pictures and fonts can change the row's width after the first
+       measure. */
+    const refresh = () => ScrollTrigger.refresh();
+    window.addEventListener("load", refresh, { once: true });
+    return () => {
+      window.removeEventListener("load", refresh);
+      undo.forEach((fn) => fn());
+    };
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    .case-journey .case-section_frame {
+      padding-block: var(--section-space-xlarge);
+    }
+
+    /* The track and the row: what holds centred on the screen. */
+    .case-journey_block {
+      display: flex;
+      flex-direction: column;
+      gap: calc(120 * var(--case-px));
+    }
+
+    /* 1444 × 171 at 1920: the track along its foot, the flag at its end. */
+    .case-journey_scene {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1444 / 171;
+      min-height: 4.5rem;
+    }
+
+    .case-journey_view {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* Moved by the page's scroll instead. The rails cut it off: nothing
+         of the row shows past them, nor over their own dashes. */
+      .case-journey.is-pinned & {
+        overflow: visible;
+        clip-path: inset(0 var(--border-width));
+        scroll-snap-type: none;
+      }
+    }
+
+    .case-journey_row {
+      --_gap: calc(120 * var(--case-px));
+      display: flex;
+      gap: var(--_gap);
+      width: max-content;
+      margin: 0;
+      padding: 0 var(--case-inset);
+      list-style: none;
+      will-change: transform;
+
+      @media (width < 48rem) {
+        --_gap: var(--space-7);
+      }
+    }
+
+    .case-journey_step {
+      display: flex;
+      align-items: start;
+      gap: var(--_gap);
+      scroll-snap-align: start;
+      scroll-margin-inline-start: var(--case-inset);
+
+      @media (width < 48rem) {
+        flex-direction: column;
+        gap: var(--space-6);
+        width: 85cqw;
+      }
+    }
+
+    .case-journey_text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-9);
+      width: max(calc(380 * var(--case-px)), 18rem);
+
+      & > * {
+        margin-block: 0;
+      }
+
+      @media (width < 48rem) {
+        width: auto;
+        gap: var(--space-5);
+      }
+    }
+
+    .case-journey_title {
+      margin-block: 0;
+    }
+
+    .case-journey_picture {
+      flex: none;
+      width: max(calc(798 * var(--case-px)), 30rem);
+      aspect-ratio: 798 / 480;
+      overflow: hidden;
+      background-color: #f6f6f6;
+
+      & img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      @media (width < 48rem) {
+        width: 100%;
+      }
+    }
+  }
+</style>

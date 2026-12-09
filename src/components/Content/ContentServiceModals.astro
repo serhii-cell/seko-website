@@ -86,7 +86,6 @@ type Service = {
   /** Each card's picture: SVG markup (imported `?raw`), and the lights
       from its green parts. */
   cards: { title: string; text: string; art: string; glows: PartGlow[]; shine?: string[] }[];
-  cardButtons: boolean;
   /** A client's words that fit this service, with who they are. */
   testimonial: { quote: string; client: string; about: string };
   faq: string[];
@@ -158,7 +157,6 @@ const SERVICES: Service[] = [
         shine: SHINES.target,
       },
     ],
-    cardButtons: true,
     testimonial: {
       quote:
         "Seko did an amazing job with the relaunch of our website. They understood the brief fully and over exceeded my expectations. I'm really happy with what they have designed and will be working with them again in the future.",
@@ -242,7 +240,6 @@ const SERVICES: Service[] = [
         shine: SHINES.phone,
       },
     ],
-    cardButtons: true,
     testimonial: {
       quote:
         "Seko is awesome. They are excellent on all fronts. Creative. Technical. Professional. Fun to work with. Beautiful work done efficiently and responsively. We couldn't ask for more. Thanks guys!",
@@ -327,7 +324,6 @@ const SERVICES: Service[] = [
         shine: SHINES.barChart,
       },
     ],
-    cardButtons: false,
     testimonial: {
       quote:
         "Very professional and great to work with. Guys from Seko are full of creative ideas that helped shaped the direction of the project. Looking forward to working on more projects together.",
@@ -361,6 +357,33 @@ const ANSWER =
       >
         {/* Green ASCII embers rising over the blurred page, behind the sheet. */}
         <canvas slot="backdrop" class="service-modal_particles" />
+        {/* Slides in at the top of the screen once the header has scrolled
+            away: the way back, the service and the call. */}
+        <div slot="bar" class="service-modal_bar dashed dashed-bottom" inert>
+          <div class="service-modal_bar-start">
+            <button class="service-modal_back" type="button" data-modal-close>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M11.667 15 6.667 10l5-5 1.167 1.167L9 10l3.834 3.833Z" />
+              </svg>
+              Back
+            </button>
+            <span class="service-modal_bar-title">{service.title}</span>
+          </div>
+          <div class="service-modal_bar-end">
+            <span class="service-modal_bar-clock">
+              <time class="service-modal_time">8:31 AM</time>, Ukraine
+            </span>
+            <Button
+              element="link"
+              href="#contact"
+              class="service-modal_cta"
+              data-modal-close
+              data-modal-open="book-call"
+            >
+              Book a Call
+            </Button>
+          </div>
+        </div>
         <header class="service-modal_header dashed dashed-block dashed-inline">
           <div class="service-modal_intro">
             <Fragment
@@ -442,32 +465,10 @@ const ANSWER =
                       {card.text}
                     </Paragraph>
                   </div>
-                  {service.cardButtons && (
-                    <Button
-                      element="link"
-                      href="#contact"
-                      size="medium"
-                      class="service-modal_card-button"
-                      data-modal-close
-                      data-modal-open="book-call"
-                    >
-                      Book a Call
-                    </Button>
-                  )}
                 </li>
               ))}
             </ul>
           </div>
-          {!service.cardButtons && (
-            <Button
-              element="link"
-              href="#contact"
-              data-modal-close
-              data-modal-open="book-call"
-            >
-              Book a Call
-            </Button>
-          )}
         </div>
 
         <figure class="service-modal_quote hatched dashed dashed-block">
@@ -522,8 +523,6 @@ const ANSWER =
   const FADE = [
     ".service-modal_icon",
     ".service-modal_actions > *",
-    ".service-modal_card-button",
-    ".service-modal_offer > .button",
     ".service-modal_faq-list",
     ".service-modal_steps",
   ].join(", ");
@@ -570,6 +569,45 @@ const ANSWER =
       });
     });
     return () => stops.forEach((stop) => stop());
+  });
+
+  /* Each sheet's bar shows once its header has scrolled off the top of the
+     screen, and hides again as it comes back. */
+  onPage(() => {
+    const listening = new AbortController();
+    const { signal } = listening;
+    document
+      .querySelectorAll<HTMLDialogElement>(".service-modal_wrap")
+      .forEach((modal) => {
+        const bar = modal.querySelector<HTMLElement>(".service-modal_bar");
+        const header = modal.querySelector<HTMLElement>(".service-modal_header");
+        if (!bar || !header) return;
+        let shown = false;
+        let frame = 0;
+        const show = (on: boolean) => {
+          if (on === shown) return;
+          shown = on;
+          bar.classList.toggle("is-shown", on);
+          bar.inert = !on;
+        };
+        const update = () => {
+          frame = 0;
+          show(modal.open && header.getBoundingClientRect().bottom <= 0);
+        };
+        modal.addEventListener(
+          "scroll",
+          () => {
+            if (!frame) frame = requestAnimationFrame(update);
+          },
+          { passive: true, signal },
+        );
+        modal.addEventListener("modal-open", update, { signal });
+        signal.addEventListener("abort", () => {
+          cancelAnimationFrame(frame);
+          show(false);
+        });
+      });
+    return () => listening.abort();
   });
 
   /* Each sheet's particles run only while that sheet is open. */
@@ -668,6 +706,133 @@ const ANSWER =
       text-align: center;
     }
 
+    /* Bar: stuck to the top of the screen over the sheet (taking no room of
+       its own), hidden until the header has scrolled away, then sliding
+       down into place. */
+    .service-modal_bar {
+      --_bar: 4.5rem;
+      position: sticky;
+      top: calc(var(--sheet-top, 0rem) * -1);
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-7);
+      height: var(--_bar);
+      margin-bottom: calc(var(--_bar) * -1);
+      padding-inline: 3rem;
+      background-color: var(--background);
+      font-size: 0.875rem;
+      font-weight: var(--primary-medium);
+      line-height: var(--line-height-huge);
+      opacity: 0;
+      translate: 0 -100%;
+      visibility: hidden;
+      transition:
+        opacity 0.25s var(--open-ease),
+        translate 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+        visibility 0s linear 0.35s;
+
+      &.is-shown {
+        opacity: 1;
+        translate: 0 0;
+        visibility: visible;
+        transition:
+          opacity 0.25s var(--open-ease),
+          translate 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+          visibility 0s;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        translate: 0 0;
+      }
+
+      /* The Back button's own padding lines its chevron up with the
+         content's edge. */
+      @media (width < 64rem) {
+        --_bar: 4rem;
+        gap: var(--space-4);
+        padding-inline: calc(var(--_inset) - 0.5rem) var(--_inset);
+      }
+    }
+
+    .service-modal_bar-start,
+    .service-modal_bar-end {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .service-modal_bar-start {
+      gap: 4rem;
+
+      @media (width < 64rem) {
+        gap: var(--space-4);
+      }
+    }
+
+    .service-modal_bar-end {
+      flex: none;
+      gap: var(--space-4);
+    }
+
+    /* Fills with the light green of the service cards' expand button on
+       hover. */
+    .service-modal_back {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 2.5rem;
+      padding: 0 1rem 0 0.5rem;
+      background-color: transparent;
+      border: 0;
+      border-radius: 0.5rem;
+      color: var(--dark-750);
+      font: inherit;
+      cursor: pointer;
+      transition: background-color var(--hover-duration) var(--hover-ease);
+
+      & svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: var(--brand-500);
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: color-mix(in srgb, var(--brand-500) 20%, transparent);
+        }
+      }
+
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--text);
+        outline-offset: 0;
+      }
+    }
+
+    .service-modal_bar-title {
+      overflow: hidden;
+      font-size: 1rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      /* On a phone only a few letters would fit beside Back and the call. */
+      @media (width < 30rem) {
+        display: none;
+      }
+    }
+
+    .service-modal_bar-clock {
+      color: var(--text-2);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+
+      @media (width < 48rem) {
+        display: none;
+      }
+    }
+
     /* Header */
     .service-modal_header {
       display: grid;
@@ -699,7 +864,6 @@ const ANSWER =
       @media (width < 64rem) {
         gap: var(--space-4);
         padding-block: var(--space-8) var(--space-6);
-        padding-inline-end: 4.5rem;
         background-image: none;
       }
     }
@@ -927,11 +1091,6 @@ const ANSWER =
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
-    }
-
-    .service-modal_card-button {
-      width: 100%;
-      margin-top: auto;
     }
 
     /* Testimonial */

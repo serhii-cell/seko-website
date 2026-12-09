@@ -1,0 +1,210 @@
+---
+import Button from "@/components/Button.astro";
+
+interface Props {
+  /** The project's name, centred in the bar. */
+  title: string;
+  /** Where Back leads: the homepage's work section. */
+  backHref?: string;
+}
+
+const { title, backHref = "/#work" } = Astro.props;
+---
+
+{/* Fixed along the top of the screen, hidden until the dashed rule under
+    the case's title has scrolled past it; then it slides down: the way
+    back, the project's name and the call. Same as a service sheet's bar. */}
+<div class="case-bar dashed dashed-bottom theme-light" data-case-bar inert>
+  <div class="case-bar_inner">
+    <a class="case-bar_back" href={backHref}>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M11.667 15 6.667 10l5-5 1.167 1.167L9 10l3.834 3.833Z" />
+      </svg>
+      Back
+    </a>
+    <span class="case-bar_title">{title}</span>
+    <div class="case-bar_end">
+      <span class="case-bar_clock">
+        <time class="case-bar_time">8:31 AM</time>, Ukraine
+      </span>
+      <Button element="link" href="#contact" class="case-bar_cta" data-modal-open="book-call">
+        Book a Call
+      </Button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+
+  const kyiv = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Kyiv",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  onPage(() => {
+    const bar = document.querySelector<HTMLElement>("[data-case-bar]");
+    const rule = document.querySelector<HTMLElement>("[data-case-bar-after]");
+    if (!bar) return;
+
+    /* Shown once the rule is above the top of the screen. */
+    let shown = false;
+    const show = (on: boolean) => {
+      if (on === shown) return;
+      shown = on;
+      bar.classList.toggle("is-shown", on);
+      bar.inert = !on;
+    };
+    const observer = rule
+      ? new IntersectionObserver(([entry]) =>
+          show(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
+        )
+      : null;
+    if (rule) observer?.observe(rule);
+
+    /* The clock: Kyiv time, ticking on each minute. */
+    const times = bar.querySelectorAll<HTMLTimeElement>(".case-bar_time");
+    let timer = 0;
+    const tick = () => {
+      const now = new Date();
+      const text = kyiv.format(now).replace(/\s+/g, " ");
+      times.forEach((time) => {
+        time.textContent = text;
+        time.dateTime = now.toISOString();
+      });
+      timer = window.setTimeout(tick, 60000 - (now.getTime() % 60000) + 5);
+    };
+    tick();
+
+    return () => {
+      observer?.disconnect();
+      clearTimeout(timer);
+      show(false);
+    };
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    .case-bar {
+      --_bar: 4.5rem;
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 90;
+      height: var(--_bar);
+      background-color: var(--background);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: var(--primary-medium);
+      line-height: var(--line-height-huge);
+      opacity: 0;
+      translate: 0 -100%;
+      visibility: hidden;
+      transition:
+        opacity 0.25s var(--open-ease),
+        translate 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+        visibility 0s linear 0.35s;
+
+      &.is-shown {
+        opacity: 1;
+        translate: 0 0;
+        visibility: visible;
+        transition:
+          opacity 0.25s var(--open-ease),
+          translate 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+          visibility 0s;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        translate: 0 0;
+      }
+
+      @media (width < 64rem) {
+        --_bar: 4rem;
+      }
+    }
+
+    /* Lined up with the case's rails: Back's chevron just inside the left
+       one, the button against the right one. */
+    .case-bar_inner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      height: 100%;
+      width: min(100% - var(--site-margin) * 2, var(--max-width-frame));
+      margin-inline: auto;
+
+      @media (width < 48rem) {
+        width: calc(100% - var(--site-margin) * 2);
+      }
+    }
+
+    .case-bar_back {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 2.5rem;
+      margin-inline-start: -0.5rem;
+      padding: 0 1rem 0 0.5rem;
+      border-radius: 0.5rem;
+      color: var(--dark-750);
+      text-decoration: none;
+      transition: background-color var(--hover-duration) var(--hover-ease);
+
+      & svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: var(--brand-500);
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: color-mix(in srgb, var(--brand-500) 20%, transparent);
+        }
+      }
+
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--text);
+        outline-offset: 0;
+      }
+    }
+
+    /* Centred on the screen, whatever the sides hold. */
+    .case-bar_title {
+      position: absolute;
+      left: 50%;
+      translate: -50% 0;
+      max-width: 40%;
+      overflow: hidden;
+      font-size: 1rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      @media (width < 48rem) {
+        display: none;
+      }
+    }
+
+    .case-bar_end {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .case-bar_clock {
+      color: var(--text-2);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+
+      @media (width < 30rem) {
+        display: none;
+      }
+    }
+  }
+</style>

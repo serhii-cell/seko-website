@@ -1,0 +1,153 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"section"> {
+  /** Colors this section and everything inside it. */
+  theme?: "light" | "dark";
+  /** Fills the working area between the rails with the soft grey and its
+      diagonal hatching. */
+  hatched?: boolean;
+  /** Classes for the working area inside the rails. */
+  frameClass?: string;
+}
+
+const { theme = "light", hatched = false, frameClass, class: className, ...rest } = Astro.props;
+---
+
+{/* A case study's section: a dashed rule along its foot, the working area
+    (1736 wide at 1920) between dashed rails, and its content set in from
+    the rails by --case-inset (146 at 1920). Sizes inside can use --case-px,
+    one design pixel of the 1736 frame, so pictures keep the design's
+    proportions at every width. */}
+<section class:list={["case-section", "dashed", "dashed-bottom", `theme-${theme}`, className]} {...rest}>
+  <div class:list={["case-section_frame", "dashed", "dashed-inline", hatched && "case-section_frame--hatched hatched", frameClass]}>
+    <slot />
+  </div>
+</section>
+
+<script>
+  import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { hatchIn } from "@/utils/hatch-in.ts";
+  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+
+  /* The step of first-screen parts with none of their own, after the rest
+     (as in ScrollReveal). */
+  const LAST_STEP = 7;
+  const HATCH = "--_hatch-x,--_hatch-alpha";
+
+  /* Every hatched block marked `hatch-in` in a case (the hero band, the
+     logo box, the screenshot boxes, the outcome) slides its hatching in as
+     its top comes into view. One already on screen when the page opens
+     waits for its step of the first screen instead, and for the rules to
+     draw, as the text beside it does. */
+  onPage(() => {
+    if (document.documentElement.classList.contains("stacki-designer")) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    /* The blocks further down wait a frame before they set up: this script
+       runs before the journey's, and a trigger made before the journey's
+       pin works out its start without the pin's extra scroll, so every
+       block below it would slide its hatching in while still far off
+       screen. Made after the pin, they line up with it. */
+    let frame = 0;
+    let later: (() => void)[] = [];
+    const below: HTMLElement[] = [];
+    const stops = gsap.utils.toArray<HTMLElement>(".case-section .hatched.hatch-in").map((block) => {
+      if (!ScrollTrigger.isInViewport(block)) {
+        below.push(block);
+        return () => {};
+      }
+      if (!motion) return () => {};
+      gsap.set(block, { "--_hatch-alpha": 0 });
+      let stop = () => {};
+      let call: gsap.core.Tween | undefined;
+      const wait = onIntroStep(stepOf(block, LAST_STEP), () => {
+        call = gsap.delayedCall(LEAD, () => {
+          stop = hatchIn(block, { start: "top bottom" });
+        });
+      });
+      return () => {
+        wait();
+        call?.kill();
+        stop();
+        gsap.set(block, { clearProps: HATCH });
+      };
+    });
+    if (below.length > 0) {
+      frame = requestAnimationFrame(() => {
+        later = below.map((block) => hatchIn(block));
+      });
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      later.forEach((stop) => stop());
+      stops.forEach((stop) => stop());
+    };
+  });
+</script>
+
+<style is:global>
+  @layer components {
+    .case-section {
+      position: relative;
+      background-color: var(--background);
+      color: var(--text);
+      overflow-x: clip;
+    }
+
+    /* A light section meets a dark one below it edge to edge, with no rule
+       between them (as on the home page), also when the dark one is held
+       on screen inside its pin's spacer. */
+    .case-section.theme-light:is(
+        :has(+ .case-section.theme-dark),
+        :has(+ .pin-spacer > .case-section.theme-dark)
+      ) {
+      --_dash-bottom: 0rem;
+    }
+
+    .case-section_frame {
+      --case-px: calc(100cqw / 1736);
+      --case-inset: max(var(--site-gutter), 146 * var(--case-px));
+      position: relative;
+      width: min(100% - var(--site-margin) * 2, var(--max-width-frame));
+      margin-inline: auto;
+      container-type: inline-size;
+
+      @media (width < 48rem) {
+        width: calc(100% - var(--site-margin) * 2);
+      }
+    }
+
+    /* Its grey covers the section's foot rule, so it draws the rule again
+       along its own foot, where the section has one. */
+    .case-section_frame--hatched {
+      --_dash-bottom: inherit;
+      background-color: #f6f6f6;
+      --_hatch: 3%;
+
+      /* Its rails and foot are drawn again over what it holds, so pictures
+         that run up to its edges (the hero's pages) never cover them. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background-image: inherit;
+        background-size: inherit;
+        background-position: inherit;
+        background-repeat: inherit;
+      }
+    }
+
+    /* Content set in from the rails. */
+    .case-inner {
+      padding-inline: var(--case-inset);
+    }
+
+    /* Big steps' numbers ("01"): the H4 size at 40%. */
+    .case-number {
+      color: color-mix(in srgb, currentColor 40%, transparent);
+    }
+  }
+</style>

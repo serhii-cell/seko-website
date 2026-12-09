@@ -591,7 +591,19 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
             deck.style.setProperty("--_fit", String(scale));
             deck.style.setProperty("--_fit-cut", `${height * (1 - scale)}px`);
           }
-          section.style.setProperty("--_hold-gap", `${holdAt(title, deck).gap}px`);
+          const { gap } = holdAt(title, deck);
+          section.style.setProperty("--_hold-gap", `${gap}px`);
+          /* And its top edge sits right under the nav, so on a tall screen
+             no empty strip (without the rails or the hatching) opens
+             between the nav's line and the section. */
+          const container = title.closest<HTMLElement>(".services-main_container");
+          if (container) {
+            const lead =
+              title.getBoundingClientRect().top -
+              container.getBoundingClientRect().top -
+              parseFloat(getComputedStyle(container).paddingTop);
+            section.style.setProperty("--_hold-top", `${gap - lead}px`);
+          }
         };
         fit();
         ScrollTrigger.addEventListener("refreshInit", fit);
@@ -617,6 +629,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
           deck.style.removeProperty("--_fit");
           deck.style.removeProperty("--_fit-cut");
           section.style.removeProperty("--_hold-gap");
+          section.style.removeProperty("--_hold-top");
           section.style.removeProperty("--_hold-space");
           trigger.kill();
           arrival.kill();
@@ -654,8 +667,9 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       /* Closer together on short screens while held (set from the script). */
       gap: var(--_hold-space, var(--section-space-small));
       padding-block: var(--section-space-xlarge);
-      /* While held, the bottom edge sits on the screen's bottom (set from
-         the script). */
+      /* While held, the top edge sits right under the nav and the bottom
+         edge on the screen's bottom (set from the script). */
+      padding-top: max(var(--section-space-xlarge), var(--_hold-top, 0px));
       padding-bottom: var(--_hold-gap, var(--section-space-xlarge));
       & :is(.heading, .text) {
         margin: 0;

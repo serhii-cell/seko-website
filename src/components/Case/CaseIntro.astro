@@ -1,0 +1,147 @@
+---
+import CaseSection from "@/components/Case/CaseSection.astro";
+import Heading from "@/components/Typography/Heading.astro";
+
+interface Props {
+  /** The project's name, the page's title. */
+  title: string;
+  /** Facts under the rule: industry, services, period, year. */
+  facts: { label: string; value: string }[];
+  /** Where the close button leads. */
+  closeHref?: string;
+}
+
+const { title, facts, closeHref = "/#work" } = Astro.props;
+---
+
+{/* Comes in as the home page's first screen does (ScrollReveal): the rules
+    draw in, then the title, the close button, the facts and the hero band
+    below, one step after another (data-step, see src/utils/intro.ts). */}
+<CaseSection class="case-intro">
+  <div class="case-intro_inner case-inner">
+    <div class="case-intro_head">
+      <Heading tag="h1" class="case-intro_title" data-step="1">{title}</Heading>
+      <a class="case-intro_close" href={closeHref} aria-label="Close and go back to our work" data-step="2" data-fade>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6.4 18.6-1-1 5.6-5.6-5.6-5.6 1-1 5.6 5.6 5.6-5.6 1 1-5.6 5.6 5.6 5.6-1 1-5.6-5.6Z" />
+        </svg>
+      </a>
+    </div>
+    {/* The bar at the top of the screen shows once this rule is past. */}
+    <div class="case-intro_rule dashed dashed-top" data-case-bar-after aria-hidden="true" />
+    <dl class="case-intro_facts" data-step="3">
+      {facts.map((fact) => (
+        <div class="case-intro_fact">
+          <dt class="text-style-label color-faded">{fact.label}</dt>
+          <dd class="case-intro_value" data-lines>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</CaseSection>
+
+<style is:global>
+  @layer components {
+    /* The page keeps room at its top for the site's nav, which case pages
+       don't show: the section reaches up into that room, so its rails run
+       from the very top of the page, and keeps the same space above its
+       content. */
+    .case-intro {
+      margin-top: calc(var(--nav-height) * -1);
+
+      & > .case-section_frame {
+        padding-top: var(--nav-height);
+      }
+    }
+
+    .case-intro_inner {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-9);
+      padding-block: var(--section-space-medium) calc(var(--section-space-small) * 1.5);
+    }
+
+    .case-intro_head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-9);
+    }
+
+    .case-intro_title {
+      margin-block: 0;
+    }
+
+    .case-intro_close {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: var(--radius-card);
+      background-color: color-mix(in srgb, var(--brand-500) 20%, transparent);
+      color: var(--brand-500);
+      transition:
+        background-color var(--hover-duration) var(--hover-ease),
+        color var(--hover-duration) var(--hover-ease);
+
+      & svg {
+        width: 1.5rem;
+        height: 1.5rem;
+        fill: currentColor;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--brand-500);
+          color: var(--brand-text);
+        }
+      }
+
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--text);
+        outline-offset: var(--focus-offset);
+      }
+    }
+
+    .case-intro_rule {
+      height: var(--border-width);
+    }
+
+    /* Spread across the width, the last against the right edge. */
+    .case-intro_facts {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-4) var(--space-7);
+      margin: 0;
+
+      @media (width < 48rem) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .case-intro_fact {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+
+      & dt,
+      & dd {
+        margin: 0;
+      }
+
+      /* Whole line boxes, as in the design, not trimmed to the letters. */
+      & dt {
+        --_trim-top: 0.5lh;
+        --_trim-bottom: 0.5lh;
+      }
+    }
+
+    .case-intro_value {
+      color: color-mix(in srgb, currentColor 80%, transparent);
+      font-size: var(--text-main);
+      line-height: var(--line-height-huge);
+    }
+  }
+</style>

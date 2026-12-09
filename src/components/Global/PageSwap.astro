@@ -1,0 +1,440 @@
+---
+/*
+ * The quick transition between pages of the site, after Osmo's Pixelated
+ * Wave Page Transition, in the site's black. A link to another page covers
+ * the screen with large square tiles that switch on in a wave from left to
+ * right, the front of it scattered with half-lit tiles; once it is covered
+ * the browser goes to the new page, which opens under the same solid tiles
+ * and clears them in a second wave, also left to right, as its first screen
+ * starts to appear.
+ *
+ * The first-load loader (PageTransition) takes the first open of the site
+ * and reloads; its inline script decides which of the two a page gets and
+ * puts `page-swap` on <html> for this one.
+ */
+---
+
+<div class="page-swap_wrap" aria-hidden="true">
+  <div class="page-swap_grid"></div>
+</div>
+
+<!-- Inline and straight after the wrap, so a page arriving from another
+     page of the site is covered before it is first painted (the wrap's CSS
+     makes it solid at once), and its wave starts as early as it can. -->
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    if (root.classList.contains("stacki-designer")) return;
+    const wrap = document.querySelector(".page-swap_wrap");
+    const holder = wrap?.querySelector(".page-swap_grid");
+    if (!holder) {
+      root.classList.remove("page-swap");
+      return;
+    }
+    /* The script is running, so the wrap's own CSS fallback (for a page
+       where it never ran) stands down: from here the cover is lifted by
+       the wave, or by the timers below. */
+    wrap.classList.add("is-live");
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+    /* ---------- the look ---------- */
+    /* Square tiles, about this wide in CSS px: twelve across a laptop
+       screen, never more than twelve on a big one, six on a phone. The
+       half-lit steps a tile takes on its way are in the keyframes below. */
+    const TILE = 120;
+    const MIN_COLS = 6;
+    const MAX_COLS = 12;
+
+    /* ---------- timing, in ms ---------- */
+    const OUT = 480;
+    const IN = 560;
+    /* Longest a tile takes through its half-lit steps; each tile takes a
+       random share of it, some none at all. */
+    const STEP = 100;
+    /* Random spread of a tile's start around its column's. */
+    const JITTER = 110;
+    /* The new page waits for its parts and fonts at most this long. */
+    const READY_CAP = 500;
+    /* The full cover shows at least this long before it clears, so the
+       hand-off from the last page reads as one piece. */
+    const HOLD = 60;
+    /* Should the page somehow never get to its wave (its start was held up
+       for this long), the wave starts anyway. */
+    const LATE = 3000;
+    /* Once a wave has started, the longest past its own length it may take
+       to report that it has finished before it is taken as done. */
+    const SLACK = 1500;
+    /* If the next page hasn't taken over by then (the navigation was
+       stopped, or the link turned out to be a download), this one comes
+       back. */
+    const STUCK = 6000;
+
+    /* ---------- the grid ---------- */
+    /* One div per tile, in the page's black, set on whole pixels so
+       neighbouring tiles meet without a seam. Rebuilt when the window
+       changes size. */
+    let grid = null;
+    const size = () => [root.clientWidth || innerWidth, innerHeight];
+    const build = () => {
+      const [width, height] = size();
+      const cols = Math.max(
+        MIN_COLS,
+        Math.min(MAX_COLS, Math.round(width / TILE)),
+      );
+      const tile = Math.ceil(width / cols);
+      const rows = Math.ceil(height / tile);
+      holder.style.setProperty("--cols", cols);
+      holder.style.setProperty("--tile", `${tile}px`);
+      const tiles = [];
+      for (let i = 0; i < cols * rows; i++) {
+        const element = document.createElement("div");
+        element.className = "page-swap_tile";
+        tiles.push(element);
+      }
+      holder.replaceChildren(...tiles);
+      grid = { width, height, cols, rows, tiles };
+      return grid;
+    };
+    const current = () => {
+      const [width, height] = size();
+      return grid && grid.width === width && grid.height === height
+        ? grid
+        : build();
+    };
+
+    /* ---------- a wave ---------- */
+    /* Each tile walks its steps as a CSS animation, so once a wave has
+       started it plays on the compositor, smooth even while the arriving
+       page's scripts keep the main thread busy. The script only says when
+       each tile starts and how long its half-lit steps last: its column
+       sets the wave's place across the screen, a random jitter scatters
+       its edge. Every tile is done by `duration`. */
+    let wave = 0;
+    let guard = 0;
+    let ending = null;
+    const settle = () => {
+      clearTimeout(guard);
+      if (ending) holder.removeEventListener("animationend", ending);
+      ending = null;
+    };
+    const play = (g, mode, duration, done) => {
+      settle();
+      const id = ++wave;
+      const spread = duration - JITTER - STEP;
+      let last = g.tiles[0];
+      let lastEnd = -1;
+      for (let row = 0, i = 0; row < g.rows; row++) {
+        for (let col = 0; col < g.cols; col++, i++) {
+          const x = col / Math.max(1, g.cols - 1);
+          /* Eased a little at both ends, so the wave sets off and arrives
+             softly. */
+          const along = x * x * (3 - 2 * x) * 0.35 + x * 0.65;
+          const start = Math.round(along * spread + Math.random() * JITTER);
+          const steps =
+            Math.random() < 0.2
+              ? 0
+              : Math.round((0.4 + Math.random() * 0.6) * STEP);
+          const tile = g.tiles[i];
+          tile.style.setProperty("--start", `${start}ms`);
+          tile.style.setProperty("--steps", `${steps}ms`);
+          if (start + steps >= lastEnd) {
+            lastEnd = start + steps;
+            last = tile;
+          }
+        }
+      }
+      /* Switching between the two waves swaps the keyframes, which starts
+         the tiles afresh; the same wave again needs the old one let go
+         first. */
+      if (holder.classList.contains(mode)) {
+        holder.classList.remove(mode);
+        void holder.offsetWidth;
+      }
+      holder.classList.remove("is-covering", "is-clearing");
+      holder.classList.add(mode);
+      /* Done when the last tile to finish has. Should that never be
+         reported (a tab in the background), it is taken as done a moment
+         after it should have been, unless the tile is still on its way:
+         a busy page can hold up a wave's first frame, never its own pace. */
+      const finish = () => {
+        if (id !== wave) return;
+        settle();
+        done();
+      };
+      let checks = 0;
+      const check = () => {
+        if (id !== wave) return;
+        const going = last
+          .getAnimations?.()
+          .some((animation) => animation.playState === "running");
+        if (going && checks++ < 4) guard = setTimeout(check, 500);
+        else finish();
+      };
+      ending = (event) => event.target === last && finish();
+      holder.addEventListener("animationend", ending);
+      guard = setTimeout(check, duration + SLACK);
+    };
+
+    /* What each tile shows right now, kept as where the next wave starts
+       from, so turning back halfway never drops a lit tile. All read
+       first, then all written, so the page is measured once. */
+    const freeze = (g) => {
+      const shown = g.tiles.map((tile) => getComputedStyle(tile).opacity);
+      g.tiles.forEach((tile, i) => tile.style.setProperty("--from", shown[i]));
+    };
+
+    const hide = () => {
+      wave++;
+      settle();
+      wrap.classList.remove("is-on", "is-blocking");
+      holder.classList.remove("is-covering", "is-clearing");
+      root.classList.remove("page-swap");
+      grid?.tiles.forEach((tile) => tile.style.removeProperty("--from"));
+    };
+
+    /* ---------- in: the tiles clear, left to right ---------- */
+    /* The tiles start solid in the same frame the wrap's CSS cover stands
+       down, so the hand-over from it doesn't show. */
+    const reveal = () => {
+      const g = current();
+      play(g, "is-clearing", IN, hide);
+      wrap.classList.add("is-on");
+      /* Coming back to a page that was left: it takes clicks again. */
+      wrap.classList.remove("is-blocking");
+    };
+
+    /* The page's first screen starts to appear (src/utils/intro.ts). Its
+       text and blocks then wait for the rules to draw (`LEAD` there, 0.7 s),
+       longer than the whole wave, so it is sent as soon as the page is
+       ready, just before the tiles start to clear: the first screen comes
+       in as they go. The attribute tells parts that only start waiting
+       later that the moment has passed. */
+    const content = () => {
+      if (root.hasAttribute("data-intro-ready")) return;
+      root.setAttribute("data-intro-ready", "");
+      document.dispatchEvent(new Event("page-intro:content"));
+    };
+
+    if (root.classList.contains("page-swap")) {
+      const begun = performance.now();
+      const parsed = new Promise((resolve) =>
+        document.readyState === "loading"
+          ? document.addEventListener("DOMContentLoaded", resolve, {
+              once: true,
+            })
+          : resolve(),
+      );
+      const fonts = document.fonts?.ready ?? Promise.resolve();
+      const cap = new Promise((resolve) => setTimeout(resolve, READY_CAP));
+      let started = false;
+      const go = () => {
+        if (started || !root.classList.contains("page-swap")) return;
+        started = true;
+        content();
+        try {
+          reveal();
+        } catch {
+          hide();
+        }
+      };
+      Promise.race([Promise.all([parsed, fonts]), cap]).then(() => {
+        content();
+        setTimeout(go, Math.max(0, HOLD - (performance.now() - begun)));
+      });
+      /* Never leave the page covered: should the wave not have started by
+         now, it starts. Once it has, its own guard sees it through. */
+      setTimeout(go, LATE);
+    }
+
+    /* ---------- out: the tiles cover the page, then it goes ---------- */
+    const target = (event) => {
+      const link = event.target?.closest?.("a[href]");
+      if (!(link instanceof HTMLAnchorElement)) return null;
+      if (link.target && link.target !== "_self") return null;
+      if (link.hasAttribute("download")) return null;
+      if (link.hasAttribute("data-modal-open")) return null;
+      if (link.closest("[data-no-swap]")) return null;
+      if (link.origin !== location.origin) return null;
+      if (!/^https?:$/.test(link.protocol)) return null;
+      /* A part of this same page: SmoothScroll glides there. */
+      if (
+        link.pathname === location.pathname &&
+        link.search === location.search &&
+        link.hash
+      )
+        return null;
+      return link;
+    };
+
+    /* The next page starts loading as the pointer reaches its link. */
+    const fetched = new Set();
+    const prefetch = (event) => {
+      const link = target(event);
+      if (!link) return;
+      const url = link.href.split("#")[0];
+      if (fetched.has(url) || url === location.href.split("#")[0]) return;
+      fetched.add(url);
+      const hint = document.createElement("link");
+      hint.rel = "prefetch";
+      hint.href = url;
+      document.head.append(hint);
+    };
+    document.addEventListener("pointerover", prefetch, { passive: true });
+    document.addEventListener("focusin", prefetch);
+
+    let leaving = false;
+    let stuck = 0;
+    const comeBack = () => {
+      clearTimeout(stuck);
+      leaving = false;
+      if (wrap.classList.contains("is-on") && !still.matches) reveal();
+      else hide();
+    };
+
+    /* Last on the way up, so the page's own handlers (SmoothScroll's
+       glide, a modal) have had their say. */
+    addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      const link = target(event);
+      if (!link || still.matches) return;
+      event.preventDefault();
+      if (leaving) return;
+      leaving = true;
+      const href = link.href;
+      const g = current();
+      /* Clicked away while this page was still clearing in: its first
+         screen is let go, and the cover is taken over from where the tiles
+         are, so none of them blinks off first. Before its tiles have
+         started to clear, the page is still wholly covered: it goes at
+         once. */
+      const go = () => {
+        location.href = href;
+        clearTimeout(stuck);
+        stuck = setTimeout(comeBack, STUCK);
+      };
+      const covered =
+        root.classList.contains("page-swap") &&
+        !wrap.classList.contains("is-on");
+      if (covered)
+        g.tiles.forEach((tile) => tile.style.setProperty("--from", 1));
+      else if (wrap.classList.contains("is-on")) freeze(g);
+      if (root.classList.contains("page-swap")) {
+        content();
+        root.classList.remove("page-swap");
+      }
+      play(g, "is-covering", OUT, go);
+      wrap.classList.add("is-on", "is-blocking");
+      if (covered) {
+        settle();
+        go();
+      }
+    });
+
+    /* The navigation failed or was stopped. */
+    window.navigation?.addEventListener?.("navigateerror", () => {
+      if (leaving) comeBack();
+    });
+    addEventListener("pagehide", () => clearTimeout(stuck));
+    /* Back to a page that was left covered (kept whole in the browser's
+       back-forward cache): its tiles clear the same way. */
+    addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      leaving = false;
+      comeBack();
+    });
+  })();
+</script>
+
+<style is:global>
+  @layer components {
+    .page-swap_wrap {
+      display: none;
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      /* Above the nav (100), the first-load loader (101) and the cursor's
+         label (150). */
+      z-index: 200;
+      pointer-events: none;
+      /* Arriving from another page of the site: solid black from the very
+         start, the same as the tiles' first frame. */
+      html.page-swap & {
+        display: block;
+        &:not(.is-on) {
+          background-color: var(--dark-900);
+        }
+        /* Should the script above never run, the page still shows: the
+           cover lifts on its own after a few seconds. */
+        &:not(.is-live) {
+          animation: page-swap-lift 0.2s 4s both;
+        }
+      }
+      &.is-on {
+        display: block;
+      }
+      /* Leaving: nothing under the tiles takes a click any more. */
+      &.is-blocking {
+        pointer-events: auto;
+      }
+    }
+
+    .page-swap_grid {
+      display: grid;
+      grid-template-columns: repeat(var(--cols, 12), var(--tile, 120px));
+      grid-auto-rows: var(--tile, 120px);
+    }
+
+    /* A tile holds each step of its keyframes until the next (the timing
+       applies to every stretch between keyframes), so the moving edge looks
+       pixelated, not faded. Before its turn it shows where it started: off,
+       or wherever the last wave left it (`--from`); after, it stays put. */
+    .page-swap_tile {
+      background-color: var(--dark-900);
+      opacity: var(--from, 0);
+      animation-duration: var(--steps, 0ms);
+      animation-timing-function: steps(1, end);
+      animation-delay: var(--start, 0ms);
+      animation-fill-mode: forwards;
+      .is-covering > & {
+        animation-name: page-swap-cover;
+      }
+      .is-clearing > & {
+        opacity: 1;
+        animation-name: page-swap-clear;
+      }
+    }
+
+    @keyframes page-swap-cover {
+      0% {
+        opacity: max(var(--from, 0), 0.3);
+      }
+      50% {
+        opacity: max(var(--from, 0), 0.6);
+      }
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes page-swap-clear {
+      0% {
+        opacity: 0.6;
+      }
+      50% {
+        opacity: 0.3;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes page-swap-lift {
+      to {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+  }
+</style>

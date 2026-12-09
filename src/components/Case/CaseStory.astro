@@ -1,0 +1,160 @@
+---
+import CaseSection from "@/components/Case/CaseSection.astro";
+import CaseShot, { type ShotLayer } from "@/components/Case/CaseShot.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Paragraph from "@/components/Typography/Paragraph.astro";
+
+type Item = {
+  title: string;
+  text: string;
+  /** Where the screenshots sit: beside the text, either side, or across
+      the whole width under it. */
+  layout: "shot-left" | "shot-right" | "wide";
+  shot: { size: [number, number]; mobileRatio?: number; layers: ShotLayer[] };
+};
+
+interface Props {
+  /** A centred heading over the points. */
+  intro?: { label?: string; heading: string; text?: string };
+  items: Item[];
+  /** The first point's number, so a story can carry on another's count. */
+  start?: number;
+}
+
+const { intro, items, start = 1 } = Astro.props;
+const number = (index: number) => String(start + index).padStart(2, "0");
+---
+
+<CaseSection class="case-story">
+  <div class="case-story_inner case-inner">
+    {intro && (
+      <div class="case-story_intro">
+        <div class="case-story_heading">
+          {intro.label && <Paragraph variant="label" class="color-faded">{intro.label}</Paragraph>}
+          <Heading tag="h2">{intro.heading}</Heading>
+        </div>
+        {intro.text && <Paragraph variant="main" class="case-story_lead color-faded">{intro.text}</Paragraph>}
+      </div>
+    )}
+    <div class="case-story_items">
+      {items.map((item, index) => (
+        <article class:list={["case-story_item", `is-${item.layout}`]}>
+          <div class="case-story_text">
+            <p class="case-number text-style-h4" aria-hidden="true" data-lines>{number(index)}</p>
+            <Heading tag={intro ? "h3" : "h2"} variant="h3" class="case-story_title">
+              {item.title}
+            </Heading>
+            <Paragraph variant="main" class="case-story_body color-faded">{item.text}</Paragraph>
+          </div>
+          <CaseShot class="case-story_shot" {...item.shot} />
+        </article>
+      ))}
+    </div>
+  </div>
+</CaseSection>
+
+<style is:global>
+  @layer components {
+    .case-story_inner {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-space-medium);
+      padding-block: var(--section-space-xlarge);
+    }
+
+    .case-story_intro {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-9);
+      max-width: 53.75rem;
+      margin-inline: auto;
+      text-align: center;
+
+      & :is(.heading, .text) {
+        margin-block: 0;
+      }
+    }
+
+    .case-story_heading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-4);
+
+      /* Its letters are split for the wave and set a touch wider than the
+         plain text, so on a borderline width the last word can drop to a
+         line of its own; keep at least two words on the last line. */
+      & .heading {
+        text-wrap: pretty;
+      }
+    }
+
+    .case-story_lead {
+      max-width: 41rem;
+    }
+
+    .case-story_items {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-space-xlarge);
+    }
+
+    /* Beside each other: the box 860, the text 422, 162 between, the text
+       centred against the box (at 1920). */
+    .case-story_item {
+      display: grid;
+      grid-template-columns: minmax(0, 860fr) minmax(0, 422fr);
+      grid-template-areas: "shot text";
+      align-items: center;
+      column-gap: calc(162 * var(--case-px));
+      row-gap: var(--space-8);
+
+      &.is-shot-right {
+        grid-template-columns: minmax(0, 422fr) minmax(0, 860fr);
+        grid-template-areas: "text shot";
+      }
+
+      /* Across the width: the text centred above the box, 80 over it. */
+      &.is-wide {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "text" "shot";
+        row-gap: var(--section-space-small);
+
+        & .case-story_text {
+          align-items: center;
+          max-width: 53.75rem;
+          margin-inline: auto;
+          text-align: center;
+        }
+      }
+
+      @media (width < 64rem) {
+        &,
+        &.is-shot-right {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "text" "shot";
+        }
+      }
+    }
+
+    .case-story_text {
+      grid-area: text;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-9);
+
+      & > * {
+        margin-block: 0;
+      }
+
+      @media (width < 64rem) {
+        gap: var(--space-5);
+      }
+    }
+
+    .case-story_shot {
+      grid-area: shot;
+    }
+  }
+</style>

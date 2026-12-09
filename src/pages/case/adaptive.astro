@@ -1,0 +1,223 @@
+---
+import Layout from "@/layouts/BaseLayout.astro";
+import CaseBar from "@/components/Case/CaseBar.astro";
+import CaseIntro from "@/components/Case/CaseIntro.astro";
+import CaseHero from "@/components/Case/CaseHero.astro";
+import CaseAbout from "@/components/Case/CaseAbout.astro";
+import CaseJourney from "@/components/Case/CaseJourney.astro";
+import CaseStory from "@/components/Case/CaseStory.astro";
+import CaseCta from "@/components/Case/CaseCta.astro";
+import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import logo from "@/assets/case/adaptive/logo.svg?raw";
+import heroHome from "@/assets/case/adaptive/hero-home.webp";
+import heroAnalytics from "@/assets/case/adaptive/hero-analytics.webp";
+import stepMap from "@/assets/case/adaptive/step-1.webp";
+import stepStructure from "@/assets/case/adaptive/step-2-structure.webp";
+import stepNavigation from "@/assets/case/adaptive/step-3.webp";
+import phaseData from "@/assets/case/adaptive/phase-data.webp";
+import phaseDigital from "@/assets/case/adaptive/phase-digital.webp";
+import phaseActivation from "@/assets/case/adaptive/phase-activation.webp";
+import metrics from "@/assets/case/adaptive/metrics-tall.webp";
+import serviceOverview from "@/assets/case/adaptive/service-overview-tall.webp";
+import servicePage from "@/assets/case/adaptive/service-page-tall.webp";
+import programs from "@/assets/case/adaptive/programs-tall.webp";
+import training from "@/assets/case/adaptive/training-tall.webp";
+import designSystem from "@/assets/case/adaptive/design-system.webp";
+
+const TITLE = "Adaptive & Co";
+/* The boxes the screenshots sit in, kept to these shapes on every screen
+   so the design's framing holds. */
+const BOX: [number, number] = [860, 500];
+const WIDE: [number, number] = [1442, 753];
+---
+
+<Layout
+  theme="light"
+  nav={false}
+  reveal
+  title={`${TITLE} case study`}
+  description="How Seko redesigned Adaptive & Co's website: a clear information architecture, a navigation for dozens of services, a new visual language and a Webflow build the team runs on its own."
+  type="article"
+>
+  <CaseBar title={TITLE} />
+
+  <CaseIntro
+    title={TITLE}
+    facts={[
+      { label: "Industry", value: "Data consultancy" },
+      { label: "Services", value: "Strategy, UX/UI, Webflow" },
+      { label: "Period", value: "X weeks" },
+      { label: "Year", value: "2026" },
+    ]}
+  />
+
+  <CaseHero
+    shots={[
+      { src: heroHome, alt: "The new Adaptive & Co homepage: “The experts in data-driven growth” with client numbers and logos" },
+      { src: heroAnalytics, alt: "The Google Analytics Experts service page of the new site" },
+    ]}
+  />
+
+  <CaseAbout
+    logo={logo}
+    name={TITLE}
+    text="Adaptive & Co is a data-intelligence consultancy: a senior team of strategists, analysts, engineers and performance marketers who help brands collect trustworthy data and turn it into growth. Their old website no longer reflected that. It looked dated, its structure had grown page by page, and dozens of services were scattered across menus that were hard to follow. We redesigned the site from the ground up. We rebuilt the information architecture around three clear stages of the client’s work, created a new visual language and a component library, designed every key page for desktop and tablet, and built the result in Webflow with a CMS the team can manage on their own."
+  />
+
+  <CaseJourney
+    steps={[
+      {
+        title: "An outdated website for a modern consultancy",
+        text: "Adaptive & Co had grown into a full data and marketing partner, but its website still showed an earlier version of the company. Pages had been added one by one, the visual style felt dated, and visitors had to work hard to understand what the company offered. The work started by mapping every existing page to see the whole picture.",
+        image: stepMap,
+        alt: "A map of every page on the old Adaptive & Co website",
+      },
+      {
+        title: "Structure first, visuals second",
+        text: "Before designing a single screen, the information architecture was rebuilt. Dozens of services were grouped into clear categories, supporting content found its own place, and every page got a clear role. Working through the navigation logic first made every later design decision faster and more confident.",
+        image: stepStructure,
+        alt: "The new information architecture: services grouped into categories",
+      },
+      {
+        title: "A navigation that holds dozens of services",
+        text: "With so many services, the header had to do a lot of work without feeling heavy. Every branch of the menu was wireframed, testing how people move from a broad category to a specific service or platform in two or three clicks.",
+        image: stepNavigation,
+        alt: "Nine wireframes of the header’s menu, one for each branch",
+      },
+    ]}
+  />
+
+  <CaseStory
+    intro={{
+      label: "Design direction",
+      heading: "A website should explain the business before it tries to sell it",
+      text: "Adaptive & Co offers a wide range of services across data, technology and marketing. The new site arranges them into one story a visitor can follow in minutes.",
+    }}
+    items={[
+      {
+        title: "Complexity becomes clear when it follows a simple path",
+        text: "Instead of listing every service at once, the site introduces the company’s work as three phases: Data Foundations, Digital Intelligence, and Activation & Optimization. Each phase has its own colour and its own landing page, so visitors first understand the journey and then go deeper into the part that matches their problem.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 80,
+              width: 700,
+              gap: 12.5,
+              images: [
+                { src: phaseData, alt: "The Data Foundations landing page, in green" },
+                { src: phaseDigital, alt: "The Digital Intelligence landing page, in teal" },
+                { src: phaseActivation, alt: "The Activation & Optimization landing page, in purple" },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "Trust is earned with proof, not promises",
+        text: "Data consultancies are judged on results, so the homepage leads with them. Key numbers, client logos, partner certifications and testimonials appear early and repeat across the site. A dark, focused metrics section breaks the rhythm of the page and makes the most important figures impossible to miss.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: -501,
+              width: 700,
+              from: "start",
+              images: [{ src: metrics, alt: "The homepage’s dark “The metrics that matter” section: 26%, 17.5% and 94%" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "Every service deserves a page that answers real questions",
+        text: "Individual service pages follow one template: what the service is, why it matters, what is included, how the work is delivered and what the client gets at the end. Every service names its deliverables, so a marketing lead knows exactly what they are buying before the first call.",
+        layout: "wide",
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: 146,
+              top: -251,
+              width: 845,
+              from: "start",
+              images: [{ src: serviceOverview, alt: "The services overview, grouped by phase and category" }],
+            },
+            {
+              left: 1015,
+              top: -251,
+              width: 845,
+              from: "start",
+              images: [{ src: servicePage, alt: "A service page built on the shared template" }],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseCta />
+
+  <CaseStory
+    start={4}
+    items={[
+      {
+        title: "Flexible partnerships need a place of their own",
+        text: "Many clients need an ongoing partner rather than a one-off project. The Fractional Team pages explain how a senior data or marketing team works as an extension of the client’s own, with clear roles, a predictable delivery rhythm and packages that grow from essential support to a full growth program.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 0,
+              width: 700,
+              from: "start",
+              images: [{ src: programs, alt: "The Fractional Team packages: Essential, Progressive and Progressive+" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "Teaching is part of the service, not an extra",
+        text: "Adaptive & Co also trains in-house teams. The training hub presents programs by platform and level, explains how the courses are run and shows what a team will be able to do afterwards. Free tools such as the Measurement Grader let visitors check their own setup before they ever speak to sales.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 0,
+              width: 700,
+              from: "start",
+              images: [{ src: training, alt: "The training hub’s programs by platform: Analytics & Measurement, Analysis & Insights" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "A design system keeps a growing website consistent",
+        text: "Behind the pages sits a library of reusable components: headers, cards, reviews, CTA sections and forms, each designed for desktop and tablet. In Webflow, repeating content such as articles, testimonials, team members and training programs runs through the CMS, so the team can publish and update without a designer or developer.",
+        layout: "wide",
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: -169,
+              top: 56,
+              width: 1780,
+              images: [{ src: designSystem, alt: "The component library: headers, footers, buttons, CTA sections, cards and reviews" }],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseOutcome
+    text="Adaptive & Co launched its new website in about eleven weeks, from strategy to QA. It now has a clear information architecture, a navigation system that holds the full range of services, a refreshed visual identity, templates for service, training, team and article pages, and a Webflow build with a CMS the team manages on its own. The site finally presents the company as what it has become: a senior data-intelligence partner for global brands."
+  />
+</Layout>

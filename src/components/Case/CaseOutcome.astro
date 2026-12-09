@@ -1,0 +1,75 @@
+---
+import CaseSection from "@/components/Case/CaseSection.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Paragraph from "@/components/Typography/Paragraph.astro";
+
+interface Props {
+  heading?: string;
+  /** What the project came to. */
+  text: string;
+  /** The client's words; a placeholder until there is one. */
+  quote?: string;
+  quoteLabel?: string;
+}
+
+const {
+  heading = "Outcome",
+  text,
+  quote = "Client quote to be added.",
+  quoteLabel = "Client perspective",
+} = Astro.props;
+---
+
+{/* What came of it and what the client says, on hatched dark, split by a
+    dashed rule. Unlike the rest of the case, set 48 inside the rails. */}
+<CaseSection theme="dark" class="case-outcome" hatched frameClass="hatch-in">
+  <div class="case-outcome_row case-outcome_row--first dashed dashed-bottom">
+    <Heading tag="h2" class="case-outcome_heading">{heading}</Heading>
+    <Paragraph variant="main" class="case-outcome_text color-faded">{text}</Paragraph>
+  </div>
+  <div class="case-outcome_row">
+    <Paragraph variant="label" class="color-faded">{quoteLabel}</Paragraph>
+    <blockquote class="case-outcome_quote">
+      <Paragraph variant="h3" data-lines>{quote}</Paragraph>
+    </blockquote>
+  </div>
+</CaseSection>
+
+<style is:global>
+  @layer components {
+    .case-outcome .case-section_frame--hatched {
+      background-color: transparent;
+    }
+
+    /* Left column 519, the rest from 728 (at 1920). */
+    .case-outcome_row {
+      display: grid;
+      grid-template-columns: minmax(0, 519fr) minmax(0, 1071fr);
+      column-gap: calc(161 * var(--case-px));
+      row-gap: var(--space-5);
+      align-items: start;
+      padding: var(--section-space-small) var(--space-7) var(--section-space-medium);
+
+      & :is(.heading, .text) {
+        margin-block: 0;
+      }
+
+      @media (width < 64rem) {
+        grid-template-columns: minmax(0, 1fr);
+        padding-inline: var(--site-gutter);
+      }
+    }
+
+    .case-outcome_row--first {
+      padding-block: var(--section-space-medium) var(--section-space-small);
+    }
+
+    .case-outcome_text {
+      max-width: 44.5625rem;
+    }
+
+    .case-outcome_quote {
+      margin: 0;
+    }
+  }
+</style>

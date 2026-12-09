@@ -1,0 +1,146 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+export type ShotImage = { src: ImageMetadata; alt: string };
+/** Screenshots laid side by side, placed in the box's design pixels. */
+export type ShotLayer = {
+  left: number;
+  top: number;
+  width: number;
+  /** Space between the screenshots of this layer. */
+  gap?: number;
+  /** Where `top` holds: "middle" (the default) when the box is in the
+      middle of the screen, or "start" as the box comes in at the bottom,
+      the screenshot only rising from there. "start" suits a screenshot
+      much taller than its box, placed high so it has room to rise. */
+  from?: "middle" | "start";
+  images: ShotImage[];
+};
+
+interface Props {
+  /** The box's size in the design, in px: its shape, and the units the
+      layers are placed in. */
+  size: [number, number];
+  /** Width over height below 48rem, where the box would otherwise get too
+      flat. */
+  mobileRatio?: number;
+  layers: ShotLayer[];
+  class?: string;
+}
+
+const { size, mobileRatio, layers, class: className } = Astro.props;
+const [W, H] = size;
+/* Design px to the box's own width. */
+const cq = (px: number) => `${((px / W) * 100).toFixed(4)}cqw`;
+/* The box is about this share of a 1920 screen. */
+const share = W / 1920;
+---
+
+{/* The hatched grey box a case's screenshots sit in, edged with dashed
+    lines just outside it. The screenshots are cut off by an inner window
+    the box's size. Each layer moves up a
+    little as the page scrolls, all at the same speed (case-parallax.ts).
+    The box fades in as it comes into view (ScrollReveal's data-fade) and
+    its hatching slides in (CaseSection); the layers are left to the
+    parallax. */}
+<div
+  class:list={["case-shot", "hatched", "hatch-in", "dashed", "dashed-block", "dashed-inline", className]}
+  data-fade
+  style={`--_ratio: ${W} / ${H};${mobileRatio ? ` --_mobile-ratio: ${mobileRatio};` : ""}`}
+>
+  <div class="case-shot_window">
+  {layers.map((layer) => {
+    const each = (layer.width - (layer.gap ?? 0) * (layer.images.length - 1)) / layer.images.length;
+    return (
+      <div
+        class="case-shot_layer"
+        style={`left: ${cq(layer.left)}; top: ${cq(layer.top)}; width: ${cq(layer.width)}; gap: ${cq(layer.gap ?? 0)};`}
+        data-case-parallax={layer.from ?? "middle"}
+      >
+        {layer.images.map((image) => (
+          <Image
+            class="case-shot_image"
+            src={image.src}
+            alt={image.alt}
+            widths={[Math.round(each), Math.round(each * 2)].map((w) => Math.min(w, image.src.width))}
+            sizes={`(width < 48rem) ${Math.round((each / W) * 92)}vw, ${Math.round((each / W) * share * 100)}vw`}
+            loading="lazy"
+            decoding="async"
+          />
+        ))}
+      </div>
+    );
+  })}
+  </div>
+</div>
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { shotParallax } from "@/utils/case-parallax.ts";
+
+  onPage(() => shotParallax());
+</script>
+
+<style is:global>
+  @layer components {
+    .case-shot {
+      position: relative;
+      aspect-ratio: var(--_ratio);
+      background-color: #f6f6f6;
+      /* Its dashes are drawn outside it (below), not on it. */
+      background-image: none;
+      container-type: inline-size;
+      --_hatch: 3%;
+
+      @media (width < 48rem) {
+        aspect-ratio: var(--_mobile-ratio, var(--_ratio));
+      }
+
+      /* Its dashed edges, one line just outside each side. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: calc(var(--border-width) * -1);
+        z-index: 1;
+        pointer-events: none;
+        background-image: var(--_dash-h), var(--_dash-h), var(--_dash-v), var(--_dash-v);
+        background-position:
+          left top,
+          left bottom,
+          left top,
+          right top;
+        background-size:
+          calc(var(--draw, 1) * 100%) var(--_dash-top),
+          calc(var(--draw, 1) * 100%) var(--_dash-bottom),
+          var(--_dash-left) calc(var(--draw, 1) * 100%),
+          var(--_dash-right) calc(var(--draw, 1) * 100%);
+        background-repeat: no-repeat;
+      }
+    }
+
+    /* The box's own size: what the screenshots are cut to. */
+    .case-shot_window {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .case-shot_layer {
+      position: absolute;
+      display: flex;
+      align-items: start;
+      transform-origin: 50% 0;
+      will-change: transform;
+    }
+
+    .case-shot_image {
+      flex: 1 1 0;
+      min-width: 0;
+      display: block;
+      width: 100%;
+      height: auto;
+      background-color: var(--background);
+    }
+  }
+</style>
