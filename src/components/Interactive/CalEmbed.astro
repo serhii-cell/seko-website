@@ -124,6 +124,16 @@ const {
     if (!link || !frame || frame.childElementCount) return;
     const namespace = setUp(wrap, link);
     wrap.dataset.calState = "loading";
+    /* Cal.com's page inside the frame can come out a pixel taller than the
+       frame, so it would show its own scrollbar's arrows down the right
+       edge: the frame never scrolls. */
+    const noScroll = new MutationObserver(() => {
+      const iframe = frame.querySelector("iframe");
+      if (!iframe) return;
+      iframe.setAttribute("scrolling", "no");
+      noScroll.disconnect();
+    });
+    noScroll.observe(frame, { childList: true, subtree: true });
     cal().ns[namespace]("inline", {
       elementOrSelector: frame,
       calLink: link,
@@ -174,6 +184,10 @@ const {
         display: block;
         width: 100%;
         border: 0;
+        /* Cal.com's rounded card leaves the frame's own white showing at
+           its corners and along a 1px line at its foot: the frame is cut
+           to the card's shape. */
+        clip-path: inset(0 0 1px round 0.5rem);
       }
     }
 

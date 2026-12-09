@@ -8,6 +8,7 @@ import ContentBookCall from "@/components/Content/ContentBookCall.astro";
 import SmoothScroll from "@/components/Global/SmoothScroll.astro";
 import ScrollReveal from "@/components/Global/ScrollReveal.astro";
 import PageTransition from "@/components/Global/PageTransition.astro";
+import PageSwap from "@/components/Global/PageSwap.astro";
 import ScrambleCursor from "@/components/Interactive/ScrambleCursor.astro";
 import type { SeoProps } from "@/types.ts";
 
@@ -19,11 +20,14 @@ type Props = SeoProps & {
    * Blocks already on screen when the page loads stay as they are.
    */
   reveal?: boolean;
+  /** Show the site navigation. Case studies turn it off for their own bar. */
+  nav?: boolean;
 };
 
 const {
   theme = "inherit",
   reveal = false,
+  nav = true,
   ...seo
 } = Astro.props;
 ---
@@ -37,7 +41,8 @@ const {
   <body>
     <SkipLink />
     <PageTransition />
-    <Nav />
+    <PageSwap />
+    {nav && <Nav />}
     <main id="main" tabindex="-1" data-reveal={reveal ? "" : undefined}>
       <slot />
     </main>

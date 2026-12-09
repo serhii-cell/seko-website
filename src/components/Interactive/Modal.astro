@@ -1,8 +1,6 @@
 ---
 import type { HTMLAttributes } from "astro/types";
 import Button from "@/components/Button.astro";
-import Icon from "@/components/Media/Icon.astro";
-import close from "@/assets/home/modals/icon-close.svg";
 import { slotContent } from "@/utils/slots.ts";
 
 type Props = HTMLAttributes<"dialog"> & {
@@ -22,7 +20,8 @@ type Props = HTMLAttributes<"dialog"> & {
    * - `side-panel` — a full-height column sliding in from the end edge
    * - `full-screen` — fills the viewport, the content fading up
    * - `sheet` — a wide page of its own over the blurred site, scrolled as
-   *   one long sheet that rises into place
+   *   one long sheet that rises into place. It has no close button: give it
+   *   a way back in its own content (`data-modal-close`), or a `bar`.
    */
   variant?: "small" | "side-panel" | "full-screen" | "sheet";
   /** Hold it open while the visual builder is in design mode. */
@@ -42,6 +41,9 @@ const {
 const content = await slotContent(Astro.slots);
 /* Art drawn on the blurred page, behind the content (the sheet's particles). */
 const backdrop = await slotContent(Astro.slots, "backdrop");
+/* A sheet's bar, kept at the top of the screen as the sheet scrolls under it
+   (sticky, taking no room of its own); the content shows and hides it. */
+const bar = await slotContent(Astro.slots, "bar");
 
 if (import.meta.env.DEV && render && content && !id) {
   console.warn(
@@ -72,14 +74,7 @@ if (import.meta.env.DEV && render && content && !id) {
       )}
       <div class="modal_content">
         {variant === "sheet" ? (
-          <button
-            class="modal_close modal_icon-button"
-            type="button"
-            aria-label="Close"
-            data-modal-close
-          >
-            <Icon src={close} />
-          </button>
+          bar && <Fragment set:html={bar} />
         ) : (
           <Button
             class="modal_close"
@@ -132,6 +127,9 @@ if (import.meta.env.DEV && render && content && !id) {
           window.innerWidth > root.clientWidth,
         );
         modal.showModal();
+        /* Again once shown: a closed dialog isn't laid out, so the reset
+           above can't reach a sheet left scrolled when it last closed. */
+        modal.scrollTop = 0;
         if (modal.classList.contains("sheet")) modal.focus();
         modal.dispatchEvent(new CustomEvent("modal-open", { bubbles: true }));
       };
@@ -282,8 +280,11 @@ if (import.meta.env.DEV && render && content && !id) {
         /* Dark enough that the page's light sections, blurred, don't glow
            through around the sheet. */
         --_backdrop: color-mix(in srgb, var(--dark-950) 80%, transparent);
-        /* Room below the sheet too, so its end floats over the page. */
-        padding: 10rem var(--site-margin);
+        /* Room above the sheet, and below it too so its end floats over the
+           page. A sticky bar in the sheet offsets itself by it, to stick to
+           the top of the screen rather than this padding's edge. */
+        --sheet-top: 10rem;
+        padding: var(--sheet-top) var(--site-margin) 10rem;
         align-items: start;
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -291,7 +292,7 @@ if (import.meta.env.DEV && render && content && !id) {
           scrollbar-gutter: stable both-edges;
         }
         @media (width < 64rem) {
-          padding-top: var(--space-11);
+          --sheet-top: var(--space-11);
         }
         &:focus-visible {
           outline: 0;
@@ -337,6 +338,8 @@ if (import.meta.env.DEV && render && content && !id) {
         max-width: 71.9375rem;
         max-height: none;
         border-radius: 0.125rem;
+        /* Clipped without becoming a scroller, so its bar can stick. */
+        overflow: clip;
       }
 
       .modal_wrap:is([open], .stacki-opened) &,
@@ -398,37 +401,6 @@ if (import.meta.env.DEV && render && content && !id) {
       top: var(--space-4);
       inset-inline-end: var(--space-4);
       z-index: 1;
-    }
-
-    .modal_icon-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 3rem;
-      height: 3rem;
-      padding: 0;
-      background-color: color-mix(in srgb, var(--light-100) 4%, transparent);
-      color: var(--dark-750);
-      border: 0;
-      border-radius: 0.125rem;
-      font-size: 1rem;
-      cursor: pointer;
-      transition:
-        background-color var(--hover-duration) var(--hover-ease),
-        color var(--hover-duration) var(--hover-ease);
-      @media (hover: hover) {
-        &:hover {
-          background-color: var(--light-250);
-        }
-      }
-      &:active {
-        background-color: var(--dark-750);
-        color: var(--light-100);
-      }
-      &:focus-visible {
-        outline: var(--focus-width) solid var(--dark-950);
-        outline-offset: 0;
-      }
     }
 
     .modal_scroll {
