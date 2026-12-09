@@ -7,7 +7,6 @@ import Button from "@/components/Button.astro";
 import ButtonWrapper from "@/components/Wrapper/ButtonWrapper.astro";
 import Img from "@/components/Media/Img.astro";
 import Overlay from "@/components/Media/Overlay.astro";
-import ProgressiveBlur from "@/components/Media/ProgressiveBlur.astro";
 import { slotContent } from "@/utils/slots.ts";
 
 type CardVariant = "default" | "cover" | "stacked" | "work";
@@ -41,7 +40,7 @@ type Base = HTMLAttributes<"div"> & {
    * - `stacked` — image above the text, bleeding to the edges
    * - `work` — a case study: a visual that fills the screen's height, its
    *   tags in the top corner and its title and subtitle along the bottom
-   *   over a progressive blur; the whole card links to `href`
+   *   over a soft shade; the whole card links to `href`
    */
   variant?: CardVariant;
   /** Colors the card carries with it, whatever section it sits in. */
@@ -209,7 +208,6 @@ if (import.meta.env.DEV && render) {
               />
             )}
           </div>
-          <ProgressiveBlur class="card_blur" />
           <span class="card_shade" aria-hidden="true" />
           {tags.length > 0 && (
             <ul class="card_tags" role="list">
@@ -383,7 +381,7 @@ if (import.meta.env.DEV && render) {
       }
     }
 
-    /* The media, blur and shade are stacked layers; the caption is the one
+    /* The media and shade are stacked layers; the caption is the one
        grid item, so its link's cover reaches the whole visual. */
     .work > .card_visual {
       display: grid;
@@ -401,10 +399,6 @@ if (import.meta.env.DEV && render) {
         height: 100%;
         object-fit: cover;
       }
-    }
-
-    .card_blur {
-      height: 80%;
     }
 
     /* The ASCII drawn on hover, over the picture. */
