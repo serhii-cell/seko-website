@@ -4,11 +4,11 @@ import Button from "@/components/Button.astro";
 interface Props {
   /** The project's name, centred in the bar. */
   title: string;
-  /** Where Back leads: the homepage's work section. */
+  /** Where Back leads: the home page, which opens with its loader from the top. */
   backHref?: string;
 }
 
-const { title, backHref = "/#work" } = Astro.props;
+const { title, backHref = "/" } = Astro.props;
 ---
 
 {/* Fixed along the top of the screen, hidden until the dashed rule under

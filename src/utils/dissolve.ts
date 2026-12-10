@@ -75,7 +75,7 @@ type Piece = {
 };
 
 /* Smooth value noise on a coarse grid, so cells break away in patches. */
-function patches(columns: number, rows: number) {
+export function patches(columns: number, rows: number) {
   const grid = Array.from({ length: (columns + 1) * (rows + 1) }, () => Math.random());
   const at = (i: number, j: number) =>
     grid[Math.min(j, rows) * (columns + 1) + Math.min(i, columns)];
@@ -256,7 +256,7 @@ function after(times: Float64Array, value: number) {
 }
 
 /* A colour as [r, g, b], read back through a canvas. */
-function rgb(color: string, fallback: number[]) {
+export function rgb(color: string, fallback: number[]) {
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !color) return fallback;
   ctx.fillStyle = color;

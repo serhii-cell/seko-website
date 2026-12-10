@@ -39,7 +39,7 @@ covers the conventions that keep a Lumos site consistent as it grows.
 
 Read [MOTION.md](MOTION.md) before adding a script, an animation, a page
 transition or anything from Osmo. It covers the page lifecycle every script
-follows, GSAP, Astro's router in place of Barba.js, and how an Osmo resource
+follows, GSAP, page changes through Barba.js, and how an Osmo resource
 becomes a Lumos component.
 
 ## Skills

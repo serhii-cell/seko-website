@@ -11,7 +11,7 @@ interface Props {
   closeHref?: string;
 }
 
-const { title, facts, closeHref = "/#work" } = Astro.props;
+const { title, facts, closeHref = "/" } = Astro.props;
 ---
 
 {/* Comes in as the home page's first screen does (ScrollReveal): the rules
@@ -21,7 +21,7 @@ const { title, facts, closeHref = "/#work" } = Astro.props;
   <div class="case-intro_inner case-inner">
     <div class="case-intro_head">
       <Heading tag="h1" class="case-intro_title" data-step="1">{title}</Heading>
-      <a class="case-intro_close" href={closeHref} aria-label="Close and go back to our work" data-step="2" data-fade>
+      <a class="case-intro_close" href={closeHref} aria-label="Close and go back to the home page" data-step="2" data-fade>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6.4 18.6-1-1 5.6-5.6-5.6-5.6 1-1 5.6 5.6 5.6-5.6 1 1-5.6 5.6 5.6 5.6-1 1-5.6-5.6Z" />
         </svg>
