@@ -410,22 +410,23 @@ if (import.meta.env.DEV && render) {
       pointer-events: none;
     }
 
-    /* A soft, eased darkening under the name, so it reads on bright images
-       and shows no top edge. */
+    /* An eased dark overlay along the bottom, under the name, so it reads
+       on any picture and shows no top edge. Kept to the lower part of the
+       card, so the picture above stays as it is. */
     .card_shade {
       position: absolute;
       inset-inline: 0;
       bottom: 0;
-      height: 75%;
+      height: 60%;
       pointer-events: none;
       background-image: linear-gradient(
         to bottom,
         transparent 0%,
-        color-mix(in srgb, var(--dark-950) 2%, transparent) 20%,
-        color-mix(in srgb, var(--dark-950) 8%, transparent) 40%,
-        color-mix(in srgb, var(--dark-950) 19%, transparent) 60%,
-        color-mix(in srgb, var(--dark-950) 33%, transparent) 80%,
-        color-mix(in srgb, var(--dark-950) 48%, transparent) 100%
+        color-mix(in srgb, var(--dark-950) 7%, transparent) 20%,
+        color-mix(in srgb, var(--dark-950) 22%, transparent) 40%,
+        color-mix(in srgb, var(--dark-950) 44%, transparent) 60%,
+        color-mix(in srgb, var(--dark-950) 66%, transparent) 80%,
+        color-mix(in srgb, var(--dark-950) 84%, transparent) 100%
       );
     }
 
