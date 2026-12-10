@@ -154,6 +154,12 @@ const { render = true } = Astro.props;
       [data-cursor="active-edge"] > & {
         transform: translateX(-100%);
       }
+      /* Gone as soon as a page change starts (Barba), not left over the
+         dissolving page. */
+      html.is-changing & {
+        opacity: 0;
+        transition: opacity 0.15s ease;
+      }
     }
 
     .scramble-cursor_text {

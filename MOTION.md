@@ -7,8 +7,10 @@ and CSS; this covers what changes once JavaScript is involved.
 
 ## The stack
 
-- **Page changes:** Astro's `<ClientRouter />`. Not Barba.js, and never both —
-  two routers fight over the same clicks. See [Why not Barba](#why-not-barba).
+- **Page changes:** Barba.js, set up from Osmo's page transition boilerplate
+  (`src/components/Global/Barba.astro`). Not Astro's `<ClientRouter />` as
+  well: two routers fight over the same clicks. See
+  [Barba in Astro](#barba-in-astro).
 - **Animation:** GSAP from npm, plugins included — ScrollTrigger, SplitText,
   Flip — all imported from that one package. No CDN copies.
 - **GSAP skills:** GreenSock's official skills in `.claude/skills/gsap-*`,
@@ -30,6 +32,11 @@ and CSS; this covers what changes once JavaScript is involved.
   and each cell leaves a character that drifts off, turns green and fades,
   shown only around the deck. It reads the card's `yPercent`, so it follows
   the scroll both ways. The Services deck uses it while it is held.
+  `src/utils/page-dissolve.ts` does the same to a whole page as it leaves,
+  and plays it backwards as the next page arrives (see
+  [Page transitions](#page-transitions)); there, every cell of an image,
+  video or canvas comes away as a real piece of it, drifting off as it turns
+  into its character.
 - **Step form:** `StepForm` (from Osmo's Multi Step Form (Receipt)) asks one
   question at a time inside the Form component: the question leaves and the
   next rises in by its lines on the `osmo` ease, each answer prints onto a
@@ -42,9 +49,10 @@ and CSS; this covers what changes once JavaScript is involved.
 
 ## The page lifecycle
 
-With the router on, the browser loads the site once, and Astro swaps each page
-in place after that, replacing the whole `<body>`. A script runs once per
-visit, not once per page, so nothing may rely on running at page load.
+Between the home page and the case studies, the browser loads the site once
+and Barba swaps the page in place after that: its container, from the nav to
+the footer. A script runs once per visit, not once per page, so nothing may
+rely on running at page load.
 
 Every script that touches the page follows one contract, Astro's version of the
 function registry in Osmo's boilerplate:
@@ -60,8 +68,8 @@ function registry in Osmo's boilerplate:
 Both go through `onPage()` from `src/utils/lifecycle.ts`, so components never
 listen for router events themselves: a script hands it a start function, which
 returns its clean up. It starts the first page itself, then follows
-`astro:page-load` and `astro:before-swap`, so the same script works with the
-router on or off.
+`astro:page-load` and `astro:before-swap`, which Barba sends the way Astro's
+router would, so the same script works on a full load or after a swap.
 
 ## Script checklist
 
@@ -145,24 +153,40 @@ take no `render` prop; the layout decides where they appear.
 
 ## Page transitions
 
-- One component, `src/components/Global/PageTransition.astro`, owns them: the
-  overlay markup, its CSS and the script that drives every page change.
-  `BaseLayout` renders it once, its overlay marked `transition:persist` so it
-  survives the swap it covers. No other component animates the page in or out.
-- The old page leaves in `astro:before-preparation`, by wrapping
-  `event.loader` so the next page loads while the animation plays, and Astro
-  waits for both.
-- The new page gets its starting states in `astro:after-swap`, the last point
-  before it paints, and enters on `astro:page-load`.
-- Which transition plays is chosen from `event.from`, `event.to` and
-  `event.sourceElement`, in place of Barba's rules and namespaces. A page that
-  needs its own carries `data-page` on `<main>`.
-- Astro's own fade is turned off with `transition:animate="none"` on `<html>`,
-  so only one animation runs.
-- The first-load animation runs on the first `astro:page-load` only.
-- Clicks are ignored while a transition runs.
-- Lenis, and anything else site-wide, is created once per visit, never per page.
-- A link that must reload the page fully carries `data-astro-reload`.
+- Two components own them. `PageTransition` is the first-load loader: it plays
+  when the site is opened or reloaded, and whenever the home page is arrived
+  at. `Barba` drives every other page change. No other component animates the
+  page in or out.
+- Any page but home opened directly (a link from another site, a typed
+  address, a reload) gets the same loader; with no hero to land on, its cube
+  breaks apart to every side at the end as the backdrop lifts off the page.
+  A new tab opened from the site shows the page at once.
+- `BaseLayout` wraps the nav, `<main>` and the footer in Barba's wrapper and
+  container, both `display: contents`, so the layout is as if they weren't
+  there; they become boxes only during a change. The container's namespace is
+  `home`, `case` or `page`.
+- A link to a case study, or between them, swaps through Barba: on the click
+  the old page breaks up into code over black, from the bottom of the screen
+  up, while Barba fetches the next one; then it is cleaned up and removed, and
+  the next page builds itself back out of code at its top, top first, its
+  scripts starting as it does. Both ease in and out; the
+  next page starts as soon as the old one is all gone, out of the characters
+  still in the air. The hover tooltip (`ScrambleCursor`) hides on the click.
+- A link to the home page, and the browser's back button to it, load home
+  afresh with no dissolve: the loader's backdrop covers the page on the click,
+  and the loader plays from the top.
+- Barba leaves alone links to other pages (they load in full), links within
+  the page, links that open a modal, links inside a dialog and anything inside
+  `[data-no-swap]`.
+- A page change brings in what the next page has that the current one
+  doesn't: its styles before it shows, its scripts once it is in, then
+  `astro:page-load`. Styles of pages left stay, scoped to their own parts.
+- The dissolve's mask is made ahead, while the page is idle, so a click
+  starts it at once; if it isn't ready within a moment, the page changes
+  without it. With reduced motion pages change straight away.
+- Clicks are ignored while a change runs (`preventRunning`).
+- Lenis, and anything else site-wide, is created once per visit, never per
+  page. Lenis stops during a change and starts again after it.
 
 ## Bringing in an Osmo resource
 
@@ -186,44 +210,34 @@ code.
 6. Name the Osmo resource in the commit that adds it, so it can be found in the
    vault again.
 
-## Why not Barba
+## Barba in Astro
 
-Barba swaps only the page content. Astro gives each page the CSS and scripts
-its own components need — the home page and the components page already load
-different sets — so after a Barba navigation the new page's styles and scripts
-never arrive, and its title and meta tags stay the previous page's. Working
-around that means one global bundle for all CSS and JS, undoing LUMOS.md's rule
-that a component carries its own and making every Lumos upgrade harder. Astro's
-router already loads them, updates the head, restores scroll, announces the new
-page to screen readers and switches its own animations off for reduced motion.
+Barba swaps only the page content, while Astro gives each page the CSS and
+scripts its own components need. `Barba` makes up for it, so components stay
+as LUMOS.md has them, each carrying its own:
 
-Osmo's transitions port by moving their GSAP timelines onto Astro's events:
+- **Styles:** the next page's `<link rel="stylesheet">` and `<style>` in the
+  head that this page doesn't have are added, and waited for, before it shows.
+- **Scripts:** its module scripts are imported (the browser runs each module
+  once per visit, by address); their parts start through `onPage()` when
+  `astro:page-load` is sent.
+- **Head:** Barba sets the title; the description, the canonical address and
+  the theme class on `<html>` follow the next page.
 
-| Barba, in Osmo's boilerplate | Astro                                               |
-| ---------------------------- | --------------------------------------------------- |
-| `once`                       | the first `astro:page-load`                         |
-| `leave`                      | `astro:before-preparation`, wrapping `event.loader` |
-| `beforeEnter`                | `astro:after-swap`                                  |
-| `enter`, `afterEnter`        | `astro:page-load`                                   |
-| namespaces and rules         | `data-page`, `event.from`, `event.to`               |
+Osmo's boilerplate maps onto it like this:
 
-A transition that needs the old and new page on screen together, like a
-grid-to-detail with Flip, needs a custom `event.swap` in `astro:before-swap`
-that keeps the old content on the page, and animates both once the swap is
-done.
+| Osmo's boilerplate           | Here                                                 |
+| ---------------------------- | ---------------------------------------------------- |
+| `initOnceFunctions`          | notes the first page's scripts                       |
+| `initBeforeEnterFunctions`   | the next page's styles, description and scripts      |
+| `initAfterEnterFunctions`    | its scripts run, then `astro:page-load`              |
+| `afterLeave` (kill triggers) | the lifecycle's cleanups, `astro:before-swap`        |
+| `resetPage`                  | the next page into the flow, scrolled to the top     |
+| `applyThemeFrom`             | the `theme-…` class from the next page's `<html>`    |
 
-## Before the first page transition
+## Scripts that still run only once
 
-GSAP, Lenis, `onPage()` and the reveal are in place, and new scripts use them
-from the start. The router isn't on yet. Before it is, in this order:
-
-1. Move the ten Lumos components with scripts onto `onPage()`: Form, Range,
-   Nav, Footer, Accordion, Dropdown, Marquee, Modal, Slider and Tabs. Each wires
-   itself up once at load, and Nav, Dropdown, Modal and Accordion attach
-   listeners or observers to the whole document that are never removed, so all
-   ten break or leak after the first page change.
-2. Refresh ScrollTrigger after every swap, since its own refresh on the load
-   event only comes with a full load, and give Lenis `stopInertiaOnNavigate`.
-3. Add `<ClientRouter />` to `BaseHead.astro`, only once the above is done.
-
-Remove this section once that's done.
+Dropdown, Marquee, Slider, Tabs and Range (Lumos components) wire
+themselves up once at load, outside `onPage()`. They are only on pages that
+always load in full (the home page, the components page), so Barba never
+swaps them in. Move one onto `onPage()` before it goes on a case study.

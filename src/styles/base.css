@@ -493,7 +493,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
-  > main {
+  > main,
+  > [data-barba="wrapper"] > [data-barba="container"] > main {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
