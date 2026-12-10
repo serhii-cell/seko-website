@@ -25,6 +25,13 @@ export type ShotLayer = {
       may show their own foot as they rise: they keep their designed size
       instead of being scaled up to cover the box for the whole drift. */
   cover?: boolean;
+  /** The layer's `top` in an end state drawn in the design: given, the
+      layer sits at `top` (the start state) as the box comes in at the
+      bottom of the screen and reaches `end` as the box's top reaches the
+      top of the screen, in place of the shared drift. Layers of one box
+      can move by different amounts (or not at all, `end` = `top`), for
+      depth. */
+  end?: number;
   images: ShotImage[];
 };
 
@@ -67,7 +74,8 @@ const share = W / 1920;
       <div
         class="case-shot_layer"
         style={`left: ${cq(layer.left)}; top: ${cq(layer.top)}; width: ${cq(layer.width)}; gap: ${cq(layer.gap ?? 0)};`}
-        data-case-parallax={layer.from ?? "middle"}
+        data-case-parallax={layer.end !== undefined ? "keys" : (layer.from ?? "middle")}
+        data-case-shift={layer.end !== undefined ? ((layer.end - layer.top) / W).toFixed(5) : undefined}
         data-case-cover={layer.cover === false ? "false" : undefined}
       >
         {layer.images.map((image) => (

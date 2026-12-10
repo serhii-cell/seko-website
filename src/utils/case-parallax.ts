@@ -12,6 +12,8 @@
  *   box for the whole drift is scaled up just enough (from its top), never
  *   slowed down, unless it is marked as a whole picture that may show its
  *   own foot (`data-case-cover="false"`), which keeps its designed size.
+ *   A layer with start and end states drawn in the design ("keys") moves
+ *   from one to the other instead, as the box comes up the screen.
  * - `pan()`: a row wider than its window slides from its first item to its
  *   last as its section passes through the screen, from the moment it comes
  *   in (or from the top of the page, if it starts on screen) until it has
@@ -36,6 +38,28 @@ export function shotParallax(root: ParentNode = document): () => void {
     layers.forEach((layer) => {
       const box = layer.closest<HTMLElement>(".case-shot") ?? layer.parentElement;
       if (!box) return;
+      /* A layer with its own start and end states: from the start as the
+         box comes in to the end as the box's top reaches the top of the
+         screen, so the end is seen with the whole box on screen. The shift
+         is a share of the box's width, the unit the layers are placed in. */
+      if (layer.dataset.caseParallax === "keys") {
+        gsap.fromTo(
+          layer,
+          { y: 0 },
+          {
+            y: () => Number(layer.dataset.caseShift ?? 0) * box.clientWidth,
+            ease: "none",
+            scrollTrigger: {
+              trigger: box,
+              start: "top bottom",
+              end: "top top",
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          },
+        );
+        return;
+      }
       /* Half the drift: from a box's centre on the screen's centre to its
          foot leaving the top. */
       const half = () => (rate() * (innerHeight + box.offsetHeight)) / 2;
