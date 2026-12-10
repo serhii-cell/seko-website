@@ -359,7 +359,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       --tab-gap: 0.5rem;
       --tab-inset: var(--space-5);
       --_pad: 3.5rem;
-      --_panel: color-mix(in srgb, var(--background), var(--text) 4%);
+      --_panel: color-mix(in srgb, var(--background), var(--text) 3%);
       width: 100%;
       max-width: 72rem;
       @media (width < 64rem) {
@@ -401,7 +401,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       height: var(--tab-height);
       padding: 0 var(--tab-pad);
       border-radius: var(--radius-card) var(--radius-card) 0 0;
-      background-color: color-mix(in srgb, var(--background), var(--text) 2.5%);
+      background-color: color-mix(in srgb, var(--background), var(--text) 1.75%);
       color: color-mix(in srgb, var(--text) 40%, transparent);
       border: 0;
       font: inherit;
@@ -420,7 +420,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       @media (hover: hover) {
         &[aria-selected="false"]:hover {
           height: calc(var(--tab-height) + var(--tab-lift));
-          background-color: color-mix(in srgb, var(--background), var(--text) 6%);
+          background-color: color-mix(in srgb, var(--background), var(--text) 5%);
           color: var(--text);
         }
       }
@@ -528,7 +528,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       aspect-ratio: 558 / 464;
       overflow: hidden;
       border-radius: var(--radius-card);
-      background-color: #222;
+      background-color: #1a1a1a;
       @media (width < 64rem) {
         order: -1;
       }
@@ -550,7 +550,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       --scene-palette: #8fe36a #b8ea52 #e2ef58 #ffe066;
       --scene-paint: var(--ascii-paint);
       --scene-highlight: #f8ffe0;
-      --scene-ground: #222;
+      --scene-ground: #1a1a1a;
       display: block;
       width: 100%;
       height: 100%;
@@ -561,7 +561,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
        corners (but the radio), the site's greys, green and red. */
     .agents-scene {
       position: relative;
-      background-color: #222;
+      background-color: #1a1a1a;
       font-family: var(--primary-family);
       color: #e8e8e8;
       --_line: rgba(255, 255, 255, 0.18);
@@ -929,7 +929,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     }
     /* The panel and the release card: the same window. */
     .deploy-scene_window {
-      background-color: #262626;
+      background-color: #1f1f1f;
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
     @keyframes deploy-blink {
