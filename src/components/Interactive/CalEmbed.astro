@@ -6,6 +6,11 @@ interface Props {
   link: string;
   /** Text of the link shown if the calendar can't load. */
   fallback?: string;
+  /**
+   * Show Cal.com's own panel with the event's details (host, length, time
+   * zone) beside the calendar. Needs a wide spot: about 62rem.
+   */
+  details?: boolean;
   class?: string;
 }
 
@@ -13,6 +18,7 @@ const {
   render = true,
   link,
   fallback = "Pick a time on Cal.com",
+  details = false,
   class: className,
 } = Astro.props;
 ---
@@ -23,12 +29,18 @@ const {
   loads only once the calendar is near the screen, so pages that never get
   there don't pay for it. Until the calendar is in, a plain panel holds its
   place; if it hasn't come in after a few seconds, a link to the same event
-  on Cal.com shows instead.
+  on Cal.com shows instead. A calendar inside something that scrolls on its
+  own (a service sheet) can be asked to load sooner with a `cal-embed-load`
+  event on its wrap.
 */
 }
 {
   render && (
-    <div class:list={["cal-embed_wrap", className]} data-cal-embed={link}>
+    <div
+      class:list={["cal-embed_wrap", className]}
+      data-cal-embed={link}
+      data-cal-details={details ? "" : undefined}
+    >
       <div class="cal-embed_frame" data-cal-embed-frame />
       <a
         class="cal-embed_fallback"
@@ -86,7 +98,8 @@ const {
   }
 
   /* A namespace per calendar, so each one reports when it alone is in
-     (the footer's, the Book a Call modal's and the form's share an event). */
+     (the footer's, the Book a Call modal's and the service sheets' share an
+     event). */
   let count = 0;
   function setUp(wrap: HTMLElement, link: string) {
     const namespace = `${link.replace(/[^a-z0-9]+/gi, "-")}-${++count}`;
@@ -95,7 +108,7 @@ const {
     const scoped = api.ns[namespace];
     scoped("ui", {
       theme: "dark",
-      hideEventTypeDetails: true,
+      hideEventTypeDetails: !("calDetails" in wrap.dataset),
       layout: "month_view",
       cssVarsPerTheme: {
         dark: { "cal-brand": "#7bd52d", "cal-brand-text": "#080808" },
@@ -121,7 +134,8 @@ const {
   function mount(wrap: HTMLElement) {
     const link = wrap.dataset.calEmbed;
     const frame = wrap.querySelector<HTMLElement>("[data-cal-embed-frame]");
-    if (!link || !frame || frame.childElementCount) return;
+    /* Once only, however it was asked for. */
+    if (!link || !frame || wrap.dataset.calState) return;
     const namespace = setUp(wrap, link);
     wrap.dataset.calState = "loading";
     /* Cal.com's page inside the frame can come out a pixel taller than the
@@ -161,8 +175,22 @@ const {
       },
       { rootMargin: "1000px 0px" },
     );
-    wraps.forEach((wrap) => near.observe(wrap));
-    return () => near.disconnect();
+    const listening = new AbortController();
+    wraps.forEach((wrap) => {
+      near.observe(wrap);
+      wrap.addEventListener(
+        "cal-embed-load",
+        () => {
+          near.unobserve(wrap);
+          mount(wrap);
+        },
+        { signal: listening.signal },
+      );
+    });
+    return () => {
+      near.disconnect();
+      listening.abort();
+    };
   });
 </script>
 

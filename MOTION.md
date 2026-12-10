@@ -34,7 +34,8 @@ and CSS; this covers what changes once JavaScript is involved.
   question at a time inside the Form component: the question leaves and the
   next rises in by its lines on the `osmo` ease, each answer prints onto a
   receipt beside it, a receipt line jumps back to its step, letters pick
-  choices and Enter moves on. The service modals use it for booking a call.
+  choices and Enter moves on. Not in use for now: the service sheets book
+  through the Cal.com calendar instead.
 - CSS stays the first choice for hovers and simple state changes, on the
   `--hover-*` and `--open-*` tokens in `src/styles/base.css`. GSAP is for
   anything sequenced, scroll-driven or split into parts.
