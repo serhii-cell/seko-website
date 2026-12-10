@@ -1,0 +1,270 @@
+---
+import Layout from "@/layouts/BaseLayout.astro";
+import CaseBar from "@/components/Case/CaseBar.astro";
+import CaseIntro from "@/components/Case/CaseIntro.astro";
+import CaseHero from "@/components/Case/CaseHero.astro";
+import CaseAbout from "@/components/Case/CaseAbout.astro";
+import CaseJourney from "@/components/Case/CaseJourney.astro";
+import CaseStory from "@/components/Case/CaseStory.astro";
+import CaseCta from "@/components/Case/CaseCta.astro";
+import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import logo from "@/assets/case/home-rumble/logo.svg?raw";
+import hero1 from "@/assets/case/home-rumble/hero-1.webp";
+import hero2 from "@/assets/case/home-rumble/hero-2.webp";
+import stepIdea from "@/assets/case/home-rumble/step-1.webp";
+import stepFlow from "@/assets/case/home-rumble/step-2.webp";
+import stepResearch from "@/assets/case/home-rumble/step-3.webp";
+import priorities from "@/assets/case/home-rumble/priorities.webp";
+import display from "@/assets/case/home-rumble/display.webp";
+import winnerCard from "@/assets/case/home-rumble/winner-card-round.webp";
+import priceRange from "@/assets/case/home-rumble/price-range.webp";
+import onboarding from "@/assets/case/home-rumble/onboarding.webp";
+import filters from "@/assets/case/home-rumble/filters.webp";
+import schools from "@/assets/case/home-rumble/schools.webp";
+import knockout from "@/assets/case/home-rumble/knockout-edge.webp";
+import knockoutCard from "@/assets/case/home-rumble/knockout-card-round.webp";
+import homebook from "@/assets/case/home-rumble/homebook.webp";
+
+const TITLE = "Home Rumble";
+/* The boxes the screenshots sit in, kept to these shapes on every screen
+   so the design's framing holds. */
+const BOX: [number, number] = [860, 500];
+---
+
+<Layout
+  theme="light"
+  nav={false}
+  reveal
+  title={`${TITLE} case study`}
+  description="How Seko turned Home Rumble’s idea, comparing homes two at a time, into a complete product model: preference onboarding, matching, filters, comparison rounds and a shortlist built from decisions."
+  type="article"
+>
+  <CaseBar title={TITLE} />
+
+  <CaseIntro
+    title={TITLE}
+    facts={[
+      { label: "Industry", value: "Real estate" },
+      { label: "Services", value: "Product strategy, UX/UI, testing" },
+      { label: "Period", value: "X months" },
+      { label: "Year", value: "2025" },
+    ]}
+  />
+
+  {/* Desktop pages, 982 × 614 at 1920. */}
+  <CaseHero
+    shotSize={[982, 614]}
+    shots={[
+      { src: hero1, alt: "Home Rumble’s Discover page: two homes side by side, each with its price, details and match score" },
+      { src: hero2, alt: "Comparing the two homes in detail: property summary, activity, schools and cost of living" },
+    ]}
+  />
+
+  <CaseAbout
+    logo={logo}
+    name={TITLE}
+    logoWidth={254}
+    text="Home Rumble began with a simple but unusual premise: buying a home should not feel like endlessly scanning listings. Most platforms hand buyers a long feed and a row of filters, then leave the real comparison to them. Home Rumble replaced that with a series of simple choices: two homes, side by side, pick the one you prefer. We helped turn that premise into a complete product model, defining how buyers set priorities, how listings are matched to them, how homes are compared head-to-head, how winners move forward, and how a shortlist takes shape over time. The goal was a product that moves people from broad discovery to a few homes they genuinely want."
+  />
+
+  <CaseJourney
+    steps={[
+      {
+        title: "An idea without a clear product pattern",
+        text: "The client came to us at the earliest stage: a strong product idea, an engineering team, and no existing interface or established UX model to follow. The ambition was to make finding a home in the U.S. feel easier, more intuitive, and more engaging than the conventional listing-and-filter experience.",
+        image: stepIdea,
+        alt: "A board of sticky notes grouping the product’s early ideas by theme",
+      },
+      {
+        title: "0 → defined product experience",
+        text: "The central challenge was not redesigning an existing workflow. We had to define one. Home Rumble introduced a new interaction model where buyers compare properties, choose winners, and progressively narrow their options. The product had to teach that concept naturally while still supporting the depth and seriousness of a major financial decision.",
+        image: stepFlow,
+        alt: "A flow diagram of the Rumble: onboarding, matching, comparison rounds and winners",
+      },
+      {
+        title: "Designing around how people choose a home",
+        text: "We combined stakeholder input, interviews with potential users, competitive analysis, and iterative testing to understand what buyers expected from existing property platforms — and where Home Rumble could behave differently. The work helped us define which preferences should shape discovery and how much information users needed at each step.",
+        image: stepResearch,
+        alt: "Early wireframes of the main screens laid out side by side",
+      },
+    ]}
+  />
+
+  <CaseStory
+    items={[
+      {
+        label: "The business model",
+        title: "Keeping the buyer journey free while monetizing the listing side",
+        text: "The commercial model was deliberately simple: buyers could use the platform to discover and compare homes, while revenue came from users who paid to post properties on Home Rumble. The platform was not designed around taking a transaction fee when a home sold. That made adoption on the buyer side especially important — the stronger the discovery experience, the more valuable the marketplace became for people paying to list.",
+        layout: "text",
+      },
+      {
+        label: "The core challenge",
+        title: "We had to make a new interaction model feel obvious on first use",
+        text: "There was no established pattern for “rumbeling” homes. So we broke the concept into understandable steps: first capture what matters to the buyer, then rank relevant properties, then let users compare two options at a time, move winners forward, and keep refining the set. The design work was less about styling screens and more about defining the rules of the product.",
+        layout: "text",
+        indent: 1,
+      },
+      {
+        layout: "shot",
+        shot: {
+          size: [1444, 753],
+          /* Figma's Start and End states: the page stays, the priorities
+             behind it and the winner's card in front of it rise, each by
+             its own amount. */
+          layers: [
+            {
+              left: 64,
+              top: 467,
+              end: 210,
+              width: 301,
+              images: [{ src: priorities, alt: "The buyer’s priorities, ranked: location, lifestyle, school rating, yard size and more" }],
+            },
+            {
+              left: 235,
+              top: 146,
+              end: 146,
+              width: 974,
+              images: [{ src: display, alt: "The Discover page with two homes compared side by side" }],
+            },
+            {
+              left: 723,
+              top: 285,
+              end: 127,
+              width: 470,
+              images: [
+                {
+                  src: winnerCard,
+                  alt: "The Rumble Winner card: why did you choose me? Home price, weather, neighborhood scores",
+                  /* Rounded corners: the page behind shows through them. */
+                  clear: true,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseCta />
+
+  <CaseStory
+    intro={{
+      label: "Research & direction",
+      heading: "We used interviews and testing to decide what deserved product weight",
+      text: "We identified that buyers judge a home by more than price and bedrooms, so schools, proximity, costs, amenities, and surroundings became prominent in the experience.",
+    }}
+    items={[
+      {
+        title: "We turned onboarding into the engine behind matching",
+        text: "Instead of asking buyers to complete a generic setup flow, we used onboarding to collect priorities that could influence discovery. Budget, property type, location, lifestyle preferences, proximity needs, and other signals became inputs for the matching logic. That meant the first set of properties was already filtered through the user’s own criteria rather than presented as an undifferentiated feed.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: -246,
+              top: 270,
+              end: 53,
+              width: 935,
+              images: [{ src: priceRange, alt: "Onboarding: identifying the preferred price range on a chart of listings" }],
+            },
+            {
+              left: 319,
+              top: 120,
+              end: -84,
+              width: 935,
+              images: [{ src: onboarding, alt: "Onboarding: ranking priorities such as location, lifestyle and school rating" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "We separated everyday filters from deeper decision criteria",
+        text: "The product needed far more depth than a standard “price / beds / baths” toolbar could support. We designed a layered filtering model: common filters stayed easy to reach, while deeper criteria opened into dedicated controls for activity, proximity, recurring costs, surroundings, amenities, and more. This let experienced buyers get specific without making every new user confront the full complexity upfront.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 80,
+              width: 700,
+              images: [{ src: filters, alt: "The filters panel: listing type, home type, rooms, year built, activity and more" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "We gave schools their own place in the search experience",
+        text: "For many buyers, schools are not a minor detail discovered after opening a listing — they can determine whether a property is relevant at all. We treated school-related preferences as a first-class search criterion and designed dedicated school filtering so buyers could narrow the market before spending time comparing unsuitable homes.",
+        layout: "wide",
+        shot: {
+          size: [1442, 753],
+          layers: [
+            {
+              left: 80,
+              top: 316,
+              end: -64,
+              width: 1282,
+              images: [{ src: schools, alt: "The Schools filter open over the search: private, public or charter, by level and rating" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "We turned “which home do I prefer?” into the core interaction",
+        text: "The Rumble flow replaced passive scrolling with repeated, concrete choices. Two homes appear side by side. The buyer picks the stronger option. Winners move forward. The next round becomes more focused. This light gamification was not added for entertainment alone — it gave users a simpler way to express preference than evaluating dozens of isolated listings one by one.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 80,
+              end: -160,
+              width: 700,
+              images: [{ src: knockout, alt: "A Rumble round: two homes side by side to pick from" }],
+            },
+            {
+              left: 180,
+              top: 390,
+              end: -42,
+              width: 501,
+              images: [
+                {
+                  src: knockoutCard,
+                  alt: "The Rumble Winner card rising over the round",
+                  /* Rounded corners, as above. */
+                  clear: true,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "We made the shortlist a result of decisions, not just saved hearts",
+        text: "Homes that survive comparison move into a personal collection the buyer can revisit and refine. Because the shortlist is built through previous choices, it carries more meaning than a conventional favorites folder. The product gradually moves the user from broad discovery toward a smaller group of serious candidates.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 80,
+              width: 700,
+              images: [{ src: homebook, alt: "The Homebook: the Mega Rumble winners and the shortlist of homes" }],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseOutcome
+    text="By the end of the engagement, Home Rumble had a defined end-to-end experience: preference onboarding, matching logic, search, advanced filters, property details, comparison rounds, winner progression, and shortlist management. We tested the new interaction model as it evolved and prepared a consistent product direction the client’s engineers could continue developing."
+    quote="Seko helped us take something that existed mostly as an idea and turn it into a product our team could actually build. They did more than design screens — they challenged the logic, simplified complex decisions, and helped us define how Home Rumble should work from the user’s point of view. By the end, we had a much clearer product, a stronger user flow, and a design direction we felt confident taking into development."
+  />
+</Layout>

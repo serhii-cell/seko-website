@@ -1,0 +1,243 @@
+---
+import Layout from "@/layouts/BaseLayout.astro";
+import CaseBar from "@/components/Case/CaseBar.astro";
+import CaseIntro from "@/components/Case/CaseIntro.astro";
+import CaseHero from "@/components/Case/CaseHero.astro";
+import CaseAbout from "@/components/Case/CaseAbout.astro";
+import CaseJourney from "@/components/Case/CaseJourney.astro";
+import CaseStory from "@/components/Case/CaseStory.astro";
+import CaseCta from "@/components/Case/CaseCta.astro";
+import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import logo from "@/assets/case/bidl/logo.svg?raw";
+import hero1 from "@/assets/case/bidl/hero-1.webp";
+import hero2 from "@/assets/case/bidl/hero-2.webp";
+import hero3 from "@/assets/case/bidl/hero-3.webp";
+import stepPaperwork from "@/assets/case/bidl/step-1.webp";
+import stepDocuments from "@/assets/case/bidl/step-2.webp";
+import stepStages from "@/assets/case/bidl/step-3.webp";
+import estimateSteps from "@/assets/case/bidl/estimate-steps.webp";
+import estimateActions from "@/assets/case/bidl/estimate-actions.webp";
+import payment1 from "@/assets/case/bidl/payment-1.webp";
+import payment2 from "@/assets/case/bidl/payment-2.webp";
+import payment3 from "@/assets/case/bidl/payment-3.webp";
+import change1 from "@/assets/case/bidl/change-1.webp";
+import change2 from "@/assets/case/bidl/change-2.webp";
+import change3 from "@/assets/case/bidl/change-3.webp";
+import client1 from "@/assets/case/bidl/client-1.webp";
+import client2 from "@/assets/case/bidl/client-2.webp";
+import client3 from "@/assets/case/bidl/client-3.webp";
+import desktop from "@/assets/case/bidl/desktop.webp";
+import admin from "@/assets/case/bidl/admin.webp";
+
+const TITLE = "BIDL";
+/* The boxes the screenshots sit in, kept to these shapes on every screen
+   so the design's framing holds. */
+const BOX: [number, number] = [860, 500];
+const WIDE: [number, number] = [1442, 753];
+/* Every picture here is a whole screen: they keep their Figma size and
+   their feet come into view as they rise, as on WYR (`cover: false`). */
+---
+
+<Layout
+  theme="light"
+  nav={false}
+  reveal
+  title={`${TITLE} case study`}
+  description="How Seko designed BIDL, one product that follows a contractor’s job from the first quote to the final payment: estimates, invoices, change orders, signatures and payments across mobile, desktop and an admin panel."
+  type="article"
+>
+  <CaseBar title={TITLE} />
+
+  <CaseIntro
+    title={TITLE}
+    facts={[
+      { label: "Industry", value: "Construction" },
+      { label: "Services", value: "Product design, UX/UI, MVP" },
+      { label: "Period", value: "X months" },
+      { label: "Year", value: "2022" },
+    ]}
+  />
+
+  {/* Desktop pages, 982 × 682 at 1920; the band shows their top 614. */}
+  <CaseHero
+    shotSize={[982, 682]}
+    shots={[
+      { src: hero1, alt: "BIDL’s Estimates page: pending estimates with their clients, amounts and dates" },
+      { src: hero2, alt: "Building a new estimate: the payment option step, with a deposit, a payment schedule and card payments" },
+      { src: hero3, alt: "An invoice for a client, shown next to its estimate" },
+    ]}
+  />
+
+  <CaseAbout
+    logo={logo}
+    name={TITLE}
+    logoWidth={122}
+    text="BIDL started from a familiar problem for contractors: the paperwork around a job can take almost as much effort as the job itself. Estimates, deposits, contracts, change orders, invoices and payments often live in different places, and every handoff between them costs time or money. We designed one product that follows a job from the first quote to the final payment. We defined how estimates are built and approved, how they turn into invoices and work orders, how changes and signatures are captured, and how payments are tracked against what is still due. The result was an MVP across mobile, desktop and an admin panel, with a clear plan for what came next."
+  />
+
+  <CaseJourney
+    steps={[
+      {
+        title: "Paperwork that slows down the actual work",
+        text: "The product was made for small contracting businesses, like the roofing company in our examples. Their days are split between job sites and the office, so every estimate, contract and invoice has to be easy to prepare on a phone and on a desktop. The goal was to spend less time on documents and more on the job.",
+        image: stepPaperwork,
+        alt: "The mobile app’s first screens: the BIDL splash, an onboarding screen and signing up a company",
+      },
+      {
+        title: "One job, many connected documents",
+        text: "An estimate is not a one-off file. It gets approved or declined, turns into an invoice, picks up change orders, needs a work order for the crew and collects payments over time. We mapped this lifecycle first, so each screen knows which stage of the job it belongs to.",
+        image: stepDocuments,
+        alt: "Three phone screens: the estimates list, a pending estimate and the invoice it became",
+      },
+      {
+        title: "An MVP first, then five stages of growth",
+        text: "We separated what contractors needed from day one from what could come later. The MVP covered estimates, invoices, clients and payments. Help, notifications, QuickBooks sync, homeowner financing, a calendar, reports, tasks and search were planned as five follow-up stages, so the product could launch early without closing any doors.",
+        image: stepStages,
+        alt: "Later stages on the phone: QuickBooks sync, a calendar of appointments and a revenue report",
+      },
+    ]}
+  />
+
+  <CaseStory
+    intro={{
+      label: "Product direction",
+      heading: "A job is one continuous story, not a pile of separate documents",
+      text: "Estimates, invoices, change orders and payments are chapters of the same job. The product connects them, so every screen knows where the job stands and what comes next.",
+    }}
+    items={[
+      {
+        title: "Complex information feels simple when it arrives one step at a time",
+        text: "An estimate collects a lot of information: the client, the scope of work, payment terms, the budget, the contract and signatures. Instead of one long form, we split it into six steps with a progress list on the side. Users can see what is done and what is left, go back to any step, or save a draft and finish later, for example after starting on site and finishing at the office.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 94,
+              top: 146,
+              width: 672,
+              cover: false,
+              images: [{ src: estimateSteps, alt: "A new estimate on the desktop: the budget step, with the finished steps ticked in the list beside it" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "Work entered once should never have to be entered twice",
+        text: "Once a client approves a quote, the estimate becomes the source for everything that follows. From it, users can send the quote, create a work order for the crew, convert it into an invoice, duplicate it for a similar job or print it. Estimates are split into Pending, Approved and Declined, so it is always clear which quotes still need attention.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 94,
+              top: 146,
+              width: 672,
+              cover: false,
+              images: [{ src: estimateActions, alt: "A pending estimate with its actions: send, work order, convert to invoice, duplicate and print" }],
+            },
+          ],
+        },
+      },
+      {
+        title: "Getting paid on time begins before the work starts",
+        text: "That is why payment terms live inside the estimate. While preparing it, contractors can request a deposit, split the total into a payment schedule and allow online card payments. Later, each payment is recorded as an amount, a percentage or the full balance, and the invoice always shows what has been paid and what is still due.",
+        layout: "wide",
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: 145,
+              top: 200,
+              width: 1152,
+              gap: 24,
+              cover: false,
+              images: [
+                { src: payment1, alt: "Requesting a $500 deposit while editing an estimate" },
+                { src: payment2, alt: "A payment schedule: the first payment’s amount, notes and date" },
+                { src: payment3, alt: "Payments: total cost, paid and due, with online card payments switched on" },
+              ],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseCta />
+
+  <CaseStory
+    start={4}
+    items={[
+      {
+        title: "Plans change, so agreements must be easy to update",
+        text: "Jobs rarely go exactly as quoted. Change orders let contractors add extra work to an existing invoice, see the new total straight away and collect both signatures in one place. Contract terms, client signatures and the contractor’s own signature work the same way across estimates and change orders, so every agreement is recorded before the work changes.",
+        layout: "shot-left",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 146,
+              width: 699,
+              gap: 24,
+              cover: false,
+              images: [
+                { src: change1, alt: "A new change order: its changes, totals, signatures and date" },
+                { src: change2, alt: "Adding an item to the change order: title, quantity, rate and tax" },
+                { src: change3, alt: "Signing the document on the phone" },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "A client is a relationship, not just a phone number",
+        text: "Contractors work with homeowners and subcontractors, often across many jobs. Each contact has a profile with their invoices, estimates, documents and job photos, and the address opens straight into a map, so the full history of every relationship is always one tap away.",
+        layout: "shot-right",
+        shot: {
+          size: BOX,
+          layers: [
+            {
+              left: 80,
+              top: 146,
+              width: 699,
+              gap: 24,
+              cover: false,
+              images: [
+                { src: client1, alt: "Contacts, split into subcontractors and customers" },
+                { src: client2, alt: "A contact’s details: phone, email, address and their invoices, estimates, documents and photos" },
+                { src: client3, alt: "A contact’s documents: archives, a docs file and a PDF" },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        title: "The site, the office and the platform team need one product in three shapes",
+        text: "The mobile app is built for quick actions between visits, while the desktop version gives more room to prepare documents and review them side by side. An admin panel gives the platform team an overview of users, estimates, invoices, revenue and fees. All three share the same structure and language, so switching between them never feels like learning a new tool.",
+        layout: "wide",
+        shot: {
+          size: WIDE,
+          layers: [
+            {
+              left: -231,
+              top: 230,
+              width: 1931,
+              gap: 25,
+              cover: false,
+              images: [
+                { src: desktop, alt: "The desktop app’s invoices, with their statuses, progress and amounts" },
+                { src: admin, alt: "The admin panel’s dashboard: revenue, estimates, invoices and last month’s users" },
+              ],
+            },
+          ],
+        },
+      },
+    ]}
+  />
+
+  <CaseOutcome
+    text="By the end of the engagement, BIDL had a complete MVP across mobile, desktop and an admin panel: onboarding, a six-step estimate builder, estimate statuses, invoices, work orders, change orders, signatures, payments and client profiles. We also prepared a five-stage upgrade with help, notifications, QuickBooks sync, homeowner financing, a calendar, reports, tasks and search, giving the team a clear path to keep building."
+  />
+</Layout>

@@ -25,6 +25,9 @@ type Item =
       /** Columns (292 each at 1920) the point is moved right by, so points
           in a row can step across the page. */
       indent?: number;
+      /** A small label ("The business model") in the number's place; the
+          point then takes no number. */
+      label?: string;
     }
   | {
       /** Screenshots alone across the width, with no number: one picture
@@ -42,9 +45,11 @@ interface Props {
 }
 
 const { intro, items, start = 1 } = Astro.props;
-/* Points are numbered in order; screenshots on their own take no number. */
+/* Points are numbered in order; screenshots on their own and labelled
+   points take no number. */
+const numbered = (item: Item) => item.layout !== "shot" && !("label" in item && item.label);
 const number = (index: number) =>
-  String(start + items.slice(0, index).filter((item) => item.layout !== "shot").length).padStart(2, "0");
+  String(start + items.slice(0, index).filter(numbered).length).padStart(2, "0");
 ---
 
 <CaseSection class="case-story">
@@ -70,7 +75,11 @@ const number = (index: number) =>
             style={"indent" in item && item.indent ? `--_indent: ${item.indent};` : undefined}
           >
             <div class="case-story_text">
-              <p class="case-number text-style-h4" aria-hidden="true" data-lines>{number(index)}</p>
+              {"label" in item && item.label ? (
+                <Paragraph variant="label" class="case-story_label color-faded">{item.label}</Paragraph>
+              ) : (
+                <p class="case-number text-style-h4" aria-hidden="true" data-lines>{number(index)}</p>
+              )}
               <Heading tag={intro ? "h3" : "h2"} variant="h3" class="case-story_title">
                 {item.title}
               </Heading>
@@ -180,7 +189,7 @@ const number = (index: number) =>
           row-gap: var(--space-9);
         }
 
-        & .case-number {
+        & :is(.case-number, .case-story_label) {
           grid-row: 1 / span 2;
         }
 
