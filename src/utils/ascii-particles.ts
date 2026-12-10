@@ -137,7 +137,7 @@ export function asciiParticles(
     rgb(style.getPropertyValue(name).trim()) ?? rgb(fallback)!;
   const light = read("--light-100", "#ffffff");
   const grey = read("--dark-700", "#2a2a2a");
-  const dark = read("--dark-900", "#121212");
+  const dark = read("--dark-900", "#0d0d0d");
   const mono = style.getPropertyValue("--mono-family").trim() || "monospace";
   /* At a set glyph size: the hero's glyph font and grid. */
   const hero = glyph ? document.querySelector<HTMLElement>(".ascii-stage_wrap") : null;

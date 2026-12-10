@@ -29,18 +29,45 @@ export const TILE_GLOWS: Record<string, TileGlow> = {
   "service-audit": { beam: "Face_3", toward: [10.6, -9.1], strength: 0.85 },
 };
 
-/* A face's outline, from its path (absolute M, L, H and V, as Figma
-   writes them). */
+/* Points taken along each curve, so the outline follows its bend. */
+const CURVE_STEPS = 4;
+
+/* A face's outline, from its path (absolute M, L, H, V, C, Q and Z, as
+   Figma writes them). Curves are sampled along their length. Any other
+   command stops the build rather than drawing a broken light. */
 function outline(d: string) {
   const points: [number, number][] = [];
   let x = 0;
   let y = 0;
-  for (const [, command, args] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
-    const n = args.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  for (const [, command, args] of d.matchAll(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/gi)) {
+    const n = (args.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
     if (command === "M" || command === "L")
       for (let i = 0; i + 1 < n.length; i += 2) points.push([(x = n[i]), (y = n[i + 1])]);
     else if (command === "H") n.forEach((v) => points.push([(x = v), y]));
     else if (command === "V") n.forEach((v) => points.push([x, (y = v)]));
+    else if (command === "C")
+      for (let i = 0; i + 5 < n.length; i += 6) {
+        const [x1, y1, x2, y2, x3, y3] = n.slice(i, i + 6);
+        for (let s = 1; s <= CURVE_STEPS; s++) {
+          const t = s / CURVE_STEPS;
+          const u = 1 - t;
+          const [a, b, c, e] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+          points.push([a * x + b * x1 + c * x2 + e * x3, a * y + b * y1 + c * y2 + e * y3]);
+        }
+        [x, y] = [x3, y3];
+      }
+    else if (command === "Q")
+      for (let i = 0; i + 3 < n.length; i += 4) {
+        const [x1, y1, x2, y2] = n.slice(i, i + 4);
+        for (let s = 1; s <= CURVE_STEPS; s++) {
+          const t = s / CURVE_STEPS;
+          const u = 1 - t;
+          points.push([u * u * x + 2 * u * t * x1 + t * t * x2, u * u * y + 2 * u * t * y1 + t * t * y2]);
+        }
+        [x, y] = [x2, y2];
+      }
+    else if (command.toUpperCase() !== "Z")
+      throw new Error(`service-tile: a glowing part's path uses "${command}", which its light can't follow yet`);
   }
   return points;
 }

@@ -243,6 +243,10 @@ const cards = await slotContent(Astro.slots);
   /* Share of the held scroll spent on the first card before the row starts
      to move, so it settles there for a moment. */
   const HOLD = 0.1;
+  /* And on the last card once the row has stopped, before the page carries
+     on, so the final case can be taken in rather than scrolled straight
+     past. */
+  const HOLD_END = 0.14;
 
   /* Distance a press has to travel before it counts as a drag, not a click. */
   const THRESHOLD = 6;
@@ -377,7 +381,7 @@ const cards = await slotContent(Astro.slots);
            where the row shows that card. */
         row.scrollLeft = 0;
         const held = pinned.end - pinned.start;
-        const shift = held * (1 - HOLD);
+        const shift = held * (1 - HOLD - HOLD_END);
         const to = Math.min(snapPoints()[index], shift);
         window.scrollTo({
           top: pinned.start + held * HOLD + to,
@@ -409,7 +413,8 @@ const cards = await slotContent(Astro.slots);
 
     /* From 48rem up, with motion, the section holds once its heading and
        row sit centred on the screen, and scrolling the page moves the row
-       along until its last card is in; then the page carries on. */
+       along until its last card is in, holds there a moment, then the page
+       carries on. */
     const mm = gsap.matchMedia();
     if (section && header && viewport && list && !document.documentElement.classList.contains("stacki-designer")) {
       mm.add("(width >= 48rem) and (prefers-reduced-motion: no-preference)", () => {
@@ -434,13 +439,13 @@ const cards = await slotContent(Astro.slots);
         fit();
         ScrollTrigger.addEventListener("refreshInit", fit);
         const shift = () => Math.max(0, row.scrollWidth - row.clientWidth);
-        /* A short rest on the first card, then the row moves the rest of
-           the way. */
+        /* A short rest on the first card, the row moves the rest of the
+           way, then a rest on the last card before the pin lets go. */
         const tween = gsap.timeline({
           scrollTrigger: {
             trigger: header,
             start: () => `top ${holdAt(header, viewport).top}`,
-            end: () => `+=${shift() / (1 - HOLD)}`,
+            end: () => `+=${shift() / (1 - HOLD - HOLD_END)}`,
             pin: section,
             /* Off by default inside a flex parent like <main>. */
             pinSpacing: true,
@@ -452,9 +457,12 @@ const cards = await slotContent(Astro.slots);
         });
         tween.to(
           list,
-          { x: () => -shift(), ease: "none", force3D: true, duration: 1 - HOLD },
+          { x: () => -shift(), ease: "none", force3D: true, duration: 1 - HOLD - HOLD_END },
           HOLD,
         );
+        /* Nothing moves here: it only stretches the timeline to 1, so the
+           last stretch of the pin is the rest on the last card. */
+        tween.to({}, { duration: HOLD_END });
         pinned = tween.scrollTrigger ?? null;
         /* Focus, find-in-page or a selection drag can still scroll a hidden
            overflow; keep the row's own scroll at the start. */
