@@ -8,7 +8,7 @@ import ContentBookCall from "@/components/Content/ContentBookCall.astro";
 import SmoothScroll from "@/components/Global/SmoothScroll.astro";
 import ScrollReveal from "@/components/Global/ScrollReveal.astro";
 import PageTransition from "@/components/Global/PageTransition.astro";
-import PageSwap from "@/components/Global/PageSwap.astro";
+import Barba from "@/components/Global/Barba.astro";
 import ScrambleCursor from "@/components/Interactive/ScrambleCursor.astro";
 import type { SeoProps } from "@/types.ts";
 
@@ -30,6 +30,11 @@ const {
   nav = true,
   ...seo
 } = Astro.props;
+
+/* Barba's name for the page, which its transitions go by: the home page
+   always loads afresh with its loader. */
+const path = Astro.url.pathname;
+const namespace = path === "/" ? "home" : path.startsWith("/case/") ? "case" : "page";
 ---
 
 <!doctype html>
@@ -41,15 +46,20 @@ const {
   <body>
     <SkipLink />
     <PageTransition />
-    <PageSwap />
-    {nav && <Nav />}
-    <main id="main" tabindex="-1" data-reveal={reveal ? "" : undefined}>
-      <slot />
-    </main>
-    <Footer />
+    {/* Barba swaps the container, from the nav to the footer: see Barba. */}
+    <div data-barba="wrapper">
+      <div data-barba="container" data-barba-namespace={namespace}>
+        {nav && <Nav />}
+        <main id="main" tabindex="-1" data-reveal={reveal ? "" : undefined}>
+          <slot />
+        </main>
+        <Footer />
+      </div>
+    </div>
     <ContentBookCall />
     <SmoothScroll />
     <ScrambleCursor />
     {reveal && <ScrollReveal />}
+    <Barba />
   </body>
 </html>

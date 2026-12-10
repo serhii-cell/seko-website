@@ -43,6 +43,11 @@ if (typeof window !== "undefined") {
   );
 }
 
+/** The page's Lenis, once SmoothScroll has made it. */
+export function getLenis(): Lenis | null {
+  return lenis;
+}
+
 export function bindLenis(instance: Lenis) {
   lenis = instance;
 }
