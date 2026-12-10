@@ -346,7 +346,7 @@ const at = (x: number, y: number) =>
        the 1640px working area: 228, a 162 gap, then 1250 holding an 860
        measure. The measure never drops below the chart's 40rem, so on
        narrower screens it takes the free space on the right first. Text is
-       BG normal (#121212); only the paragraph keeps the theme's text. */
+       BG normal (--dark-900); only the paragraph keeps the theme's text. */
     .observations-main_row {
       --_measure: max(calc(860 / 1250 * 100%), 40rem);
       display: grid;

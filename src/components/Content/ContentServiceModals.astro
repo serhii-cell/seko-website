@@ -5,7 +5,8 @@ import Paragraph from "@/components/Typography/Paragraph.astro";
 import Button from "@/components/Button.astro";
 import Accordion from "@/components/Interactive/Accordion.astro";
 import AccordionItem from "@/components/Interactive/AccordionItem.astro";
-import StepForm from "@/components/Form/StepForm.astro";
+import CalEmbed from "@/components/Interactive/CalEmbed.astro";
+import { BOOKING_LINK } from "@/consts.ts";
 import websiteTile from "@/assets/home/services/service-website-tile.svg?raw";
 import productTile from "@/assets/home/services/service-product-tile.svg?raw";
 import auditTile from "@/assets/home/services/service-audit-tile.svg?raw";
@@ -375,10 +376,9 @@ const ANSWER =
             </span>
             <Button
               element="link"
-              href="#contact"
+              href={`#${service.id}-call`}
               class="service-modal_cta"
-              data-modal-close
-              data-modal-open="book-call"
+              data-sheet-book
             >
               Book a Call
             </Button>
@@ -495,11 +495,30 @@ const ANSWER =
           </div>
         </div>
 
-        <div class="service-modal_contact theme-dark">
-          <h3 class="service-modal_contact-title text-style-label">
-            Let's talk
-          </h3>
-          <StepForm name={`${service.id}-call`} class="service-modal_steps" />
+        {/* Where the bar's Book a Call leads: the booking calendar, as in
+            the footer, with the room to show a day's times beside the
+            month. */}
+        <div id={`${service.id}-call`} class="service-modal_contact theme-dark">
+          <div class="service-modal_contact-head dashed dashed-bottom">
+            <div class="service-modal_contact-intro">
+              <p class="service-modal_contact-label text-style-label">
+                Let's talk
+              </p>
+              <Heading tag="h3" variant="h4" data-lines>
+                Schedule a call with us!
+              </Heading>
+            </div>
+            <div class="service-modal_contact-note">
+              <Paragraph variant="main" class="color-faded">
+                Pick a time that suits you for a 30-minute call about your
+                project.
+              </Paragraph>
+              <p class="service-modal_contact-clock">
+                <time class="service-modal_time">8:31 AM</time>, Ukraine
+              </p>
+            </div>
+          </div>
+          <CalEmbed link={BOOKING_LINK} class="service-modal_calendar" details />
         </div>
       </Modal>
     ))
@@ -517,7 +536,8 @@ const ANSWER =
     ".service-modal_icon",
     ".service-modal_close",
     ".service-modal_faq-list",
-    ".service-modal_steps",
+    ".service-modal_contact-clock",
+    ".service-modal_calendar",
   ].join(", ");
 
   /* Each sheet's text, blocks and tile glow come in as on the homepage each
@@ -601,6 +621,62 @@ const ANSWER =
         });
       });
     return () => listening.abort();
+  });
+
+  /* Book a Call, in a sheet's bar, glides down to the sheet's own
+     calendar and starts it loading on the way. The calendar
+     also loads by itself as the reader nears it: the sheet scrolls on its
+     own, which the calendar's own watch on the screen can't see ahead in.
+     Without the script, the link still jumps there. */
+  onPage(() => {
+    const listening = new AbortController();
+    const { signal } = listening;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const watches: IntersectionObserver[] = [];
+    document
+      .querySelectorAll<HTMLDialogElement>(".service-modal_wrap")
+      .forEach((modal) => {
+        const contact = modal.querySelector<HTMLElement>(".service-modal_contact");
+        if (!contact) return;
+        const calendar = contact.querySelector<HTMLElement>(".service-modal_calendar");
+        const load = () => calendar?.dispatchEvent(new CustomEvent("cal-embed-load"));
+        if (calendar) {
+          const near = new IntersectionObserver(
+            (entries) => {
+              if (!entries.some((entry) => entry.isIntersecting)) return;
+              near.disconnect();
+              load();
+            },
+            { root: modal, rootMargin: "0px 0px 150% 0px" },
+          );
+          near.observe(calendar);
+          watches.push(near);
+        }
+        modal.addEventListener(
+          "click",
+          (event) => {
+            const link = (event.target as Element | null)?.closest("[data-sheet-book]");
+            if (!link) return;
+            event.preventDefault();
+            load();
+            const margin = parseFloat(getComputedStyle(contact).scrollMarginTop) || 0;
+            const top =
+              modal.scrollTop +
+              contact.getBoundingClientRect().top -
+              modal.getBoundingClientRect().top -
+              margin;
+            modal.scrollTo({ top, behavior: still.matches ? "auto" : "smooth" });
+            /* Keyboard focus follows, as the link's own jump would take it. */
+            contact.tabIndex = -1;
+            contact.focus({ preventScroll: true });
+          },
+          { signal },
+        );
+      });
+    return () => {
+      listening.abort();
+      watches.forEach((watch) => watch.disconnect());
+    };
   });
 
   /* Each sheet's particles run only while that sheet is open. */
@@ -1146,33 +1222,78 @@ const ANSWER =
       }
     }
 
-    /* Contact */
+    /* Contact: a head like the footer's, then the calendar, sharing one
+       measure centred on the dark band. */
     .service-modal_contact {
+      --_measure: 62rem;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: var(--space-7);
-      padding: var(--_inset);
-      padding-block: 5rem;
+      gap: var(--space-8);
+      padding: 5rem var(--_inset);
       background-color: var(--dark-950);
-      text-align: center;
+      /* Clear of the bar when Book a Call brings it up. */
+      scroll-margin-top: 4.5rem;
+
+      &:focus {
+        outline: none;
+      }
 
       @media (width < 64rem) {
         padding-block: var(--space-11);
+        scroll-margin-top: 4rem;
       }
     }
 
-    /* A small caps label over the form, on its left edge. */
-    .service-modal_contact-title {
+    .service-modal_contact-head,
+    .service-modal_calendar {
       width: 100%;
-      max-width: 54rem;
-      margin: 0;
-      color: color-mix(in srgb, var(--text) 60%, transparent);
-      text-align: start;
+      max-width: var(--_measure);
     }
 
-    .service-modal_steps {
-      max-width: 54rem;
+    /* Cal.com's card stands a little in from its frame on each side, so the
+       head is that much narrower, to line up with the card. */
+    .service-modal_contact-head {
+      max-width: calc(var(--_measure) - 2rem);
+    }
+
+    /* What it is on the left, when and where we are on the right, on one
+       baseline; stacked on a phone. */
+    .service-modal_contact-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-6) var(--space-9);
+      padding-bottom: var(--space-8);
+    }
+
+    .service-modal_contact-intro {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .service-modal_contact-label {
+      margin: 0;
+      color: color-mix(in srgb, var(--text) 60%, transparent);
+    }
+
+    .service-modal_contact-note {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      max-width: 22rem;
+    }
+
+    .service-modal_contact-clock {
+      margin: 0;
+      color: color-mix(in srgb, var(--text) 40%, transparent);
+      font-size: var(--text-main);
+      font-weight: var(--primary-medium);
+      line-height: var(--line-height-huge);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
   }
 </style>
