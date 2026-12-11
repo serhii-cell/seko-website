@@ -26,17 +26,18 @@ and CSS; this covers what changes once JavaScript is involved.
 - **Counters:** `Odometer` (from Osmo's Number Odometer) rolls each digit of a
   figure through 0–9 and fades it up from nothing. Figures inside one
   `data-odometer-group` roll together, one after another; on the first screen
-  they wait for their intro step and `LEAD`, further down for the scroll.
+  they wait for their intro step and `introLead()`, further down for the scroll.
 - **Dissolve:** `src/utils/dissolve.ts` turns a card dropping out of a deck
   into ASCII: an SVG mask takes it away cell by cell from its bottom edge,
   and each cell leaves a character that drifts off, turns green and fades,
   shown only around the deck. It reads the card's `yPercent`, so it follows
   the scroll both ways. The Services deck uses it while it is held.
-  `src/utils/page-dissolve.ts` does the same to a whole page as it leaves,
-  and plays it backwards as the next page arrives (see
-  [Page transitions](#page-transitions)); there, every cell of an image,
+  `src/utils/page-dissolve.ts` does the same to a whole page as it leaves
+  (see [Page transitions](#page-transitions)); there, every cell of an image,
   video or canvas comes away as a real piece of it, drifting off as it turns
-  into its character.
+  into its character. The pieces are drawn by a worker, on the graphics card
+  (`src/utils/page-dissolve-pieces.ts`), so there can be thousands and they
+  keep moving while the next page starts.
 - **Step form:** `StepForm` (from Osmo's Multi Step Form (Receipt)) asks one
   question at a time inside the Form component: the question leaves and the
   next rises in by its lines on the `osmo` ease, each answer prints onto a
@@ -134,16 +135,17 @@ take no `render` prop; the layout decides where they appear.
   `data-fade`, fade in from 0 opacity instead. Parts outside `<main>`
   that should join in, like the nav's, are marked `data-intro`. Whatever is on
   screen at load comes in in numbered steps, left to right and top to bottom:
-  each part carries `data-step`, step 1 starts when the first-load loader
-  hands the page over (`page-intro:content`), a moment before its glyphs
-  land in the hero's ASCII panel, and each step follows
-  0.1s later (`src/utils/intro.ts`). First, every rule on that screen —
+  each part carries `data-step`, step 1 starts when the loader hands the page
+  over (`page-intro:content`), as its screen dissolves, and each step follows
+  0.1s later (`src/utils/intro.ts`). Out of the loader or a page change all
+  of this is quicker, on `osmo-rise`, with no wait for the rules. First, every rule on that screen —
   `.dashed` lines, the frame rails and anything marked `data-draw` — draws
   itself in over 1.6s (`power3.inOut`), across from the left and down from
   the top, driven by a `--draw` variable from 0 to 1; the content in `<main>`
   starts 0.7s later, its blocks rising 1.125rem over 1s as they fade in over 1.6s. Items in the same step go in reading
   order, 0.06s apart; components with their own first-screen animation — the
-  hero's ASCII container and guides, the logo strip — start on their step too. The rest comes in as
+  hero's cube, which comes together out of code (`AsciiStage`), the guides,
+  the logo strip — start on their step too. The rest comes in as
   it scrolls into view: text once its top reaches `clamp(top 80%)`, section
   headlines tied to the scroll, blocks in batches (`top 90%`). A block marked `data-reveal="own"` runs its own reveal and is
   skipped, like the cards of `SectionHelpMain`, which slide up into their
@@ -153,25 +155,50 @@ take no `render` prop; the layout decides where they appear.
 
 ## Page transitions
 
-- Two components own them. `PageTransition` is the first-load loader: it plays
-  when the site is opened or reloaded, and whenever the home page is arrived
-  at. `Barba` drives every other page change. No other component animates the
-  page in or out.
-- Any page but home opened directly (a link from another site, a typed
-  address, a reload) gets the same loader; with no hero to land on, its cube
-  breaks apart to every side at the end as the backdrop lifts off the page.
-  A new tab opened from the site shows the page at once.
+- Two components own them, with one animation each. `PageTransition` is the
+  loader, the same on every page: it plays when the site is opened or
+  reloaded, and whenever the home page is arrived at. `Barba` drives every
+  other page change. No other component animates the page in or out.
+- The loader ends with its + fading into the cube, the cube breaking apart
+  to every side and its dark screen dissolving into code out of the cube. That
+  screen is the dissolve's own canvas by then (`coverScreen()`, put up behind
+  the cube as the loader starts), so its holes show the page itself, whatever
+  its colour (`startDissolve(null, "middle")`). Over a dark page, where there
+  is no white to see them by, its cells burn green as they go. The page's
+  first screen comes in from `OVERLAP` of the way on. A new tab opened from
+  the site shows the page at once.
 - `BaseLayout` wraps the nav, `<main>` and the footer in Barba's wrapper and
   container, both `display: contents`, so the layout is as if they weren't
   there; they become boxes only during a change. The container's namespace is
   `home`, `case` or `page`.
 - A link to a case study, or between them, swaps through Barba: on the click
-  the old page breaks up into code over black, from the bottom of the screen
-  up, while Barba fetches the next one; then it is cleaned up and removed, and
-  the next page builds itself back out of code at its top, top first, its
-  scripts starting as it does. Both ease in and out; the
-  next page starts as soon as the old one is all gone, out of the characters
-  still in the air. The hover tooltip (`ScrambleCursor`) hides on the click.
+  the old page breaks up into code over white (the case studies' own paper),
+  from the bottom of the screen up, while Barba fetches the next one
+  (`src/utils/page-dissolve.ts`). It starts on the click itself, before
+  anything else (`startDissolve()`): a worker draws it on a canvas over the
+  page, so nothing the page is busy with can hold it up.
+- The old page stays just as it is, untouched, until that white covers all of
+  it (`dissolved()`); only then is it taken away, unseen, and the canvas's
+  white with it (`clearPaper()`). Nothing before that may hide the page or
+  turn anything white: it shows as a flash.
+- The next page doesn't wait for that. Both are in the document for a moment:
+  the next one is laid over the dissolve (`is-arriving`: over the screen, no
+  background of its own) and, from `OVERLAP` of the way on, its first screen comes in
+  part by part (ScrollReveal), without the `LEAD` of a page opened directly,
+  while the old one's pieces still fly. Meanwhile `document.querySelector()`
+  and the like skip the old page (`lookPast()`), so a part that starts finds
+  only the next one's elements; the old page's cleanups run once it has gone
+  (`handOver()`). A part that measures the page's own scroll as it starts
+  wraps that in `onceAlone()`: until the pages have swapped, the scroll is
+  still the old one's.
+- No view transitions for this: in a recording from Zen (Firefox's engine) the
+  old page's picture never showed, so the screen was white from the click on.
+- The dissolve starts softly, or it shows as a flicker. Its cells set off one
+  after another, evenly, over `SPREAD`, each fading over `FADE` on `osmo-soft`
+  (Osmo's ease, joined only a little way in): never one ease over the whole
+  screen, which turns most of it white at once, in its quick middle. The next
+  page's first screen runs on `osmo-rise`, joined further in. The hover
+  tooltip (`ScrambleCursor`) fades on the click.
 - A link to the home page, and the browser's back button to it, load home
   afresh with no dissolve: the loader's backdrop covers the page on the click,
   and the loader plays from the top.
@@ -179,11 +206,11 @@ take no `render` prop; the layout decides where they appear.
   the page, links that open a modal, links inside a dialog and anything inside
   `[data-no-swap]`.
 - A page change brings in what the next page has that the current one
-  doesn't: its styles before it shows, its scripts once it is in, then
-  `astro:page-load`. Styles of pages left stay, scoped to their own parts.
-- The dissolve's mask is made ahead, while the page is idle, so a click
-  starts it at once; if it isn't ready within a moment, the page changes
-  without it. With reduced motion pages change straight away.
+  doesn't: its styles before it shows, its scripts once it is in, then the
+  lifecycle's start, a few parts a frame so the dissolve stays smooth. Styles of pages left stay, scoped to their own parts.
+- The dissolve is set out ahead, while the page is idle, so a click starts it
+  at once; in a browser that can't draw in a worker, or with reduced motion,
+  pages change straight away.
 - Clicks are ignored while a change runs (`preventRunning`).
 - Lenis, and anything else site-wide, is created once per visit, never per
   page. Lenis stops during a change and starts again after it.

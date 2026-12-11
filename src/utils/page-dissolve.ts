@@ -1,212 +1,326 @@
 /**
- * A page breaking up into code as it leaves, and building back out of code
- * as the next one arrives, the way the Services deck's cards dissolve
- * (src/utils/dissolve.ts), over the whole screen. Leaving, the page goes
- * cell by cell from the bottom of the screen up, in ragged patches, every
- * cell leaving a character behind that drifts down and to the left, turns
- * green and fades. Arriving, the same plays backwards: the characters drift
- * back in, pale again, and settle into the page, top first. Used by Barba's
+ * A page breaking up into code as it leaves, the way the Services deck's
+ * cards dissolve (src/utils/dissolve.ts), over the whole screen: it goes
+ * cell by cell from the bottom of the screen up, in ragged patches, on
+ * Osmo's ease, every cell leaving a character behind that drifts off down
+ * and to the left, on the same ease, turns green and fades. Used by Barba's
  * page changes (src/components/Global/Barba.astro).
  *
- * The page is broken up through a CSS mask, as the deck's cards are: one
- * tall strip, every step of the dissolve stacked in it, a pixel per cell,
- * scaled up crisply; each frame only moves it to the step it is at. The
- * characters are drawn on a canvas over everything. Where the page shows an
- * image (or a video, or a canvas such as the hero's cubes), each cell of it
+ * It starts on the click itself: a canvas over everything, drawn in a worker
+ * (src/utils/page-dissolve-pieces.ts) and so never held up by the page, has
+ * the holes, as paper over the page, and the characters. Where the page shows
+ * an image (or a video, or a canvas such as the hero's cubes), each cell of it
  * comes away as a real piece of the image, carried off the same way as it
  * turns into its character.
+ *
+ * The page itself isn't touched meanwhile: it stays where it is, under the
+ * canvas, until the canvas's paper covers all of it (`dissolved()`), and the
+ * next one starts to come in over the canvas. Then the old one can be taken
+ * away unseen, and once there is nothing but the paper's own colour behind,
+ * the paper goes too (`clearPaper()`). (It ran on a view transition once, so
+ * both pages could show at a time. In a recording from Zen, which runs on
+ * Firefox's engine, the old page's picture never showed: the screen was white
+ * from the click on, before anything had dissolved.)
+ *
+ * The loader goes the same way (`from` "middle"): out of its cube to every
+ * side, quicker, and quickening to its end. There the canvas is the loader's
+ * dark screen itself, with the page already behind it (`coverScreen()`), so
+ * its holes show the page, whatever its colour.
+ *
+ * In a browser that can't draw in a worker, the page changes without it.
  */
+import { gsap } from "@/utils/gsap.ts";
 import { patches, rgb } from "@/utils/dissolve.ts";
+import { nextFrame } from "@/utils/lifecycle.ts";
+import type { Answered, Told } from "@/utils/page-dissolve-pieces.ts";
 
-/** One character per cell, in CSS px: a little larger than the deck's,
-    as the whole screen goes. */
-const CELL = { w: 11, h: 16 };
-/** A cell fades over 1 / EDGE of the dissolve rather than blinking out. */
-const EDGE = 10;
-/** Share of the dissolve a released character stays visible. */
-const LIFE = 0.3;
-/** Steps in the mask strip, from whole to gone. */
-const STEPS = 90;
-/** Steps in the characters' colour, from pale to green. */
-const SHADES = 8;
-/** Share of the cells that leave a character, so the screen stays light
-    enough to draw smoothly. (Every cell of an image leaves a piece.) */
-const SHARE = 0.45;
-/** Share of its way a piece of an image takes to fade into its character. */
-const PIECE = 0.6;
+/** One piece per cell, in CSS px: the size of the deck's. */
+const CELL = { w: 6, h: 9 };
+/** The most of the screen, in square CSS px, at that size: on a larger one
+    the pieces grow with it, so there are never too many. */
+const AREA = 3.7e6;
+/** The most real pixels the canvas has: past it, on a large sharp screen, it
+    is drawn a little less sharp, so it stays smooth. */
+const PIXELS = 9e6;
+/** The square each character is drawn in, against its cell's height. */
+const TILE = 12 / 9;
+/** Share of the cells that leave a character. (Every cell of an image
+    leaves a piece.) */
+const SHARE = 0.35;
 const CHARS = "@%#*+=-:.xoMWqtc$&";
-/** Where the dissolve is over: every cell gone and the last character
-    faded. (It is measured 0 to 1, as the deck's is; past this nothing
-    moves.) */
-const GONE = 1 - 1 / EDGE;
-/** Where every cell is gone and only characters are left in the air. */
-const CLEAR = 1 - LIFE;
-/** Where a page arriving starts: its characters already in the air, the
-    faintest part of their way skipped, so the screen is never long empty
-    between two pages. */
-const ARRIVE = CLEAR + 0.1;
-/** Past its own length, the longest a dissolve may take to finish (a tab
-    in the background draws no frames) before it is taken as done. */
-const SLACK = 1500;
+/** The cells start to go one after another, evenly, over `SPREAD` ms, and
+    each fades on its own ease over `FADE` ms, as Osmo staggers things: one
+    ease over the lot turns most of the screen white at once, in its quick
+    middle, which shows as a flash. */
+const SPREAD = { bottom: 520, middle: 420 };
+const FADE = { bottom: 340, middle: 240 };
+/** How long a piece is in the air, in ms (some a little less or more). */
+const FLIGHT = { bottom: 1150, middle: 850 };
+/** Where it starts to go: a page from the bottom of the screen up, the
+    loader out of its middle. */
+export type From = "bottom" | "middle";
 
-type Cell = {
-  /* Its place in the grid, row by row. */
-  i: number;
-  x: number;
-  y: number;
-  t: number;
-  /* Whether it leaves a character. */
-  glyph: boolean;
-  /* Where its character goes from the cell, at the end of its way. */
-  dx: number;
-  dy: number;
-  shade: number;
-  char: number;
-};
+const ease = gsap.parseEase("osmo-soft");
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type Plan = {
+  id: number;
   width: number;
   height: number;
+  cell: { w: number; h: number };
   columns: number;
   rows: number;
-  /** Every cell, sorted by when it goes, and those times. */
-  flying: Cell[];
-  times: Float64Array;
-  /** The mask strip, as a data URL, decoded. */
-  strip: string;
+  from: From;
+  /** How long it takes the page to be all gone, in ms. */
+  gone: number;
 };
+
+/* The canvas the dissolve is drawn on, and the worker that draws on it: one
+   for the whole visit, made the first time it is needed. */
+type Stage = { canvas: HTMLCanvasElement; worker: Worker };
+let stage: Stage | null | undefined;
+/* The dissolve under way, if any. */
+let playing = 0;
+
+const cellSize = () => {
+  const k = Math.max(1, Math.sqrt((innerWidth * innerHeight) / AREA));
+  return { w: Math.round(CELL.w * k), h: Math.round(CELL.h * k) };
+};
+
+function getStage(): Stage | null {
+  if (stage !== undefined) return stage;
+  stage = null;
+  if (
+    typeof Worker === "undefined" ||
+    typeof OffscreenCanvas === "undefined" ||
+    !("transferControlToOffscreen" in HTMLCanvasElement.prototype)
+  )
+    return null;
+  const font =
+    getComputedStyle(document.documentElement).getPropertyValue("--mono-family").trim() ||
+    "monospace";
+  /* The characters, side by side in one picture. */
+  const tile = Math.round(cellSize().h * TILE);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const size = tile * dpr;
+  const sheet = new OffscreenCanvas(size * CHARS.length, size);
+  const ctx = sheet.getContext("2d");
+  if (!ctx) return null;
+  ctx.font = `${cellSize().h * dpr * 1.15}px ${font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  [...CHARS].forEach((char, index) => ctx.fillText(char, (index + 0.5) * size, size / 2));
+  const glyphs = sheet.transferToImageBitmap();
+
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.cssText =
+    "position:fixed;inset:0;z-index:200;pointer-events:none";
+  const worker = new Worker(new URL("./page-dissolve-pieces.ts", import.meta.url), {
+    type: "module",
+  });
+  const offscreen = canvas.transferControlToOffscreen();
+  const told: Told = { kind: "stage", canvas: offscreen, glyphs, count: CHARS.length, tile };
+  worker.postMessage(told, [offscreen, glyphs]);
+  stage = { canvas, worker };
+  return stage;
+}
+
+/* The worker's answer of one kind, to one plan. */
+function answer<K extends Answered["kind"]>(worker: Worker, kind: K, id: number) {
+  return new Promise<Extract<Answered, { kind: K }>>((resolve, reject) => {
+    const heard = ({ data }: MessageEvent<Answered>) => {
+      if (data.kind !== kind || data.id !== id) return;
+      off();
+      resolve(data as Extract<Answered, { kind: K }>);
+    };
+    const failed = () => {
+      off();
+      reject(new Error("No worker"));
+    };
+    const off = () => {
+      worker.removeEventListener("message", heard);
+      worker.removeEventListener("error", failed);
+    };
+    worker.addEventListener("message", heard);
+    worker.addEventListener("error", failed);
+  });
+}
 
 /* The next dissolve, made ahead for the screen's size, so a click starts
    it at once. */
-let ahead: { size: string; plan: Promise<Plan> } | null = null;
+let ahead: { kind: string; plan: Plan } | null = null;
 const screenSize = () =>
-  `${document.documentElement.clientWidth || innerWidth}x${innerHeight}`;
+  `${document.documentElement.clientWidth || innerWidth}x${innerHeight}@${devicePixelRatio}`;
+
+function getPlan(from: From) {
+  const kind = `${from} ${screenSize()}`;
+  if (ahead?.kind === kind) return ahead.plan;
+  const made = plan(from);
+  ahead = made && { kind, plan: made };
+  return made;
+}
 
 /** Makes the next dissolve ready ahead of time, for the screen as it is
-    now, while the page is idle. Safe to call again: it only remakes it
-    when the size has changed. */
-export function prepareDissolve() {
-  const size = screenSize();
-  if (ahead?.size === size) return;
-  const made = { size, plan: plan() };
-  made.plan.catch(() => {
-    if (ahead === made) ahead = null;
-  });
-  ahead = made;
+    now. Safe to call again: it only remakes it when the size has changed. */
+export function prepareDissolve(from: From = "bottom") {
+  if (!playing) getPlan(from);
 }
 
-/* The dissolve made ahead, if it fits the screen, or a new one; either way
-   the next one is made afresh, so no two page changes are alike. The page
-   arriving plays back the one the page leaving used. */
-let used: { size: string; plan: Promise<Plan> } | null = null;
-function takePlan(arriving: boolean) {
-  const size = screenSize();
-  if (arriving && used?.size === size) return used.plan;
-  const ready = ahead?.size === size ? ahead.plan : plan();
-  ahead = null;
-  used = arriving ? null : { size, plan: ready };
-  return ready;
+/**
+ * Puts the loader's dark screen up as a canvas, right after `behind` (which
+ * it looks just like, and which can go once it is there), for
+ * `startDissolve(null, "middle")` to break up. Answers whether it is there.
+ */
+export async function coverScreen(behind: HTMLElement) {
+  if (playing) return false;
+  const p = getPlan("middle");
+  if (!p || !stage) return false;
+  const there = answer(stage.worker, "ready", p.id).then(
+    () => true,
+    () => false,
+  );
+  arm(null, p, behind);
+  if (!(await Promise.race([there, wait(2500).then(() => false)]))) return false;
+  await shown();
+  return true;
 }
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Longest a click waits for its dissolve to be ready, in ms; past it the
-    page changes without one. */
-const READY = 600;
-
-/* The first index whose time is above `value`. */
-function after(times: Float64Array, value: number) {
-  let low = 0;
-  let high = times.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (times[middle] <= value) low = middle + 1;
-    else high = middle;
-  }
-  return low;
+/** Takes that screen away again, whole. */
+export function uncoverScreen() {
+  if (!playing) stage?.canvas.remove();
 }
 
-/* Each cell's moment: the bottom of the screen first, in ragged patches,
-   all gone with room for the last characters to fade (as in the deck). Then
-   the strip: every step one under the other, a cell kept while the
-   dissolve is still ahead of it, fading over 1 / EDGE of it. */
-async function plan(): Promise<Plan> {
+/* The images last taken: for which dissolve, and where the page was. */
+let taken = { id: 0, y: 0 };
+
+/** Puts the stage up and takes the images of `page`, as the button goes
+    down on a link, so the click that follows has nothing left to wait for. */
+export function armDissolve(page: HTMLElement) {
+  if (playing) return;
+  const p = getPlan("bottom");
+  if (p) arm(page, p);
+}
+
+function arm(page: HTMLElement | null, p: Plan, behind?: HTMLElement) {
+  if (!stage) return;
+  const { canvas, worker } = stage;
+  canvas.style.width = `${p.width}px`;
+  canvas.style.height = `${p.height}px`;
+  canvas.style.zIndex = page ? "200" : "auto";
+  if (behind) behind.after(canvas);
+  else if (!canvas.isConnected || (page && canvas.parentElement !== document.body))
+    document.body.append(canvas);
+  if (taken.id === p.id && Math.abs(taken.y - scrollY) < 1) return;
+  taken = { id: p.id, y: scrollY };
+  if (!page) return;
+  const { shot, covered } = capture(page, p);
+  const told: Told = { kind: "images", shot, covered };
+  worker.postMessage(told, shot ? [shot, covered.buffer] : [covered.buffer]);
+}
+
+/* Waits until what the page is now is on screen. A frame being drawn isn't
+   enough: it may take the browser a few more to show it. But an animation
+   the graphics card runs isn't ready before its first frame is up. */
+export async function shown() {
+  const sign = document.createElement("i");
+  sign.style.cssText =
+    "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;will-change:opacity;pointer-events:none";
+  document.body.append(sign);
+  const animation = sign.animate({ opacity: [0, 0.01] }, 1000);
+  await Promise.race([animation.ready.catch(() => {}), wait(400)]);
+  await nextFrame();
+  animation.cancel();
+  sign.remove();
+}
+
+/* When each cell starts to go: the bottom of the screen first, or its middle,
+   with a ragged edge; and where its piece goes. The worker keeps them. */
+let plans = 0;
+function plan(from: From): Plan | null {
+  const set = getStage();
+  if (!set) return null;
+  const id = ++plans;
   const width = document.documentElement.clientWidth || innerWidth;
   const height = innerHeight;
-  const columns = Math.ceil(width / CELL.w);
-  const rows = Math.ceil(height / CELL.h);
+  const cell = cellSize();
+  const columns = Math.ceil(width / cell.w);
+  const rows = Math.ceil(height / cell.h);
   const noise = patches(7, 5);
-  const times = new Float64Array(columns * rows);
-  let low = Infinity;
-  let high = -Infinity;
+  const times = new Float32Array(columns * rows);
   for (let row = 0, i = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++, i++) {
       const u = (col + 0.5) / columns;
       const v = (row + 0.5) / rows;
-      const t = 0.35 * noise(u, v) + 0.2 * Math.random() + 0.45 * (1 - v);
-      times[i] = t;
-      low = Math.min(low, t);
-      high = Math.max(high, t);
+      const along =
+        from === "bottom"
+          ? 1 - v
+          : Math.hypot(u - 0.5, ((v - 0.5) * height) / width) / Math.hypot(0.5, (0.5 * height) / width);
+      /* Less ragged out of the middle, and round to begin with, or it reads
+         as beside the cube. */
+      const ragged = from === "bottom" ? 0.26 : 0.18;
+      const patchy = from === "bottom" ? 1 : Math.min(1, along / 0.5);
+      times[i] = ragged * patchy * noise(u, v) + 0.06 * Math.random() + (0.94 - ragged) * along;
     }
   }
-  const flying: Cell[] = [];
+  const order = Array.from(times, (_, index) => index).sort((a, b) => times[a] - times[b]);
+  order.forEach((index, place) => {
+    /* Evenly, cell by cell. Out of the middle that would slow down towards
+       the edges, as there are ever more cells to go through on the way: its
+       front speeds up instead. */
+    const share = place / order.length;
+    times[index] = (from === "bottom" ? share : share ** 0.4) * SPREAD[from];
+  });
+  const gone = SPREAD[from] + FADE[from];
+  /* Off to the left, and mostly down; or away from the middle. Never much
+     further in a frame than a piece is wide, or its way looks like sparks. */
+  const drift = (x: number, y: number) => {
+    if (from === "bottom") return [-30 - 130 * Math.random(), -15 + 60 * Math.random()];
+    const way = Math.atan2(y - height / 2, x - width / 2) + (Math.random() - 0.5) * 0.9;
+    const far = 40 + 150 * Math.random();
+    return [Math.cos(way) * far, Math.sin(way) * far];
+  };
+  const cells = new Float32Array(times.length * 8);
   for (let i = 0; i < times.length; i++) {
-    times[i] = 1 / EDGE + ((times[i] - low) / (high - low)) * (1 - LIFE - 1 / EDGE);
-    const x = (i % columns) * CELL.w + CELL.w / 2;
-    const y = Math.floor(i / columns) * CELL.h + CELL.h / 2;
-    /* Down and to the left. */
-    flying.push({
-      i,
-      x,
-      y,
-      t: times[i],
-      glyph: Math.random() < SHARE,
-      dx: -20 - 180 * Math.random(),
-      dy: -10 + 70 * Math.random(),
-      shade: Math.random(),
-      char: Math.floor(Math.random() * CHARS.length),
-    });
+    const x = ((i % columns) + 0.5) * cell.w;
+    const y = (Math.floor(i / columns) + 0.5) * cell.h;
+    cells.set(
+      [
+        x,
+        y,
+        ...drift(x, y),
+        Math.random(),
+        Math.floor(Math.random() * CHARS.length),
+        Math.random() < SHARE ? 1 : 0,
+        times[i],
+      ],
+      i * 8,
+    );
   }
-  flying.sort((a, b) => a.t - b.t);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = columns;
-  canvas.height = rows * (STEPS + 1);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("No canvas");
-  const frame = ctx.createImageData(columns, rows);
-  const data = frame.data;
-  for (let step = 0; step <= STEPS; step++) {
-    const d = step / STEPS;
-    for (let i = 0; i < times.length; i++) {
-      const kept = Math.max(0, Math.min(1, EDGE * (times[i] - d)));
-      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = 255;
-      data[i * 4 + 3] = Math.round(kept * 255);
-    }
-    ctx.putImageData(frame, 0, step * rows);
-  }
-  /* Encoded straight away: `toBlob` waits for the page to be idle, which a
-     busy page can put off for a second. */
-  const strip = canvas.toDataURL("image/png");
-  const image = new Image();
-  image.src = strip;
-  /* Decoded before it goes on, so the page doesn't blink out for a frame;
-     a page in the background may never get round to it, so not for long. */
-  await Promise.race([image.decode().catch(() => {}), wait(250)]);
-  return {
-    width,
-    height,
+  const told: Told = {
+    kind: "plan",
+    id,
     columns,
     rows,
-    flying,
-    times: Float64Array.from(flying, (cell) => cell.t),
-    strip,
+    gone,
+    fade: FADE[from],
+    ease: Float32Array.from({ length: 501 }, (_, index) => ease(index / 500)),
+    width,
+    height,
+    dpr: Math.min(devicePixelRatio || 1, 2, Math.sqrt(PIXELS / (width * height))),
+    cell,
+    times,
+    cells,
+    screen: from === "middle" ? getColours().ink : null,
   };
+  set.worker.postMessage(told, [times.buffer, cells.buffer]);
+
+  return { id, width, height, cell, columns, rows, from, gone };
 }
 
 /* The images on screen in `page`, as they are now: drawn into one picture
    of the screen, and which cells they cover. */
-type Pieces = { shot: HTMLCanvasElement; scale: number; covered: Uint8Array };
+type Pieces = { shot: ImageBitmap | null; covered: Uint8Array };
 
 /* Where an image's picture is drawn in its box, by its `object-fit` and
    `object-position`. */
@@ -235,19 +349,39 @@ const overlap = (a: Box, b: Box): Box | null => {
 };
 type Box = { left: number; top: number; right: number; bottom: number };
 
-function capture(page: HTMLElement, p: Plan): Pieces | null {
+/* The shade over a work card's picture (Card), so a piece of the picture is
+   as dark as it was on the page. */
+function shade(ctx: OffscreenCanvasRenderingContext2D, element: HTMLElement) {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  if (top > innerHeight || top + height < 0) return;
+  const inside = /^linear-gradient\((.*)\)$/.exec(getComputedStyle(element).backgroundImage)?.[1];
+  const stops = inside?.split(/,\s*(?![^(]*\))/).map((stop) => /^(.+) ([\d.]+)%$/.exec(stop));
+  if (!stops?.every((stop) => stop)) return;
+  const gradient = ctx.createLinearGradient(0, top, 0, top + height);
+  try {
+    stops.forEach((stop) => gradient.addColorStop(Number(stop![2]) / 100, stop![1]));
+  } catch {
+    return;
+  }
+  /* Over what is drawn there, never past it. */
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = gradient;
+  ctx.fillRect(left, top, width, height);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function capture(page: HTMLElement, p: Plan): Pieces {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const scale = p.width * p.height * dpr * dpr <= 8e6 ? dpr : 1;
-  const shot = document.createElement("canvas");
-  shot.width = Math.round(p.width * scale);
-  shot.height = Math.round(p.height * scale);
+  const shot = new OffscreenCanvas(Math.round(p.width * scale), Math.round(p.height * scale));
   const ctx = shot.getContext("2d");
-  if (!ctx) return null;
-  ctx.scale(scale, scale);
   const covered = new Uint8Array(p.columns * p.rows);
+  if (!ctx) return { shot: null, covered };
+  ctx.scale(scale, scale);
   const screen: Box = { left: 0, top: 0, right: p.width, bottom: p.height };
   let any = false;
-  page.querySelectorAll<HTMLElement>("img, video, canvas").forEach((element) => {
+  page.querySelectorAll<HTMLElement>("img, video, canvas, .card_shade").forEach((element) => {
+    if (element.matches(".card_shade")) return shade(ctx, element);
     const source = element as HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
     const [width, height] =
       source instanceof HTMLImageElement
@@ -289,240 +423,100 @@ function capture(page: HTMLElement, p: Plan): Pieces | null {
     }
     any = true;
     /* The cells whose middle it covers. */
-    const col0 = Math.max(0, Math.ceil(drawn.left / CELL.w - 0.5));
-    const col1 = Math.min(p.columns - 1, Math.floor(drawn.right / CELL.w - 0.5));
-    const row0 = Math.max(0, Math.ceil(drawn.top / CELL.h - 0.5));
-    const row1 = Math.min(p.rows - 1, Math.floor(drawn.bottom / CELL.h - 0.5));
+    const col0 = Math.max(0, Math.ceil(drawn.left / p.cell.w - 0.5));
+    const col1 = Math.min(p.columns - 1, Math.floor(drawn.right / p.cell.w - 0.5));
+    const row0 = Math.max(0, Math.ceil(drawn.top / p.cell.h - 0.5));
+    const row1 = Math.min(p.rows - 1, Math.floor(drawn.bottom / p.cell.h - 0.5));
     for (let row = row0; row <= row1; row++)
       covered.fill(1, row * p.columns + col0, row * p.columns + col1 + 1);
   });
-  return any ? { shot, scale, covered } : null;
-}
-
-/* The images on screen in `page` that are still loading, given a moment
-   to come in, so a page arriving breaks out of its real pictures. */
-function imagesIn(page: HTMLElement, most: number) {
-  const loading = [...page.querySelectorAll("img")].filter((image) => {
-    if (image.complete) return false;
-    const box = image.getBoundingClientRect();
-    return box.bottom > 0 && box.top < innerHeight && box.width > 0;
-  });
-  if (loading.length === 0) return Promise.resolve();
-  return Promise.race([Promise.all(loading.map((image) => image.decode().catch(() => {}))), wait(most)]);
-}
-
-const MASK = [
-  "mask-image",
-  "-webkit-mask-image",
-  "mask-size",
-  "-webkit-mask-size",
-  "mask-position",
-  "-webkit-mask-position",
-  "mask-repeat",
-  "-webkit-mask-repeat",
-  "image-rendering",
-];
-
-/* Plays a dissolve on `page` over `duration` ms: away, from whole (0) to
-   gone (GONE), or arriving, back from gone to whole. Leaving, it resolves
-   as soon as the page is all gone, its last characters fading on their own
-   over the next page's arrival; arriving, once the page is whole. */
-async function play(
-  page: HTMLElement,
-  duration: number,
-  arriving: boolean,
-  shown: () => void,
-): Promise<void> {
-  const [p] = await Promise.all([
-    Promise.race([takePlan(arriving).catch(() => null), wait(READY).then(() => null)]),
-    arriving ? imagesIn(page, 300) : null,
-  ]);
-  if (!p) {
-    shown();
-    return;
+  try {
+    return { shot: any ? shot.transferToImageBitmap() : null, covered };
+  } catch {
+    return { shot: null, covered: covered.fill(0) };
   }
-  const pieces = capture(page, p);
-  const from = arriving ? ARRIVE : 0;
-  const to = arriving ? 0 : GONE;
+}
+
+/* The dissolve's colours, in RGB, as the page behind it is now. */
+type Colours = Pick<Extract<Told, { kind: "play" }>, "deep" | "green" | "paper" | "ember">;
+function getColours(from: From = "bottom"): Colours & { ink: number[] } {
   const style = getComputedStyle(document.documentElement);
-  const paper = rgb(style.getPropertyValue("--light-100").trim(), [244, 244, 244]);
-  const green = rgb(style.getPropertyValue("--brand-500").trim(), [123, 213, 45]);
-  /* Characters start pale, between white and the green. */
-  const mint = paper.map((value, k) => Math.round(value + (green[k] - value) * 0.45));
-  const shades = Array.from({ length: SHADES }, (_, level) => {
-    const mix = level / (SHADES - 1);
-    return `rgb(${mint.map((value, k) => Math.round(value + (green[k] - value) * mix)).join(",")})`;
-  });
-  const font = style.getPropertyValue("--mono-family").trim() || "monospace";
-
-  /* The strip on the page, its first step over the screen: where the
-     screen is, in the page's own box. */
-  const box = page.getBoundingClientRect();
-  const left = -box.left;
-  const top = -box.top;
-  const css = page.style;
-  const image = `url(${p.strip})`;
-  const size = `${p.columns * CELL.w}px ${p.rows * CELL.h * (STEPS + 1)}px`;
-  css.maskImage = image;
-  css.webkitMaskImage = image;
-  css.maskSize = size;
-  css.webkitMaskSize = size;
-  css.maskRepeat = "no-repeat";
-  css.webkitMaskRepeat = "no-repeat";
-  css.imageRendering = "pixelated";
-  let current = -1;
-  const at = (step: number) => {
-    if (step === current) return;
-    current = step;
-    const position = `${left}px ${top - step * p.rows * CELL.h}px`;
-    css.maskPosition = position;
-    css.webkitMaskPosition = position;
+  const named = (name: string, otherwise: number[]) =>
+    rgb(style.getPropertyValue(name).trim(), otherwise);
+  const ink = named("--dark-900", [13, 13, 13]);
+  const green = named("--brand-500", [123, 213, 45]);
+  const white = named("--light-100", [255, 255, 255]);
+  const mix = (a: number[], b: number[], share: number) =>
+    a.map((value, k) => Math.round(value + (b[k] - value) * share));
+  /* Out of the loader into a dark page there is no white to see it by: its
+     cells burn green as they go instead, and the characters set off bright. */
+  const dark = from === "middle" && named("--background", ink)[1] < 128;
+  return {
+    ink,
+    /* Characters start as a dark green, to show on the white the page goes
+       into. */
+    deep: dark ? mix(white, green, 0.35) : mix(ink, green, 0.4),
+    green,
+    paper: white,
+    ember: dark ? mix(ink, green, 0.75) : null,
   };
-  at(Math.round(from * STEPS));
-  shown();
+}
 
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText =
-    "position:fixed;inset:0;width:100vw;height:100vh;z-index:200;pointer-events:none";
-  document.body.append(canvas);
-  const ctx = canvas.getContext("2d");
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(p.width * dpr);
-  canvas.height = Math.round(p.height * dpr);
-  if (ctx) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = `${CELL.h}px ${font}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-  }
+/* The dissolve that has set out: when its paper covers the whole page. */
+let begun: { id: number; covered: Promise<unknown> } | null = null;
 
-  /* The characters in flight, by shade: runs of [x, y, alpha, char]; and
-     the pieces of images: runs of [cell, x, y, alpha, size]. */
-  const batches: number[][] = Array.from({ length: SHADES }, () => []);
-  const flight: number[] = [];
-  const draw = (d: number) => {
-    at(Math.round(d * STEPS));
-    if (!ctx) return;
-    ctx.clearRect(0, 0, p.width, p.height);
-    batches.forEach((batch) => (batch.length = 0));
-    flight.length = 0;
-    /* Only the cells gone within the last LIFE of the dissolve are still in
-       the air: each leaves as its cell starts to go, drifts left and a
-       little down, wavering, and fades out green. A cell of an image goes
-       as a piece of it, which turns into its character on the way. */
-    const from = after(p.times, d + 1 / EDGE - LIFE);
-    const to = after(p.times, d + 1 / EDGE);
-    for (let n = from; n < to; n++) {
-      const cell = p.flying[n];
-      const piece = pieces?.covered[cell.i] === 1;
-      if (!piece && !cell.glyph) continue;
-      const a = (d - cell.t + 1 / EDGE) / LIFE;
-      if (a < 0 || a >= 1) continue;
-      const e = 1 - (1 - a) * (1 - a);
-      const x = cell.x + cell.dx * e + Math.sin(a * 5 + cell.shade * 6.283) * 4;
-      const y = cell.y + cell.dy * e;
-      if (piece && a < PIECE) {
-        const fade = 1 - a / PIECE;
-        flight.push(n, x, y, fade * fade * (3 - 2 * fade), 1 - 0.3 * e);
-      }
-      if (!cell.glyph) continue;
-      /* Out of a piece, the character comes in as the piece fades. */
-      const alpha =
-        Math.pow(1 - a, 1.4) * (0.45 + 0.55 * cell.shade) * (piece ? Math.min(1, a / (PIECE * 0.6)) : 1);
-      const shade = Math.min(SHADES - 1, Math.floor(Math.min(1, a / 0.5) * SHADES));
-      batches[shade].push(x, y, alpha, (cell.char + Math.floor(a * 7)) % CHARS.length);
-    }
-    if (pieces) {
-      const { shot, scale } = pieces;
-      for (let k = 0; k < flight.length; k += 5) {
-        const cell = p.flying[flight[k]];
-        const w = CELL.w * flight[k + 4];
-        const h = CELL.h * flight[k + 4];
-        ctx.globalAlpha = flight[k + 3];
-        ctx.drawImage(
-          shot,
-          (cell.x - CELL.w / 2) * scale,
-          (cell.y - CELL.h / 2) * scale,
-          CELL.w * scale,
-          CELL.h * scale,
-          flight[k + 1] - w / 2,
-          flight[k + 2] - h / 2,
-          w,
-          h,
-        );
-      }
-    }
-    batches.forEach((batch, level) => {
-      if (batch.length === 0) return;
-      ctx.fillStyle = shades[level];
-      for (let i = 0; i < batch.length; i += 4) {
-        ctx.globalAlpha = batch[i + 2];
-        ctx.fillText(CHARS[batch[i + 3]], batch[i], batch[i + 1]);
-      }
-    });
-    ctx.globalAlpha = 1;
-  };
-
-  /* Eased in and out (sine). Arriving, it is already moving as it starts,
-     carrying on from the page that left, and settles slowly. */
-  const sine = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
-  const moving = sine(0.15);
-  const ease = arriving
-    ? (t: number) => (sine(0.15 + 0.85 * t) - moving) / (1 - moving)
-    : sine;
-  let clear = () => {};
-  const cleared = new Promise<void>((resolve) => (clear = resolve));
-  const ended = new Promise<void>((resolve) => {
-    let frame = 0;
-    let done = false;
-    const begun = performance.now();
-    const finish = () => {
-      if (done) return;
-      done = true;
-      cancelAnimationFrame(frame);
-      clearTimeout(guard);
-      draw(to);
-      clear();
-      resolve();
-    };
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - begun) / duration));
-      const d = from + (to - from) * ease(t);
-      draw(d);
-      if (d >= CLEAR) clear();
-      if (t < 1) frame = requestAnimationFrame(step);
-      else finish();
-    };
-    const guard = window.setTimeout(finish, duration + SLACK);
-    draw(from);
-    frame = requestAnimationFrame(step);
-  });
-  ended.then(() => {
+/**
+ * Starts to dissolve `page` into code, from the bottom of the screen up; or,
+ * with no page, the loader's screen (`coverScreen()`), from "middle". Call it
+ * first thing on the click, before anything on the page changes: then it has
+ * nothing to wait for. Returns when it began, how long the page takes to go,
+ * in ms, and when the last piece has landed; null where it can't.
+ */
+export function startDissolve(page: HTMLElement | null, from: From = "bottom") {
+  begun = null;
+  const p = getPlan(from);
+  if (!p || !stage) return null;
+  /* The next one is made afresh, so no two page changes are alike. */
+  ahead = null;
+  const { canvas, worker } = stage;
+  arm(page, p);
+  playing = p.id;
+  const over = answer(worker, "over", p.id);
+  const landed = () => {
+    if (playing !== p.id) return;
+    playing = 0;
     canvas.remove();
-    if (arriving) MASK.forEach((name) => page.style.removeProperty(name));
-  });
-  return arriving ? ended : cleared;
+  };
+  const told: Told = {
+    kind: "play",
+    id: p.id,
+    life: FLIGHT[from],
+    length: SPREAD[from] + FLIGHT[from] * 1.2,
+    ...getColours(from),
+  };
+  /* At the latest a while after it should be; at once where it can't draw. */
+  const covered = Promise.race([answer(worker, "covered", p.id), over, wait(p.gone + 1500)]);
+  covered.catch(() => {});
+  worker.postMessage(told);
+  begun = { id: p.id, covered };
+  return { at: performance.now(), gone: p.gone, landed: over.then(landed, landed) };
 }
 
-/**
- * Dissolves `page` into code over `duration` ms, from the bottom of the
- * screen up; resolves once it has gone, while its last characters still
- * fade. The part of `page` on screen is
- * what dissolves; it should not move meanwhile. Its children should keep
- * `image-rendering: auto`, so the crisp scaling of the mask does not reach
- * their own images.
- */
-export function dissolveOut(page: HTMLElement, duration = 1200): Promise<void> {
-  return play(page, duration, false, () => {});
+/** Once all of the page is under paper, or the loader's screen gone: at once
+    where nothing dissolves. */
+export async function dissolved() {
+  await begun?.covered.catch(() => {});
 }
 
-/**
- * Builds `page` up out of code over `duration` ms, top first: the dissolve
- * the last page left with, played backwards. `page` should be hidden until
- * `shown` is called, the moment its mask is on; the mask comes off at the
- * end. Same conditions as `dissolveOut`.
- */
-export function dissolveIn(page: HTMLElement, shown: () => void, duration = 1300): Promise<void> {
-  return play(page, duration, true, shown);
+/** Takes the paper off again, once what is behind it is its own colour, and
+    on screen. */
+export async function clearPaper() {
+  if (!begun || !stage) return;
+  const { id } = begun;
+  begun = null;
+  if (playing !== id) return;
+  const bare = answer(stage.worker, "uncovered", id).catch(() => {});
+  stage.worker.postMessage({ kind: "uncover", id } satisfies Told);
+  await Promise.race([bare, wait(400)]);
+  await nextFrame();
 }
