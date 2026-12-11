@@ -24,8 +24,8 @@ export const isLineText = (element: Element) =>
   !element.closest('[data-lines="off"]');
 
 export type Lines = {
-  /** Brings the lines in, after `delay` seconds. */
-  play: (delay?: number) => void;
+  /** Brings the lines in, after `delay` seconds; on Osmo's ease if asked. */
+  play: (delay?: number, osmo?: boolean) => void;
   /** Puts the text back as it was. */
   revert: () => void;
 };
@@ -35,6 +35,7 @@ export function createLines(element: HTMLElement): Lines {
   let state: "waiting" | "playing" | "done" = "waiting";
   let tween: gsap.core.Timeline | undefined;
 
+  let eased = false;
   const rise = (delay: number) => {
     tween?.kill();
     tween = gsap
@@ -45,8 +46,18 @@ export function createLines(element: HTMLElement): Lines {
           split.revert();
         },
       })
-      .to(lines, { yPercent: 0, duration: 1.4, stagger: 0.12, ease: "power3.out" }, 0)
-      .to(lines, { opacity: 1, duration: 2, stagger: 0.12, ease: "power1.out" }, 0);
+      .to(
+        lines,
+        { yPercent: 0, duration: 1.4, stagger: 0.12, ease: eased ? "osmo-rise" : "power3.out" },
+        0,
+      )
+      .to(
+        lines,
+        eased
+          ? { opacity: 1, duration: 1.4, stagger: 0.12, ease: "osmo-rise" }
+          : { opacity: 1, duration: 2, stagger: 0.12, ease: "power1.out" },
+        0,
+      );
     return tween;
   };
 
@@ -70,9 +81,10 @@ export function createLines(element: HTMLElement): Lines {
   });
 
   return {
-    play(delay = 0) {
+    play(delay = 0, osmo = false) {
       if (state !== "waiting") return;
       state = "playing";
+      eased = osmo;
       rise(delay);
     },
     revert() {

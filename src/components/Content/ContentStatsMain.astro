@@ -92,7 +92,7 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
-  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
 
   /* The band's hatching slides in from the left as it fades in, while the
      figures type in (Scramble): on the first screen once the rules have
@@ -128,7 +128,7 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
         if (list.closest("[data-step]") && ScrollTrigger.isInViewport(list)) {
           let call: gsap.core.Tween | null = null;
           const stop = onIntroStep(stepOf(list), () => {
-            call = gsap.delayedCall(LEAD, () => tween.play());
+            call = gsap.delayedCall(introLead(), () => tween.play());
           });
           stops.push(() => {
             stop();

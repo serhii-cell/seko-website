@@ -25,6 +25,7 @@ const { render = true, class: className, ...rest } = Astro.props;
 
 <script>
   import { gsap } from "@/utils/gsap.ts";
+  import { patches } from "@/utils/dissolve.ts";
   import { onPage } from "@/utils/lifecycle.ts";
   import { onIntroStep, stepOf } from "@/utils/intro.ts";
   import {
@@ -53,10 +54,20 @@ const { render = true, class: className, ...rest } = Astro.props;
   /* Still frames for reduced motion: the eight cubes joined into one. */
   const STILL_TIME = 4300;
 
+  /* The first cube comes together out of code, the loader's dissolve the
+     other way round: its glyphs set off one after another over `SPREAD` ms,
+     from the left, where the loader's cube broke apart, in ragged patches.
+     Each flies in from further out over `FLIGHT` ms on Osmo's ease, changing
+     as it goes, from bright to its own colour. Then the loop starts. */
+  const SPREAD = 550;
+  const FLIGHT = 900;
+  const ARRIVAL = SPREAD + FLIGHT;
+  const SCRAMBLE = "=+*ctxowq#M%@";
+  const ease = gsap.parseEase("osmo-rise");
+
   type Cubes = {
-    /** Shows the cubes after `delay` seconds, flickering on like an old
-        screen, and starts their loop. */
-    reveal: (delay: number) => void;
+    /** Brings the first cube in, and starts the loop. */
+    reveal: () => void;
     destroy: () => void;
   };
 
@@ -72,6 +83,7 @@ const { render = true, class: className, ...rest } = Astro.props;
 
     const green = toRgb(look.accent);
     const HIGHLIGHT: Rgb = [255, 255, 250];
+    const bright = mix(green, [255, 255, 255], 0.7);
     /* The site's liquid, running sideways across the whole block as seen,
        under the glyphs (see paintAt); plain green if it isn't set. */
     const liquid = readPaint();
@@ -117,6 +129,9 @@ const { render = true, class: className, ...rest } = Astro.props;
     let slot = new Int8Array(0);
     let queue = new Float64Array(0);
     let glyphs: string[] = [];
+    /* Each cell's glyph on its way in: when it sets off, in ms, and how far
+       out, in px. */
+    let flights = new Float32Array(0);
 
     let R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     function sdBox(
@@ -398,9 +413,29 @@ const { render = true, class: className, ...rest } = Astro.props;
          so the fill changes once per colour rather than once per glyph. */
       const order = queue.subarray(0, count).sort();
       let fill = -1;
+      const since = simTime + ARRIVAL;
       for (let k = 0; k < count; k++) {
         const rgb = Math.floor(order[k] / total);
         const i = order[k] - rgb * total;
+        if (simTime < 0) {
+          const share = (since - flights[i * 3]) / FLIGHT;
+          if (share <= 0) continue;
+          if (share < 1) {
+            const e = ease(share);
+            const own: Rgb = [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
+            const [r, g, b] = mix(bright, own, e);
+            context.globalAlpha = Math.min(1, share * 3);
+            context.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+            context.fillText(
+              share < 0.45 ? SCRAMBLE[(i * 7 + Math.floor(since / 80)) % SCRAMBLE.length] : glyphs[i],
+              ox + (i % cols) * cw + flights[i * 3 + 1] * (1 - e),
+              oy + Math.floor(i / cols) * ch + flights[i * 3 + 2] * (1 - e),
+            );
+            context.globalAlpha = 1;
+            fill = -1;
+            continue;
+          }
+        }
         if (rgb !== fill) {
           fill = rgb;
           context.fillStyle = `rgb(${rgb >> 16},${(rgb >> 8) & 255},${rgb & 255})`;
@@ -410,6 +445,31 @@ const { render = true, class: className, ...rest } = Astro.props;
           ox + (i % cols) * cw,
           oy + Math.floor(i / cols) * ch,
         );
+      }
+    }
+
+    /* How each cell's glyph comes in, for the cube as it is now. */
+    function setOut() {
+      let left = cols;
+      let right = 0;
+      for (let i = 0; i < hit.length; i++) {
+        if (!hit[i]) continue;
+        left = Math.min(left, i % cols);
+        right = Math.max(right, i % cols);
+      }
+      const noise = patches(7, 5);
+      for (let i = 0; i < hit.length; i++) {
+        const gx = i % cols;
+        const gy = Math.floor(i / cols);
+        const along = Math.max(0, Math.min(1, (gx - left) / Math.max(1, right - left)));
+        flights[i * 3] =
+          SPREAD * (0.5 * along + 0.35 * noise(gx / cols, gy / rows) + 0.15 * Math.random());
+        /* Out from the middle of the panel, a little off line. */
+        const way =
+          Math.atan2(oy + gy * ch - cy, ox + gx * cw - cx) + (Math.random() - 0.5) * 1.2;
+        const far = height * (0.08 + 0.3 * Math.random());
+        flights[i * 3 + 1] = Math.cos(way) * far;
+        flights[i * 3 + 2] = Math.sin(way) * far;
       }
     }
 
@@ -440,6 +500,7 @@ const { render = true, class: className, ...rest } = Astro.props;
       slot = new Int8Array(n);
       queue = new Float64Array(n);
       glyphs = new Array<string>(n);
+      flights = new Float32Array(n * 3);
       scale = Math.min(0.21 * height, (width / 2 - 12) / 2.75);
       cx = width / 2;
       cy = height / 2 + 2;
@@ -463,12 +524,14 @@ const { render = true, class: className, ...rest } = Astro.props;
     }
 
     /* Its own clock: after a pause the cubes carry on from the same moment.
-       It holds at the start, and doesn't run, until the cubes are revealed.
-       Each step works out the scene in one frame and draws it in the next,
-       so the two share a frame only when frames come slower than the step. */
+       It holds at the start, and doesn't run, until the cubes are revealed;
+       the first one comes in up to 0, when the loop starts. Each step works
+       out the scene in one frame and draws it in the next, so the two share a
+       frame only when frames come slower than the step, or the first cube is
+       coming in, its glyphs moving every frame. */
     let revealed = false;
     let frame = 0;
-    let simTime = motion ? 0 : STILL_TIME;
+    let simTime = motion ? -ARRIVAL : STILL_TIME;
     let clock = 0;
     let lastNow = 0;
     let lastStep = -1e9;
@@ -479,7 +542,7 @@ const { render = true, class: className, ...rest } = Astro.props;
       lastNow = now;
       clock += delta;
       simTime += delta;
-      if (pending) {
+      if (pending || simTime < 0) {
         pending = false;
         draw();
       }
@@ -500,11 +563,11 @@ const { render = true, class: className, ...rest } = Astro.props;
     function still() {
       if (frame) return;
       scene(simTime / 1000);
+      setOut();
       draw();
       pending = false;
     }
 
-    canvas.style.opacity = "0";
     watchSize();
     const observer = new ResizeObserver(() => {
       watchSize();
@@ -515,42 +578,20 @@ const { render = true, class: className, ...rest } = Astro.props;
     controller.onChange((running) => (running ? play() : pause()));
     play();
 
-    let flicker: gsap.core.Timeline | undefined;
     return {
-      reveal(delay) {
-        if (!motion) {
-          revealed = true;
-          canvas.style.opacity = "1";
-          return;
-        }
-        flicker = gsap
-          .timeline({
-            delay,
-            onStart: () => {
-              revealed = true;
-              play();
-            },
-          })
-          .set(canvas, { opacity: 1 })
-          .set(canvas, { opacity: 0.12 }, 0.07)
-          .set(canvas, { opacity: 1 }, 0.12)
-          .set(canvas, { opacity: 0.35 }, 0.22)
-          .set(canvas, { opacity: 1 }, 0.27);
+      reveal() {
+        revealed = true;
+        play();
       },
       destroy() {
-        flicker?.kill();
         pause();
         observer.disconnect();
       },
     };
   }
 
-  /* The container opens from its centre like a window, from 1px and
-     transparent to full size, on its step of the first-screen sequence
-     (src/utils/intro.ts). Half a second later the cubes flicker on. */
-  const OPEN = 0.7;
-  const AFTER_OPEN = 0.5;
-
+  /* The cubes come in on their step of the first-screen sequence
+     (src/utils/intro.ts). */
   const started = new WeakMap<HTMLElement, () => void>();
 
   function start(stage: HTMLElement) {
@@ -561,44 +602,13 @@ const { render = true, class: className, ...rest } = Astro.props;
     const motion = allowsMotion();
     const controller = createController(stage);
     let cubes: Cubes | null = null;
-    let revealAt: number | null = null;
+    let due = false;
     let stopped = false;
-    let opening: gsap.core.Tween | undefined;
 
-    const reveal = (delay: number) => {
-      if (cubes) cubes.reveal(delay);
-      else revealAt = delay;
-    };
-
-    const open = () => {
-      if (!motion) {
-        stage.classList.add("open");
-        reveal(0);
-        return;
-      }
-      const { width, height } = stage.getBoundingClientRect();
-      opening = gsap.fromTo(
-        stage,
-        { scaleX: 1 / width, scaleY: 1 / height, opacity: 0 },
-        {
-          scaleX: 1,
-          scaleY: 1,
-          opacity: 1,
-          duration: OPEN,
-          ease: "expo.out",
-          clearProps: "transform,opacity",
-          onComplete: () => {
-            stage.classList.add("open");
-            reveal(AFTER_OPEN);
-          },
-        },
-      );
-    };
-
-    if (motion) gsap.set(stage, { opacity: 0 });
-    const stopWaiting = motion
-      ? onIntroStep(stepOf(stage), open)
-      : (open(), () => {});
+    const stopWaiting = onIntroStep(stepOf(stage), () => {
+      due = true;
+      cubes?.reveal();
+    });
 
     document.fonts
       .load(`12px ${look.font}`)
@@ -606,13 +616,12 @@ const { render = true, class: className, ...rest } = Astro.props;
       .then(() => {
         if (stopped) return;
         cubes = createCubes(canvas, controller, look, motion);
-        if (revealAt !== null) cubes.reveal(revealAt);
+        if (due) cubes.reveal();
       });
 
     return () => {
       stopped = true;
       stopWaiting();
-      opening?.kill();
       cubes?.destroy();
       controller.destroy();
     };

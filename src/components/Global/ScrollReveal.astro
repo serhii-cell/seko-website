@@ -3,7 +3,7 @@
   import { onPage } from "@/utils/lifecycle.ts";
   import { createLines, isLineText, type Lines } from "@/utils/lines.ts";
   import { createWave, isWaveText, type Wave } from "@/utils/wave.ts";
-  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { afterChange, introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
 
   const blocks = [
     ".section > .container > .layout > * > *",
@@ -16,9 +16,9 @@
   const STAGGER = 0.06;
   /* First-screen items with no step of their own come after the rest. */
   const LAST_STEP = 7;
-  /* The first screen's rules draw in first; the page's content starts once
-     they are this far along, in seconds. */
-  const RULES = { duration: 1.6, stagger: 0.05, lead: LEAD };
+  /* The first screen's rules draw in first; the page's content starts
+     a moment into it (introLead). */
+  const RULES = { duration: 1.6, stagger: 0.05 };
 
   /* Reading order: rows top to bottom, left to right within a row. */
   const byReadingOrder = (a: Element, b: Element) => {
@@ -34,6 +34,9 @@
     if (!main || designing) return;
 
     const mm = gsap.matchMedia();
+    /* Out of the loader, or a page change, the first screen comes in on
+       Osmo's ease. */
+    const osmo = afterChange();
 
     mm.add("(prefers-reduced-motion: no-preference)", (context) => {
       const shown = (element: Element) =>
@@ -107,12 +110,12 @@
           "--draw": 1,
           duration: RULES.duration,
           stagger: RULES.stagger,
-          ease: "power3.inOut",
+          ease: osmo ? "osmo-rise" : "power3.inOut",
           onComplete: settleRules,
         }),
       );
       const lead = (element: Element) =>
-        rules.length > 0 && main.contains(element) ? RULES.lead : 0;
+        rules.length > 0 && main.contains(element) ? introLead() : 0;
 
       /* First-screen blocks rise a little as they fade in. */
       const riseIn = (block: Element, delay: number) =>
@@ -124,8 +127,10 @@
           })
           .fromTo(
             block,
-            { y: "1.125rem" },
-            { y: 0, duration: 1, ease: "power3.out" },
+            { y: osmo ? "2.5rem" : "1.125rem" },
+            osmo
+              ? { y: 0, duration: 1.4, ease: "osmo-rise" }
+              : { y: 0, duration: 1, ease: "power3.out" },
             0,
           )
           .fromTo(
@@ -133,8 +138,8 @@
             { autoAlpha: 0 },
             {
               autoAlpha: Number(opacity.get(block)),
-              duration: 1.6,
-              ease: "power1.out",
+              duration: osmo ? 1.4 : 1.6,
+              ease: osmo ? "osmo-rise" : "power1.out",
             },
             0,
           );
@@ -155,8 +160,10 @@
         onIntroStep(step, () =>
           group.forEach((element, index) => {
             const delay = lead(element) + index * STAGGER;
-            const reveal = lines.get(element) ?? waves.get(element);
-            if (reveal) reveal.play(delay);
+            const reveal = waves.get(element);
+            const text = lines.get(element);
+            if (text) text.play(delay, osmo);
+            else if (reveal) reveal.play(delay);
             else if (main.contains(element)) riseIn(element, delay);
             else fadeIn([element], 0, delay);
           }),

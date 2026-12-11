@@ -52,14 +52,14 @@ const custom = SW !== 900 || SH !== 943 || mobileWidth !== 80;
 </CaseSection>
 
 <script>
-  import { onPage } from "@/utils/lifecycle.ts";
+  import { onceAlone, onPage } from "@/utils/lifecycle.ts";
   import { pan } from "@/utils/case-parallax.ts";
 
   onPage(() => {
     const undo = Array.from(document.querySelectorAll<HTMLElement>(".case-hero"), (section) => {
       const view = section.querySelector<HTMLElement>("[data-case-pan-view]");
       const row = section.querySelector<HTMLElement>("[data-case-pan-row]");
-      return view && row ? pan(section, view, row) : () => {};
+      return view && row ? onceAlone(() => pan(section, view, row)) : () => {};
     });
     return () => undo.forEach((fn) => fn());
   });

@@ -29,7 +29,7 @@ const { theme = "light", hatched = false, frameClass, class: className, ...rest 
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
   import { hatchIn } from "@/utils/hatch-in.ts";
-  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { afterChange, introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
 
   /* The step of first-screen parts with none of their own, after the rest
      (as in ScrollReveal). */
@@ -58,19 +58,32 @@ const { theme = "light", hatched = false, frameClass, class: className, ...rest 
         return () => {};
       }
       if (!motion) return () => {};
-      gsap.set(block, { "--_hatch-alpha": 0 });
+      /* Its grey fades up from the very start, so the box doesn't snap
+         onto the page. */
+      const grey = getComputedStyle(block).backgroundColor;
+      gsap.set(block, { "--_hatch-alpha": 0, backgroundColor: "transparent" });
+      let fade: gsap.core.Tween | undefined;
+      const open = onIntroStep(1, () => {
+        fade = gsap.fromTo(
+          block,
+          { backgroundColor: grey.replace(/^rgb\((.+)\)$/, "rgba($1, 0)") },
+          { backgroundColor: grey, duration: 1.4, ease: afterChange() ? "osmo-rise" : "sine.inOut", clearProps: "backgroundColor" },
+        );
+      });
       let stop = () => {};
       let call: gsap.core.Tween | undefined;
       const wait = onIntroStep(stepOf(block, LAST_STEP), () => {
-        call = gsap.delayedCall(LEAD, () => {
+        call = gsap.delayedCall(introLead(), () => {
           stop = hatchIn(block, { start: "top bottom" });
         });
       });
       return () => {
+        open();
         wait();
+        fade?.kill();
         call?.kill();
         stop();
-        gsap.set(block, { clearProps: HATCH });
+        gsap.set(block, { clearProps: `${HATCH},backgroundColor` });
       };
     });
     if (below.length > 0) {

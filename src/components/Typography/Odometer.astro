@@ -50,7 +50,7 @@ const {
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
-  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
 
   /* Osmo's defaults, slowed a little, with a fade added: every digit and
      sign starts invisible and comes up as its digit rolls. */
@@ -195,7 +195,7 @@ const {
         if (group.closest("[data-step]") && ScrollTrigger.isInViewport(group)) {
           let call: gsap.core.Tween | null = null;
           const stop = onIntroStep(stepOf(group), () => {
-            call = gsap.delayedCall(LEAD, () => timeline.play());
+            call = gsap.delayedCall(introLead(), () => timeline.play());
           });
           stops.push(() => {
             stop();

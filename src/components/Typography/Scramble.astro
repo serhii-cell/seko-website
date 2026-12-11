@@ -39,7 +39,7 @@ const { render = true, value, duration, class: className, ...rest } = Astro.prop
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
-  import { LEAD, onIntroStep, stepOf } from "@/utils/intro.ts";
+  import { introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
   import { scramble } from "@/utils/scramble.ts";
 
   const DURATION = 0.8;
@@ -80,7 +80,7 @@ const { render = true, value, duration, class: className, ...rest } = Astro.prop
         if (group.closest("[data-step]") && ScrollTrigger.isInViewport(group)) {
           let call: gsap.core.Tween | null = null;
           const stop = onIntroStep(stepOf(group), () => {
-            call = gsap.delayedCall(LEAD, () => timeline.play());
+            call = gsap.delayedCall(introLead(), () => timeline.play());
           });
           stops.push(() => {
             stop();
