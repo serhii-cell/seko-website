@@ -5,11 +5,14 @@
  *
  * The page between the nav and the footer, both included, is Barba's
  * container (BaseLayout). A link to a case study swaps only the container:
- * on the click the old page breaks up into code from the bottom of the
- * screen up (src/utils/page-dissolve.ts), the way the Services deck's cards
- * do, while Barba fetches the next one; then the next page builds itself
- * back out of code, top first, at its top, its first screen appearing as it
- * does.
+ * on the click the old page breaks up into code over white, the case
+ * studies' own paper, from the bottom of the screen up
+ * (src/utils/page-dissolve.ts), the way the Services deck's cards do, while
+ * Barba fetches the next one. The page stays just as it is, where it is,
+ * until all of it is under that white and it can be taken away unseen. The
+ * next one doesn't wait for that: from the middle of the dissolve on
+ * (`OVERLAP`) its first screen comes in over it, as it does on any page
+ * (ScrollReveal), the pieces of the old one still flying.
  *
  * The home page always opens with the first-load loader, from the top: a
  * link to it (a case's close button or Back) or the browser's back button
@@ -18,10 +21,10 @@
  *
  * Astro gives each page its own scripts and styles, and Barba swaps only
  * the container, so a swap brings in what the next page has that this one
- * didn't (its styles before it shows, its scripts once it is in), and runs
- * the page lifecycle the way Astro's router would: `astro:before-swap`
- * cleans up the page that went, `astro:page-load` starts the one that came
- * (src/utils/lifecycle.ts).
+ * didn't (fetched as the old page goes; its styles on before it shows, its
+ * scripts run once it is in), and runs the page lifecycle the way Astro's
+ * router would: it cleans up the page that went, then starts the one that
+ * came (src/utils/lifecycle.ts), a little at a time, so all stays smooth.
  */
 ---
 
@@ -29,13 +32,28 @@
   import barba from "@barba/core";
   import { ScrollTrigger } from "@/utils/gsap.ts";
   import { getLenis, jumpTo } from "@/utils/scroll-limits.ts";
-  import { dissolveIn, dissolveOut, prepareDissolve } from "@/utils/page-dissolve.ts";
+  import { holdIntro } from "@/utils/intro.ts";
+  import {
+    handOver,
+    holdStarts,
+    lookPast,
+    nextFrame,
+    startPageGently,
+  } from "@/utils/lifecycle.ts";
+  import {
+    armDissolve,
+    clearPaper,
+    dissolved,
+    prepareDissolve,
+    shown,
+    startDissolve,
+  } from "@/utils/page-dissolve.ts";
 
   // -----------------------------------------
   // OSMO PAGE TRANSITION BOILERPLATE, FOR ASTRO
   // -----------------------------------------
 
-  type Page = { container: HTMLElement; html: string };
+  type Page = { container: HTMLElement; html: string; url: { href?: string } };
   type Data = { current: Page; next: Page };
 
   history.scrollRestoration = "manual";
@@ -48,6 +66,9 @@
   let onceFunctionsInitialized = false;
   /* A change is under way (the page may be left in the middle of one). */
   let changing = false;
+  /* Its dissolve: when it began, and how long the old page takes to go.
+     None where the pages change without it. */
+  let dissolve: ReturnType<typeof startDissolve> = null;
   /* Inline module scripts already run, by their code (a module with a
      `src` runs once on its own), and scripts already asked for. */
   const inlineRun = new Set<string>();
@@ -73,6 +94,21 @@
     });
   }
 
+  /* As the old page starts to go: the next one's files come in, and its
+     scripts run (their parts waiting for it), so it is ready to show in
+     time. */
+  async function initBeforeLeaveFunctions(href: string) {
+    const page = (await barba.cache.get(href)?.request) as { html?: string } | undefined;
+    if (!page?.html) return;
+    const doc = new DOMParser().parseFromString(page.html, "text/html");
+    preloadScripts(doc);
+    preloadStyles(doc);
+    preloadImages(doc);
+    if (!changing) return;
+    holdStarts();
+    moduleSources(doc).forEach((src) => import(/* @vite-ignore */ src).catch(() => {}));
+  }
+
   /* Before the next page shows: its description and its styles, loaded. */
   async function initBeforeEnterFunctions(next: HTMLElement) {
     nextPage = next;
@@ -81,13 +117,12 @@
     await addStyles(nextDoc);
   }
 
-  /* The next page in, alone and at the top: its scripts, then its start
-     (the lifecycle). */
+  /* The next page in: its scripts, then its start (the lifecycle). */
   async function initAfterEnterFunctions(next: HTMLElement) {
     nextPage = next;
     if (nextDoc) await runScripts(nextDoc, next);
     nextDoc = null;
-    document.dispatchEvent(new Event("astro:page-load"));
+    await startPageGently();
   }
 
   // -----------------------------------------
@@ -100,65 +135,98 @@
     initOnceFunctions();
   }
 
-  /* The old page breaks up into code, over black, as soon as it is
-     clicked away from; then its parts are cleaned up. */
-  async function runPageLeaveAnimation(current: HTMLElement) {
-    if (!reducedMotion) await dissolveOut(current).catch(() => {});
-    document.dispatchEvent(new Event("astro:before-swap"));
-  }
+  /* How much of the old page's going is done when the next one's first
+     screen starts to come in. */
+  const OVERLAP = 0.45;
 
-  /* The next page builds itself back out of code, top first, its scripts
-     starting as it does, so its first screen sets out as it appears. */
-  async function runPageEnterAnimation(next: HTMLElement) {
+  /* The old page has started to break up into code, over white, as it was
+     clicked away from (below), and stays just as it is meanwhile: nothing to
+     wait for, so the next one can be made ready. */
+  async function runPageLeaveAnimation() {}
+
+  /* The next page, laid over the old one as it goes: its scripts start, as
+     if it were alone and at the top, which holds its first screen back and
+     then brings it in, part by part (ScrollReveal). Once the old page is all
+     under the dissolve's white it is taken away, unseen; then that white
+     goes, as there is nothing else behind it now, and the next page takes
+     its place in the flow, under the last pieces in the air. */
+  async function runPageEnterAnimation(current: HTMLElement, next: HTMLElement) {
+    const theme = nextDoc ? themeOf(nextDoc.documentElement) : [];
     await initBeforeEnterFunctions(next);
-    const show = () => next.classList.remove("is-hidden");
-    const started = initAfterEnterFunctions(next);
-    if (reducedMotion) show();
-    else await dissolveIn(next, show).catch(show);
-    await started;
-    resetPage(next);
+    const cleanUp = handOver();
+    const swap = () => {
+      root.classList.add("is-between");
+      current.remove();
+      stopDetached();
+      next.classList.remove(...theme);
+      next.style.removeProperty("top");
+      applyThemeFrom(theme);
+      jumpTo(0);
+    };
+    if (!dissolve) {
+      swap();
+      await cleanUp();
+      await initAfterEnterFunctions(next);
+      return resetPage(next);
+    }
+
+    const comeIn = holdIntro();
+    const due = dissolve.at + dissolve.gone * OVERLAP;
+    next.classList.add(...theme);
+    const lookAgain = lookPast(current);
+    try {
+      await initAfterEnterFunctions(next);
+      next.classList.remove("is-unseen");
+      /* Never before all of it is ready to: it would show part of the way
+         in already. */
+      setTimeout(comeIn, Math.max(0, due - performance.now()));
+      await dissolved();
+      swap();
+      cleanUp();
+      await shown();
+      await clearPaper();
+      resetPage(next);
+    } finally {
+      comeIn();
+      lookAgain();
+    }
   }
 
   // -----------------------------------------
   // BARBA HOOKS + INIT
   // -----------------------------------------
 
-  barba.hooks.before(() => {
+  barba.hooks.before((data) => {
+    /* First of all, so the click is answered at once. */
+    dissolve = reducedMotion
+      ? null
+      : startDissolve((data as unknown as Data).current.container);
     changing = true;
     root.classList.add("is-changing");
+    /* From here on, pages come in through Barba (see introLead). */
+    root.dataset.arrived = "change";
   });
 
-  /* The old page holds still while it goes, in its own theme. */
   barba.hooks.beforeLeave((data) => {
-    const { current } = data as unknown as Data;
-    current.container.classList.add("is-leaving", ...themeOf(root));
-    current.container.inert = true;
+    const { next } = data as unknown as Data;
+    if (next.url.href) initBeforeLeaveFunctions(next.url.href).catch(() => {});
     getLenis()?.stop();
   });
 
-  barba.hooks.afterLeave(() => {
-    /* Anything still running for the page that went. */
-    ScrollTrigger.getAll().forEach((trigger) => {
-      const element = trigger.trigger;
-      if (element && !element.isConnected) trigger.kill();
-    });
-  });
-
-  /* The next page arrives unseen. */
+  /* The next page arrives unseen, over the screen where the old page is now:
+     at its place on the page rather than fixed, so ScrollTrigger, which puts
+     the page at its top for a moment to measure, finds all of it in step
+     with the scroll. */
   barba.hooks.nextAdded((data) => {
     const { next } = data as unknown as Data;
-    next.container.classList.add("is-arriving", "is-hidden");
+    next.container.style.top = `${scrollY}px`;
+    next.container.classList.add("is-arriving", "is-unseen");
   });
 
-  /* The old page out (it has gone), the next one in its place at the top,
-     in its theme. */
   barba.hooks.beforeEnter((data) => {
-    const { current, next } = data as unknown as Data;
-    current.container.remove();
+    const { next } = data as unknown as Data;
     nextDoc = new DOMParser().parseFromString(next.html, "text/html");
-    applyThemeFrom(themeOf(nextDoc.documentElement));
     preloadScripts(nextDoc);
-    jumpTo(0);
   });
 
   /* Settled: focus on the new page, for keyboards and screen readers, and
@@ -173,8 +241,8 @@
 
   barba.hooks.after(() => {
     changing = false;
-    root.classList.remove("is-changing");
-    whenIdle(prepareDissolve);
+    root.classList.remove("is-changing", "is-between");
+    prepareLater();
   });
 
   /* Back to the home page through the browser's buttons: it loads afresh,
@@ -207,13 +275,12 @@
         once() {
           runPageOnceAnimation();
         },
-        async leave(data) {
-          const { current } = data as unknown as Data;
-          await runPageLeaveAnimation(current.container);
+        async leave() {
+          await runPageLeaveAnimation();
         },
         async enter(data) {
-          const { next } = data as unknown as Data;
-          await runPageEnterAnimation(next.container);
+          const { current, next } = data as unknown as Data;
+          await runPageEnterAnimation(current.container, next.container);
         },
       },
     ],
@@ -224,17 +291,55 @@
   // -----------------------------------------
 
   /* The next dissolve is made ahead, while the page is idle: once it has
-     opened, after each change, and when the window changes size. */
-  function whenIdle(callback: () => void) {
-    if ("requestIdleCallback" in window) requestIdleCallback(callback, { timeout: 3000 });
-    else setTimeout(callback, 500);
+     opened and its first screen has come in (making it takes a moment,
+     which would show as a hitch), and when the window changes size. */
+  let preparing = 0;
+  function prepareLater(wait = 4500) {
+    clearTimeout(preparing);
+    preparing = window.setTimeout(() => {
+      /* Not over the loader: it has its own made ready. */
+      if (root.classList.contains("page-intro")) return prepareLater(1500);
+      if ("requestIdleCallback" in window)
+        requestIdleCallback(() => prepareDissolve(), { timeout: 3000 });
+      else prepareDissolve();
+    }, wait);
   }
-  whenIdle(prepareDissolve);
-  let resized = 0;
-  addEventListener("resize", () => {
-    clearTimeout(resized);
-    resized = window.setTimeout(() => whenIdle(prepareDissolve), 400);
+  prepareLater();
+  addEventListener("resize", () => prepareLater(600));
+
+  /* The fonts that stand in for another's missing characters, all of them
+     on the computer already. Read in now, as the site opens: every text set
+     to come in is split afresh whenever one is (SplitText), which takes far
+     too long for it to happen in the middle of a page change. */
+  document.fonts.forEach((face) => {
+    if (face.status === "unloaded" && face.family.includes("fallback")) face.load().catch(() => {});
   });
+
+  /* And at the latest as the pointer comes to a link to a case, with all of
+     it set out as the button goes down: the click only has to let it go. */
+  const overCase = (event: Event) => {
+    const link = (event.target as Element | null)?.closest?.("a[href]");
+    return (
+      !changing &&
+      !reducedMotion &&
+      !root.classList.contains("page-intro") &&
+      link instanceof HTMLAnchorElement &&
+      link.origin === location.origin &&
+      link.pathname.startsWith("/case/") &&
+      link.pathname !== location.pathname
+    );
+  };
+  addEventListener("pointerover", (event) => overCase(event) && prepareDissolve(), {
+    passive: true,
+  });
+  addEventListener(
+    "pointerdown",
+    (event) => {
+      const page = document.querySelector<HTMLElement>("[data-barba='container']");
+      if (page && event.button === 0 && overCase(event)) armDissolve(page);
+    },
+    { passive: true },
+  );
 
   /* Barba's name for the page on screen. */
   function pageName() {
@@ -263,8 +368,16 @@
 
   /* The next page in the flow, its own size again, at the top. */
   function resetPage(next: HTMLElement) {
-    next.classList.remove("is-arriving", "is-hidden");
+    next.classList.remove("is-arriving", "is-unseen");
     jumpTo(0);
+  }
+
+  /* Anything that still follows the scroll for the page that went. */
+  function stopDetached() {
+    ScrollTrigger.getAll().forEach((trigger) => {
+      const element = trigger.trigger;
+      if (element && !element.isConnected) trigger.kill();
+    });
   }
 
   /* `theme-…` classes on an element. */
@@ -333,6 +446,30 @@
     });
   }
 
+  /* The next page's styles, downloading ahead without applying yet. */
+  function preloadStyles(doc: Document) {
+    const selector = "link[rel='stylesheet']";
+    const have = new Set([...document.head.querySelectorAll(selector)].map(styleKey));
+    doc.head.querySelectorAll<HTMLLinkElement>(selector).forEach((sheet) => {
+      if (have.has(styleKey(sheet))) return;
+      const hint = document.createElement("link");
+      hint.rel = "preload";
+      hint.as = "style";
+      hint.href = sheet.href;
+      document.head.append(hint);
+    });
+  }
+
+  /* The pictures of the next page's first screen. */
+  function preloadImages(doc: Document) {
+    [...doc.querySelectorAll<HTMLImageElement>("main img")].slice(0, 4).forEach((picture) => {
+      const image = new Image();
+      image.sizes = picture.sizes;
+      image.srcset = picture.srcset;
+      image.src = picture.getAttribute("src") ?? "";
+    });
+  }
+
   /* The next page's scripts: each module runs once in the whole visit
      (the browser keeps them by address) and its parts start through the
      lifecycle; inline ones that haven't run yet run now; plain inline
@@ -375,23 +512,34 @@
       display: contents;
     }
 
-    /* Leaving, and arriving: a box for the dissolve's mask, in the flow,
-       holding still, in its theme's background. Its children keep their
-       own image rendering, so the crisp scaling of the mask doesn't reach
-       their images. */
-    [data-barba="container"]:is(.is-leaving, .is-arriving) {
+    /* Arriving: the screen it opens on, as it will be at the top, laid over
+       the old page and the dissolve (z-index 200), with no paper of its own:
+       the dissolve's white is its paper for now. */
+    [data-barba="container"].is-arriving {
       display: block;
-      position: relative;
+      position: absolute;
+      inset: 0 0 auto;
+      height: 100svh;
+      z-index: 201;
+      overflow: hidden;
       pointer-events: none;
-      background-color: var(--background);
-      > * {
-        image-rendering: auto;
+
+      &,
+      & .case-section.theme-light {
+        background-color: transparent;
+      }
+      & .case-section.theme-dark {
+        opacity: 0;
       }
     }
+    html[data-arrived="change"] .case-section.theme-dark {
+      transition: opacity 0.6s;
+    }
 
-    /* Arriving, until its mask is on. */
-    [data-barba="container"].is-hidden {
-      visibility: hidden;
+    /* Until its first screen is set to come in. Not `visibility`:
+       ScrollReveal leaves alone what it finds hidden. */
+    [data-barba="container"].is-unseen > * {
+      opacity: 0;
     }
 
     /* Going home: the loader's backdrop over the page at once, the rest of
@@ -401,12 +549,15 @@
       > :not(.page-transition_backdrop) {
         visibility: hidden;
       }
+      > .page-transition_backdrop {
+        visibility: visible;
+      }
     }
   }
 
-  /* During a change, the page goes into black and the next one comes out
-     of it. (Outside the layers, to win over the theme's background.) */
-  html.is-changing {
-    background-color: var(--dark-900);
+  /* Between two pages there is only the case studies' white, as under the
+     dissolve. (Outside the layers, to win over the theme's background.) */
+  html.is-between {
+    background-color: var(--light-100);
   }
 </style>
