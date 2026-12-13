@@ -1,0 +1,24 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="120" height="120" fill="white"/>
+<g id="Calendar">
+<path d="M29 101L35.8 104.33L35.8 43.74L29 40.41Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M35.8 104.33L93.05 80.23L93.05 19.64L35.8 43.74Z" fill="white" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M29 40.41L35.8 43.74L93.05 19.64L86.25 16.31Z" fill="white" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path id="Header" d="M35.8 61.56L93.05 37.46L93.05 19.64L35.8 43.74Z" fill="#7BD52D"/>
+<path d="M35.8 61.56L93.05 37.46L93.05 19.64L35.8 43.74Z" fill="url(#shine)"/>
+<path d="M40.57 78.71L54.03 73.05L54.03 59.68L40.57 65.35Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M57.7 71.5L71.15 65.84L71.15 52.47L57.7 58.14Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M74.82 64.29L88.28 58.63L88.28 45.26L74.82 50.93Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M40.57 96.53L54.03 90.87L54.03 77.5L40.57 83.17Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M57.7 89.32L71.15 83.66L71.15 70.29L57.7 75.96Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M74.82 82.11L88.28 76.44L88.28 63.08L74.82 68.75Z" fill="#F0F0F0" stroke="#E0E0E0" stroke-linejoin="round"/>
+<path d="M43.94 36.79V31.79a3 3 0 0 1 6 0V43.79" stroke="#E0E0E0" stroke-width="2" stroke-linecap="round"/>
+<path d="M73.71 24.26V19.26a3 3 0 0 1 6 0V31.26" stroke="#E0E0E0" stroke-width="2" stroke-linecap="round"/>
+</g>
+<defs>
+<radialGradient id="shine" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(84.46 25.04) rotate(-22) scale(34 16)">
+<stop stop-color="white" stop-opacity="0.85"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>
