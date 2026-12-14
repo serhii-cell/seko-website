@@ -15,14 +15,18 @@ const { steps } = Astro.props;
 
 {/* The project's first steps, side by side on the dark. From 48rem up,
     with motion, the section holds on screen and scrolling the page slides
-    the steps along; on the track above them a 3D ASCII ball rolls from the
-    start to the flag at the end (roll-scene.ts), in step with the row.
+    the steps along; on the path above them a 3D ASCII ball rolls from the
+    start to a hole at the end, in step with the row, and drops in: light,
+    ASCII confetti and a flag come out (roll-scene.ts). The first time, the
+    page waits there until they have.
     Below 48rem, or with reduced motion, the row scrolls sideways by itself
     and the ball follows that. */}
 <CaseSection theme="dark" class="case-journey">
   <div class="case-journey_block" data-journey-block>
     <div class="case-journey_track case-inner">
-      <canvas class="case-journey_scene" data-roll-scene aria-hidden="true" data-fade></canvas>
+      <div class="case-journey_scene" data-fade>
+        <canvas class="case-journey_canvas" data-roll-scene aria-hidden="true"></canvas>
+      </div>
     </div>
     <div class="case-journey_view" data-journey-view>
       <ol class="case-journey_row" data-journey-row role="list">
@@ -58,14 +62,19 @@ const { steps } = Astro.props;
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
   import { createRollScene } from "@/utils/roll-scene.ts";
+  import { addScrollLimit, jumpTo, scrollingByHand } from "@/utils/scroll-limits.ts";
 
   /* Shares of the held scroll spent still: on the first step before the
      row moves, so it settles there for a moment, and at the end, once the
-     ball has reached the flag, so the flag lighting up is seen before the
-     page moves on, even when scrolling fast. */
+     ball has reached the hole. */
   const HOLD = 0.08;
-  const END = 0.2;
+  const END = 0.14;
   const MOVE = 1 - HOLD - END;
+  /* How far into that end the page waits, the first time, for the ball's
+     drop, the confetti and the flag, however fast it is scrolled; and for
+     how long at most, in ms. */
+  const WAIT_AT = 1 - END * 0.7;
+  const WAIT_MOST = 3500;
 
   function setup(section: HTMLElement) {
     const block = section.querySelector<HTMLElement>("[data-journey-block]");
@@ -121,7 +130,46 @@ const { steps } = Astro.props;
         HOLD,
       );
       tween.to({}, { duration: END });
+
+      /* The wait: until the ending has been seen once, the reader's own
+         scrolling goes no further than `WAIT_AT`. Not for a page already
+         past it (come to from below, say). */
+      let since = 0;
+      let over = !scene;
+      const stop = () => {
+        const held = tween.scrollTrigger;
+        return held ? Math.round(held.start + (held.end - held.start) * WAIT_AT) : 0;
+      };
+      const waiting = () => {
+        if (over) return false;
+        if (scene?.played() || (since && performance.now() - since > WAIT_MOST)) over = true;
+        return !over;
+      };
+      const unlimit = addScrollLimit(() => {
+        if (!waiting()) return null;
+        const max = stop();
+        if (scrollY > max + 2) return null;
+        if (scrollY >= max - 2) since ||= performance.now();
+        return { min: -Infinity, max };
+      });
+      /* Keys and a finger scroll natively, so they are put back when they
+         have gone past; but not a long way past, as the End key goes. */
+      let before = scrollY;
+      const putBack = () => {
+        const was = before;
+        before = scrollY;
+        const max = stop();
+        if (was > max + 2 || scrollY <= max + 2 || !waiting() || !scrollingByHand()) return;
+        if (scrollY - max > innerHeight * 1.5) return;
+        since ||= performance.now();
+        jumpTo(max);
+        before = max;
+      };
+      window.addEventListener("scroll", putBack, { passive: true });
+
       return () => {
+        unlimit();
+        window.removeEventListener("scroll", putBack);
         section.classList.remove("is-pinned");
         gsap.set(row, { clearProps: "transform" });
         follow();
@@ -159,15 +207,26 @@ const { steps } = Astro.props;
     .case-journey_block {
       display: flex;
       flex-direction: column;
-      gap: calc(120 * var(--case-px));
+      gap: max(calc(96 * var(--case-px)), 2rem);
     }
 
-    /* 1444 × 171 at 1920: the track along its foot, the flag at its end. */
+    /* 1444 × 220 at 1920: the path along its foot, the flag at its end. */
     .case-journey_scene {
-      display: block;
+      position: relative;
       width: 100%;
-      aspect-ratio: 1444 / 171;
-      min-height: 4.5rem;
+      aspect-ratio: 1444 / 220;
+      min-height: 6rem;
+    }
+    /* Past the strip on the right, up to the rails, above and a little
+       below: room for the confetti. */
+    .case-journey_canvas {
+      position: absolute;
+      top: -110%;
+      left: 0;
+      width: calc(100% + var(--case-inset));
+      max-width: none;
+      height: 250%;
+      pointer-events: none;
     }
 
     .case-journey_view {
