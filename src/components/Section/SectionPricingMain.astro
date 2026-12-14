@@ -4,18 +4,12 @@ import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
 import Icon from "@/components/Media/Icon.astro";
 import check from "@/assets/icons/check-circle.svg";
-import { tile, type TileGlow } from "@/utils/service-tile.ts";
 
 type Plan = {
   /** The plan's name. */
   title: string;
   /** How its price is worked out, in one line. */
   text: string;
-  /** The 120 × 120 illustration tile, shown at 80: SVG markup (imported
-      `?raw`), drawn inline so its glow can come on. */
-  illustration: string;
-  /** What glows in the tile (see `TileGlow` in src/utils/service-tile.ts). */
-  glow?: TileGlow;
   /** What the plan includes, one line each. */
   points: string[];
   /** The small label above the price. */
@@ -44,6 +38,7 @@ const { render = true, heading, text, plans = [] } = Astro.props;
   render && heading && plans.length > 0 && (
     <Section
       id="pricing"
+      data-travel="center"
       theme="light"
       frame
       class="pricing-main_wrap"
@@ -55,17 +50,14 @@ const { render = true, heading, text, plans = [] } = Astro.props;
           <Paragraph class="color-faded">{text}</Paragraph>
         </div>
         <div class="pricing-main_plans">
-          {plans.map((plan, i) => (
+          {plans.map((plan) => (
             <article
               class="pricing-main_plan hatched dashed dashed-block dashed-inline"
               data-fade
               data-reveal-together
             >
-              <Fragment
-                set:html={tile(plan.illustration, `pricing-${i}`, plan.glow, "pricing-main_tile")}
-              />
               <div class="pricing-main_name">
-                <Heading tag="h3" variant="h5" data-lines>
+                <Heading tag="h3" variant="h4" data-lines>
                   {plan.title}
                 </Heading>
                 <Paragraph class="color-faded">{plan.text}</Paragraph>
@@ -84,7 +76,7 @@ const { render = true, heading, text, plans = [] } = Astro.props;
                 <Paragraph variant="label" class="color-faded">
                   {plan.priceLabel}
                 </Paragraph>
-                <Paragraph variant="h3" data-lines>
+                <Paragraph variant="h4" data-lines>
                   {plan.price}
                   {plan.period && <span class="pricing-main_period">{` ${plan.period}`}</span>}
                 </Paragraph>
@@ -106,9 +98,9 @@ const { render = true, heading, text, plans = [] } = Astro.props;
       & :is(.heading, .text) {
         margin-block: 0;
       }
-      /* Only the heading and the prices are cut to their capitals in
+      /* Only the headings and the prices are cut to their capitals in
          Figma; the rest keeps its whole lines. */
-      & :is(.text:not(.text-style-h3), .text-style-h5) {
+      & .text:not(.text-style-h4) {
         --_trim-top: 0.5lh;
         --_trim-bottom: 0.5lh;
       }
@@ -158,7 +150,7 @@ const { render = true, heading, text, plans = [] } = Astro.props;
       gap: var(--space-3);
       @media (width >= 48rem) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(6, auto);
+        grid-template-rows: repeat(5, auto);
       }
     }
     .pricing-main_plan {
@@ -174,7 +166,7 @@ const { render = true, heading, text, plans = [] } = Astro.props;
          readers and find-in-page still reach the plans. */
       visibility: visible !important;
       @media (width >= 48rem) {
-        grid-row: span 6;
+        grid-row: span 5;
         grid-template-rows: subgrid;
       }
       /* Only from here do the longest lines fit beside Figma's 32. */
@@ -182,16 +174,10 @@ const { render = true, heading, text, plans = [] } = Astro.props;
         padding-inline: calc(var(--space-5) + var(--border-width));
       }
     }
-    .pricing-main_tile {
-      display: block;
-      width: 5rem;
-      height: 5rem;
-      border-radius: var(--radius-card);
-    }
     .pricing-main_name {
       display: grid;
       align-content: start;
-      gap: 0.25rem;
+      gap: 0.75rem;
     }
     .pricing-main_rule {
       display: block;
@@ -226,40 +212,3 @@ const { render = true, heading, text, plans = [] } = Astro.props;
     }
   }
 </style>
-
-<script>
-  import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
-  import { onPage } from "@/utils/lifecycle.ts";
-  import { hideGlows, lightUp, resetGlows } from "@/utils/service-glow.ts";
-
-  /* The light waits for its card to have faded in. */
-  const WAIT = 0.5;
-
-  onPage(() => {
-    const plans = [...document.querySelectorAll<HTMLElement>(".pricing-main_plan")];
-    const designing = document.documentElement.classList.contains("stacki-designer");
-    if (plans.length === 0 || designing) return;
-
-    const mm = gsap.matchMedia();
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const glows = plans.flatMap((plan) => [
-        ...plan.querySelectorAll<SVGElement>(".services-main_glow"),
-      ]);
-      hideGlows(glows);
-      /* Each tile lights as its card comes in, one after the other where
-         they come in together. */
-      ScrollTrigger.batch(plans, {
-        start: "clamp(top 80%)",
-        once: true,
-        onEnter: (batch) =>
-          batch.forEach((plan, i) =>
-            plan
-              .querySelectorAll<SVGElement>(".services-main_glow")
-              .forEach((glow) => lightUp(glow, WAIT + i * 0.2)),
-          ),
-      });
-      return () => resetGlows(glows);
-    });
-    return () => mm.revert();
-  });
-</script>

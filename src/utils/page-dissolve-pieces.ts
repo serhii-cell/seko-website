@@ -46,7 +46,7 @@ export type Told =
       green: number[];
       /** The colour the page goes into. */
       paper: number[];
-      /** The colour a cell of a screen burns in as it goes, if any. */
+      /** The colour a cell burns in as it goes, if any. */
       ember: number[] | null;
     }
   /** What is behind is paper too from here on: the canvas's goes. */
@@ -155,11 +155,13 @@ out vec4 colour;
 void main() {
   vec2 at = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uCellSize;
   float gone = texelFetch(uGone, ivec2(at), 0).r;
+  float burning = uBurns * 4.0 * gone * (1.0 - gone);
   if (uScreens < 0.5) {
-    colour = vec4(uPaper, 1.0) * gone;
+    /* Up to halfway the fire comes over the page, then goes into paper. */
+    float over = max(gone, burning);
+    colour = vec4(mix(uPaper, uEmber, gone < 0.5 ? uBurns : burning), 1.0) * over;
     return;
   }
-  float burning = uBurns * 4.0 * gone * (1.0 - gone);
   colour = vec4(mix(uPaper, uEmber, burning), 1.0) * (1.0 - gone);
 }`;
 

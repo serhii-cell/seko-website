@@ -1,27 +1,34 @@
 /**
- * A ball rolling to a flag, on a canvas: the strip along the top of a case
+ * A ball rolling into a hole, on a canvas: the strip along the top of a case
  * study's horizontally scrolling section, its progress bar.
  *
- * Along the bottom runs an ASCII track, "+-----+-----+", in the dim line
- * grey. On it, at the left, sits a 3D ASCII ball, drawn and painted the way
+ * It rolls along a long path, a flat plane in tiles drawn in lines, seen a
+ * little from above as the site's other illustrations are. Near its right end
+ * there is a round hole.
+ *
+ * On the path, at the left, sits a 3D ASCII ball, drawn and painted the way
  * the loader's and the hero's cube are (`solidGlyphs`, the shared green
  * liquid). As the section scrolls the ball rolls right, turning exactly as
- * far as it travels, no sliding, until it rests at the foot of a flag pole
- * at the right end. The liquid flows through the ball as seen, so to show
- * it turning the ball is a beach ball: grooved seams and alternate panels a
- * shade darker, all turning with it.
+ * far as it travels, no sliding. The liquid flows through the ball as seen,
+ * so to show it turning the ball is a beach ball: grooved seams and alternate
+ * panels a shade darker, all turning with it.
  *
- * The flag is the same kind of solid: a thin pennant waving off the left of
- * pole in the same dim greys. Until the ball arrives the pennant is unlit,
- * in the pole's grey; the moment the ball touches the pole it turns green
- * all at once, with a short bright flicker, then keeps waving, lit.
- * Scrolled back, it goes out again, tip first.
+ * At the hole's edge the scroll lets go of it: it tips over and drops in by
+ * itself, whatever the speed of the scroll. Then light comes up out of the
+ * hole, as out of the open box on the home page, ASCII confetti bursts out
+ * with it, floats down and settles on the path, and a flag shoots up out of
+ * the hole. Scrolled back, the flag goes down again and the light out, and
+ * the ball hops out and rolls back.
  *
- * Everything is sized from the canvas (designed at 1444 × 171 CSS px), its
- * glyphs at the size the workflow scenes use.
+ * The flag is the same kind of solid as the ball, its thin pennant, in the
+ * same liquid, waving off the left of a grey pole.
+ *
+ * Everything is sized from the canvas's parent, the strip (designed at
+ * 1444 × 220 CSS px). The canvas reaches past it, for the confetti.
  *
  * `createRollScene(canvas)` returns `setProgress(p)` (0 to 1, from the
- * section's scroll), `resize()` and `destroy()`. It animates only while on
+ * section's scroll), `played()` (whether the ending has been seen, the flag
+ * up), `resize()` and `destroy()`. It animates only while on
  * screen; with reduced motion it draws still frames, as the scroll moves.
  */
 import { GLYPH, measureRamp, mix, toRgb, type Rgb } from "@/utils/ascii.ts";
@@ -41,27 +48,63 @@ import {
 } from "@/utils/ascii-solid.ts";
 
 /** The design's strip, CSS px at 1920 wide; every size below is in it and
-    scales with the canvas's height. */
-const DESIGN = { width: 1444, height: 171 };
-/** The ball: its size, and how far its bottom sits above the track's
-    dashes (share of the track's font). */
-const BALL = { size: 80, lift: 0.3 };
-/** The track: its font size (and least), where its dashes run (y), its
-    colour and its pattern, a "+" then this many dashes. */
-const TRACK = { font: 14, min: 9, y: 155, colour: "#303030", dashes: 22 };
-/** The pole: from the strip's top to just below the track, its right edge
-    a little in from the strip's, a knob on top. */
-const POLE = { inset: 2, radius: 3.5, bottom: 160, knob: 6 };
+    scales with the strip's height. */
+const DESIGN = { width: 1444, height: 220 };
+/** The path: where its near edge runs (y), how far back it goes, and how far
+    a step back goes right and up on screen (the second, the sine of 27°, as
+    the illustrations are seen from), and its tiles' width. */
+const PATH = { front: 204, deep: 92, right: 0.45, up: 0.454, tile: 112 };
+/** Its colours: itself, its outline, its tiles' lines. */
+const COLOURS = { plane: "#191919", line: "#474747", tile: "#343434" };
+/** Straight up, on screen, from the same height: the cosine of 27°. */
+const RISE = 0.891;
+/** The ball: its size, and how far in from the path's left end it starts. */
+const BALL = { size: 72, inset: 18 };
+/** The hole: how far its centre is from the path's right end, its radius, and
+    its colours: inside, and its rim. */
+const HOLE = { inset: 118, radius: 39, inside: "#040404", rim: "#5a5a5a" };
+/** The pole, out of the hole's middle: its radius, how tall it is and how
+    much of that stays down the hole, its knob. */
+const POLE = { radius: 6, tall: 206, down: 22, knob: 10 };
+/** The flag's way up: how long after the burst it sets off, how long it
+    takes, how far it overshoots, and how long going down again takes
+    (seconds); and when the ending has been seen. */
+const RAISE = { after: 0.1, up: 0.8, over: 1.5, down: 0.22, seen: 1.15 };
 /** The pennant: its length, its height at the pole and how far it tapers
     toward its tip, how far down from the top it hangs. */
-const BANNER = { length: 62, height: 38, taper: 0.55, top: 10 };
+const BANNER = { length: 108, height: 64, taper: 0.55, top: 14 };
 /** The wave along the pennant: its size (units), waves along it, speed
     (radians a second). */
 const WAVE = { size: 0.16, along: 8.5, speed: 5.2 };
-/** When it lights (progress), when it goes out again, how long going out
-    takes and the flicker as it lights (seconds), and the soft edge of the
-    going-out sweep (share of its length). */
-const LIGHT = { on: 0.997, off: 0.95, out: 0.4, flicker: 0.35, band: 0.22 };
+/** When the ball goes in and out (progress), and how long each takes. */
+const DROP = { on: 0.985, off: 0.97, in: 0.48, out: 0.3 };
+/** How long the pennant flickers as it comes up (seconds). */
+const FLICKER = 0.5;
+/** The light out of the hole: how high it reaches, how strong it starts and
+    what it settles to, and how long it takes to come on (seconds). */
+const BEAM = { tall: 118, flash: 0.75, rest: 0.3, on: 0.22, settle: 0.9 };
+/** The confetti: how many pieces in the burst and in the smaller one after
+    it, and when that comes (seconds); how fast they set off up, sideways and
+    back or forth (px a second); gravity, how much the air slows them, and
+    the fastest they fall; how long they lie on the path and take to fade,
+    and how far below it those that miss it go. */
+const CONFETTI = {
+  pieces: [130, 50],
+  second: 0.2,
+  up: [300, 860],
+  side: 330,
+  back: 70,
+  gravity: 900,
+  drag: 1.1,
+  fall: [95, 190],
+  lie: 1.1,
+  below: 66,
+  fade: 0.7,
+  size: [9, 15],
+};
+/** What a piece looks like as it turns over, and those that don't turn. */
+const TURNING = "|/-\\";
+const SOLID_CHARS = "*+x%#@&=o$";
 /** The beach ball: its panels' axis (in the ball), how deep and wide its
     seams are, and how much darker (share of its own colour left over the
     liquid's deepest) and thinner (share of its glyph's weight) every
@@ -74,8 +117,8 @@ const BALL_VIEW = multiply(turnX(0.32), turnY(-0.38));
 const BALL_UNVIEW = transpose(BALL_VIEW);
 const BANNER_VIEW = turnY(0.55);
 const POLE_VIEW = turnX(0.12);
-/** Greys for the pole and the unlit pennant, light to dark. */
-const DIM_GREYS = ["#5e5e5e", "#383838"];
+/** Greys for the pole, light to dark. */
+const POLE_GREYS = ["#a0a0a0", "#5c5c5c"];
 /** The flicker's colour. */
 const FLASH: Rgb = [236, 255, 214];
 /** The liquid's colours if the page has none. */
@@ -160,24 +203,49 @@ function hash(i: number, j: number, k: number) {
 const rgb = (c: Rgb) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 
 type Layout = {
-  /** The track's text, font and dashes' y. */
-  track: string;
-  trackFont: string;
-  trackY: number;
-  /** The ball's radius, its centre's y, and its centre's x from p = 0 to 1. */
+  /** Screen px to a design px, and a place on the path's top (x along its
+      front edge, back from it, up from it) on screen. */
+  k: number;
+  at: (x: number, back: number, up?: number) => [number, number];
+  /** The path's length along its front edge. */
+  length: number;
+  /** The ball's radius and where its centre starts and is let go of (x along
+      the path), halfway back. */
   radius: number;
-  ballY: number;
   from: number;
   to: number;
-  /** The pole's centre x, and the pennant's centre, scale and length. */
-  poleX: number;
+  /** The hole's centre (x along the path), and its radius. */
+  hole: number;
+  holeRadius: number;
+  /** How tall the flag is, the pennant's centre and scale and its height in
+      its own units. */
+  poleTall: number;
   bannerX: number;
   bannerY: number;
   bannerScale: number;
-  bannerLength: number;
   bannerHeight: number;
-  /** The glow's reach round the lit pennant. */
+  /** The glow's reach round the pennant. */
   glow: number;
+};
+
+/** A piece of confetti: its place on the path (along, back, up) and its
+    speed, how it turns and sways, its look, and when it set off and came to
+    lie. */
+type Piece = {
+  x: number;
+  v: number;
+  h: number;
+  dx: number;
+  dv: number;
+  dh: number;
+  fall: number;
+  spin: number;
+  phase: number;
+  char: string;
+  size: number;
+  colour: Rgb;
+  born: number;
+  down: number;
 };
 
 export function createRollScene(canvas: HTMLCanvasElement) {
@@ -189,19 +257,21 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     (hero && getComputedStyle(hero).getPropertyValue("--_glyph-font").trim()) ||
     root.getPropertyValue("--mono-family").trim() ||
     "monospace";
-  const trackFamily = root.getPropertyValue("--primary-family").trim() || "sans-serif";
-  const ground = getComputedStyle(canvas).getPropertyValue("--scene-ground").trim() || "#121212";
+  const ground = getComputedStyle(canvas).getPropertyValue("--scene-ground").trim() || "#0d0d0d";
+  const strip = canvas.parentElement ?? canvas;
   /* The workflow scenes' glyphs: the smallest the hero uses. */
   const g = GLYPH.min;
   const cw = g * GLYPH.cellW;
   const ch = g * GLYPH.cellH;
   const font = `${g}px ${glyphFont}`;
 
-  let looks: { lit: SolidLook; dim: SolidLook; pole: SolidLook } | null = null;
+  let looks: { lit: SolidLook; pole: SolidLook } | null = null;
   let layout: Layout | null = null;
   let poleGlyphs: Glyph[] = [];
+  /* The strip's size, and the canvas's and where the strip is in it. */
   let width = 0;
   let height = 0;
+  let room = { width: 0, height: 0, left: 0, top: 0 };
   let dpr = 1;
   let progress = 0;
   /* Running: drawing every frame, while on screen and with motion. */
@@ -211,11 +281,22 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   let pending = 0;
   let last = 0;
   let clock = 0;
-  /* The pennant: lit (0 to 1, how far the liquid has swept along it),
-     where it is heading, and when it last finished lighting up. */
-  let lit = 0;
+  /* The ball: how far it has dropped into the hole (0 to 1), whether it is
+     to be in it, and where it is seen along the path, which after a hop out
+     of the hole is a moment behind the scroll. */
+  let sunk = 0;
   let target = 0;
-  let litAt = -1;
+  let seen = 0;
+  let behind = false;
+  /* The flag: how far on its way up it is (0 to 1). */
+  let raised = 0;
+  /* When the burst went off, -1 for not; and whether its second one has. */
+  let burstAt = -1;
+  let again = false;
+  /* How strong the light out of the hole is. */
+  let beam = 0;
+  let pieces: Piece[] = [];
+  let seenEnding = false;
   let destroyed = false;
 
   const motion = () => !reduce.matches;
@@ -233,35 +314,33 @@ export function createRollScene(canvas: HTMLCanvasElement) {
 
   const lay = () => {
     const k = height / DESIGN.height;
-    const trackSize = Math.max(TRACK.min, TRACK.font * k);
-    const trackY = TRACK.y * k;
+    const deep = PATH.deep * k;
+    const front = PATH.front * k;
+    const at = (x: number, back: number, up = 0): [number, number] => [
+      x + back * PATH.right,
+      front - back * PATH.up - up * RISE,
+    ];
+    const length = width - deep * PATH.right - 1;
     const radius = (BALL.size * k) / 2;
     /* Never thinner than a glyph cell, so a column of glyphs always lands
        on it however small the strip. */
     const poleRadius = Math.max(0.65 * cw, POLE.radius * k);
-    const poleX = width - Math.max(1, POLE.inset * k) - poleRadius;
-    const poleBottom = Math.min(height, POLE.bottom * k);
+    const hole = length - HOLE.inset * k;
+    const holeRadius = HOLE.radius * k;
+    const [poleX, foot] = at(hole, deep / 2);
+    const poleTall = POLE.tall * k;
+    const poleBottom = foot + POLE.down * k;
     const knob = Math.max(poleRadius * 1.4, POLE.knob * k);
 
-    /* The track: enough of the pattern to reach the pole. */
-    const trackFont = `${trackSize}px ${trackFamily}`;
-    let track = "";
-    if (context) {
-      context.font = trackFont;
-      const unit = "+" + "-".repeat(TRACK.dashes);
-      const across = context.measureText(unit).width || 1;
-      track = unit.repeat(Math.ceil(poleX / across) + 1);
-    }
-
     /* The pole, drawn once per size: 1.9 units tall in `scale` px. */
-    const poleScale = poleBottom / SPAN;
+    const poleScale = poleTall / SPAN;
     poleGlyphs = looks
       ? solidGlyphs(
           poleSolid(poleRadius / poleScale, knob / poleScale),
           POLE_VIEW,
           poleScale,
           poleX,
-          poleBottom / 2,
+          poleBottom - poleTall / 2,
           looks.pole,
         )
       : [];
@@ -272,18 +351,19 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     const bannerScale = bannerLength / (SPAN * BANNER_VIEW[0]);
     const bannerHeight = BANNER.height * k;
     layout = {
-      track,
-      trackFont,
-      trackY,
+      k,
+      at,
+      length,
       radius,
-      ballY: trackY - trackSize * BALL.lift - radius,
-      from: radius,
-      to: poleX - poleRadius - radius - Math.max(1, k),
-      poleX,
+      from: radius + BALL.inset * k,
+      /* Let go of as its middle comes over the edge. */
+      to: hole - holeRadius * 0.82,
+      hole,
+      holeRadius,
+      poleTall,
       bannerX: poleX - poleRadius - bannerLength / 2,
-      bannerY: BANNER.top * k + bannerHeight / 2,
+      bannerY: poleBottom - poleTall + BANNER.top * k + bannerHeight / 2,
       bannerScale,
-      bannerLength,
       bannerHeight: bannerHeight / 2 / bannerScale,
       glow: Math.max(8, 16 * k),
     };
@@ -292,23 +372,35 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   /** Measures the canvas; lays the scene out again if its size or the
       screen's pixel density changed. */
   const measure = () => {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    if (!w || !h) return false;
+    const w = strip.clientWidth;
+    const h = strip.clientHeight;
+    const next = {
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      left: -canvas.offsetLeft,
+      top: -canvas.offsetTop,
+    };
+    if (!w || !h || !next.width || !next.height) return false;
     const nextDpr = Math.min(2, window.devicePixelRatio || 1);
-    if (w === width && h === height && nextDpr === dpr && layout) return true;
+    const same =
+      next.width === room.width &&
+      next.height === room.height &&
+      next.left === room.left &&
+      next.top === room.top;
+    if (w === width && h === height && same && nextDpr === dpr && layout) return true;
     width = w;
     height = h;
+    room = next;
     dpr = nextDpr;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    canvas.width = Math.round(room.width * dpr);
+    canvas.height = Math.round(room.height * dpr);
+    pieces = [];
+    warmed = 0;
     if (!looks) {
       const paint = readPaint(canvas);
       looks = {
         lit: lookFor({ paint: paint.length ? paint : PAINT_FALLBACK.split(" ").map(toRgb) }),
-        dim: lookFor({ palette: DIM_GREYS.map(toRgb), highlight: toRgb("#9a9a9a") }),
-        /* The pole stays in the pennant's unlit grey. */
-        pole: lookFor({ palette: DIM_GREYS.map(toRgb), highlight: toRgb("#9a9a9a") }),
+        pole: lookFor({ palette: POLE_GREYS.map(toRgb), highlight: toRgb("#d8d8d8") }),
       };
     }
     lay();
@@ -317,32 +409,144 @@ export function createRollScene(canvas: HTMLCanvasElement) {
 
   /* ---------- Drawing ---------- */
 
-  const drawGlyphs = (glyphs: Glyph[], fill: boolean) => {
+  const drawGlyphs = (glyphs: Glyph[]) => {
     if (!context) return;
     for (const glyph of glyphs) {
-      if (fill) {
-        context.fillStyle = ground;
-        context.fillRect(glyph.x, glyph.y, cw, ch);
-      }
       context.fillStyle = rgb(glyph.col);
       context.fillText(glyph.c, glyph.x, glyph.y);
     }
   };
 
-  const drawBall = (L: Layout, look: SolidLook, time: number) => {
+  const RIM = toRgb(HOLE.rim);
+  const path = (points: [number, number][]) => {
+    context?.beginPath();
+    points.forEach(([x, y], i) => (i ? context?.lineTo(x, y) : context?.moveTo(x, y)));
+    context?.closePath();
+  };
+
+  const drawPath = (L: Layout) => {
     if (!context) return;
-    const cx = L.from + (L.to - L.from) * clamp01(progress);
+    const { k, at, length } = L;
+    const deep = PATH.deep * k;
+    context.lineWidth = 1;
+    context.lineJoin = "round";
+    path([at(0.5, 0), at(length, 0), at(length, deep), at(0.5, deep)]);
+    context.fillStyle = COLOURS.plane;
+    context.fill();
+    /* Its tiles, as the site's dashed rules. */
+    context.strokeStyle = COLOURS.tile;
+    context.setLineDash([3, 3]);
+    context.beginPath();
+    const tile = PATH.tile * k;
+    for (let x = tile; x < length - tile * 0.3; x += tile) {
+      context.moveTo(...at(x, 0));
+      context.lineTo(...at(x, deep));
+    }
+    context.moveTo(...at(0, deep / 2));
+    context.lineTo(...at(length, deep / 2));
+    context.stroke();
+    context.setLineDash([]);
+    path([at(0.5, 0), at(length, 0), at(length, deep), at(0.5, deep)]);
+    context.strokeStyle = COLOURS.line;
+    context.stroke();
+  };
+
+  /* The hole's outline on the path, or `up` from it, from its leftmost point
+     round its near side to its rightmost, then round the far side back. */
+  const STEPS = 40;
+  const rim = (L: Layout, up = 0) => {
+    const points: [number, number][] = [];
+    /* Leaning as the path does, its leftmost point isn't at its middle. */
+    const lean = Math.atan2(PATH.right, 1);
+    for (let i = 0; i < STEPS * 2; i++) {
+      const turn = Math.PI + lean + (i / STEPS) * Math.PI;
+      points.push(
+        L.at(
+          L.hole + Math.cos(turn) * L.holeRadius,
+          (PATH.deep * L.k) / 2 + Math.sin(turn) * L.holeRadius,
+          up / RISE,
+        ),
+      );
+    }
+    return points;
+  };
+
+  /* What is below the path shows only through the hole: nothing past its near
+     edge, and beside it on the left down to `beside` px below that edge's end
+     (above it, if negative). */
+  const clipToHole = (L: Layout, beside = 0) => {
+    const near = rim(L).slice(0, STEPS + 1);
+    const reach = L.radius * 3;
+    path([
+      [near[0][0] - reach, near[0][1] + beside],
+      [near[0][0] - reach, -room.top],
+      [near[STEPS][0] + reach, -room.top],
+      [near[STEPS][0] + reach, near[STEPS][1]],
+      ...near.slice().reverse(),
+      [near[0][0], near[0][1] + beside],
+    ]);
+    context?.clip();
+  };
+
+  const drawHole = (L: Layout) => {
+    if (!context) return;
+    path(rim(L));
+    context.fillStyle = HOLE.inside;
+    context.fill();
+    /* Lit, the light is down there. */
+    if (beam > 0 && looks) {
+      context.fillStyle = rgb(looks.lit.green);
+      context.globalAlpha = Math.min(1, beam * 1.5);
+      context.fill();
+      context.globalAlpha = 1;
+    }
+    context.lineWidth = 1;
+    context.strokeStyle = looks ? rgb(mix(RIM, looks.lit.green, clamp01(beam * 1.4))) : HOLE.rim;
+    context.stroke();
+  };
+
+  /* The light out of the hole: its outline swept straight up, a flat shape
+     in green that fades out on the way, as the box's on the home page. */
+  const drawBeam = (L: Layout) => {
+    if (!context || !looks || beam <= 0) return;
+    const tall = BEAM.tall * L.k * Math.min(1, 0.45 + beam);
+    const low = rim(L);
+    const high = rim(L, tall);
+    const fade = context.createLinearGradient(0, low[STEPS / 2][1], 0, high[STEPS + STEPS / 2][1]);
+    const green = looks.lit.green;
+    fade.addColorStop(0, `rgba(${green.join(",")},${beam})`);
+    fade.addColorStop(1, `rgba(${green.join(",")},0)`);
+    path([...low.slice(0, STEPS + 1), ...high.slice(STEPS), high[0]]);
+    context.fillStyle = fade;
+    context.fill();
+  };
+
+  const drawBall = (L: Layout, look: SolidLook, time: number) => {
+    if (!context || sunk >= 1) return;
+    /* Over the edge it goes on to the hole's middle as it falls. */
+    const along = seen + (L.hole - seen) * Math.min(1, sunk * 1.5);
+    const fallen = sunk * sunk * (L.radius * 2 + L.holeRadius * 1.6);
+    const [cx, foot] = L.at(along, (PATH.deep * L.k) / 2);
+    const cy = foot - L.radius * RISE + fallen;
+    context.save();
+    /* Part of it still over the path beside the hole as it tips in. */
+    if (sunk > 0) clipToHole(L, sunk < 0.35 ? L.radius : 0);
+    /* The path's lines don't show through it. */
+    context.beginPath();
+    context.arc(cx, cy, L.radius * 0.97, 0, Math.PI * 2);
+    context.fillStyle = ground;
+    context.fill();
     /* Rolling right is turning clockwise about the screen's own depth
        axis, by as far as it has gone over its radius. The turn goes into
        the solid itself rather than the view, so the light stays where it
        is and only the seams roll; it is undone through the ball's tilt
        first, so that as seen (tilt after turn) it is still about the
        screen's axis and the ball rolls rather than slides. */
-    const T = multiply(multiply(BALL_UNVIEW, turnZ(-(cx - L.from) / L.radius)), BALL_VIEW);
+    const T = multiply(multiply(BALL_UNVIEW, turnZ(-(along - L.from) / L.radius - sunk * 1.2)), BALL_VIEW);
     const turned: Solid = (x, y, z) =>
       ball(T[0] * x + T[3] * y + T[6] * z, T[1] * x + T[4] * y + T[7] * z, T[2] * x + T[5] * y + T[8] * z);
     const scale = L.radius / BALL_RADIUS;
-    const glyphs = solidGlyphs(turned, BALL_VIEW, scale, cx, L.ballY, look, paintAt(time));
+    const glyphs = solidGlyphs(turned, BALL_VIEW, scale, cx, cy, look, paintAt(time));
     /* Every other panel a shade darker: where each glyph lands on the ball,
        turned back into the ball's own space. */
     const R = multiply(BALL_VIEW, T);
@@ -360,89 +564,254 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       if (at > 0) glyph.c = look.ramp[Math.max(1, Math.round(at * SEAMS.thin))];
       glyph.col = mix(look.paint?.[0] ?? glyph.col, glyph.col, SEAMS.dim);
     }
-    drawGlyphs(glyphs, false);
+    drawGlyphs(glyphs);
+    context.restore();
+  };
+
+  /* ---------- Confetti ---------- */
+
+  /* Draws the light once, then each character in each of its sizes, all but
+     unseen, on the ball's way: the first time takes the browser a moment,
+     which would show as a hitch in the burst. One thing a frame. */
+  let warmed = 0;
+  const warm = (L: Layout) => {
+    if (!context || !looks || progress < 0.2) return;
+    const sizes = new Set<number>();
+    for (let size = CONFETTI.size[0]; size <= CONFETTI.size[1]; size += 0.25)
+      sizes.add(Math.round(Math.max(7, size * L.k)));
+    if (warmed > sizes.size) return;
+    if (warmed++ === 0) {
+      beam = 0.006;
+      drawBeam(L);
+      drawHole(L);
+      beam = 0;
+      return;
+    }
+    const size = [...sizes][warmed - 2];
+    context.save();
+    context.globalAlpha = 0.01;
+    context.font = `${size}px ${glyphFont}`;
+    [...(TURNING + SOLID_CHARS)].forEach((char, i) => {
+      context.fillStyle = i % 2 ? "#fff" : rgb(looks!.lit.green);
+      context.fillText(char, 20 + i * 18, 40);
+    });
+    context.restore();
+  };
+
+  const between = ([low, high]: number[]) => low + Math.random() * (high - low);
+
+  const burst = (L: Layout, amount: number, force: number) => {
+    if (!looks) return;
+    const paint = looks.lit.paint ?? [looks.lit.green];
+    /* Mostly the liquid's brighter greens, some pale, a few white. */
+    const colours: Rgb[] = [...paint.slice(-3), looks.lit.green, FLASH, [255, 255, 255]];
+    const deep = PATH.deep * L.k;
+    const count = Math.round(amount * Math.max(0.5, Math.min(1, L.k * 1.1)));
+    for (let i = 0; i < count; i++) {
+      const round = Math.random() * Math.PI * 2;
+      const out = Math.sqrt(Math.random());
+      const turns = Math.random() < 0.45;
+      pieces.push({
+        x: L.hole + Math.cos(round) * out * L.holeRadius * 0.7,
+        v: deep / 2 + Math.sin(round) * out * L.holeRadius * 0.7,
+        h: 0,
+        dx: Math.cos(round) * out * CONFETTI.side * L.k * force,
+        dv: Math.sin(round) * out * CONFETTI.back * L.k,
+        dh: between(CONFETTI.up) * (1.15 - out * 0.35) * L.k * force,
+        fall: between(CONFETTI.fall) * L.k,
+        spin: 5 + Math.random() * 9,
+        phase: Math.random() * 6.28,
+        char: turns ? "" : SOLID_CHARS[Math.floor(Math.random() * SOLID_CHARS.length)],
+        /* In whole px: every size in between would be its own font. */
+        size: Math.round(Math.max(7, between(CONFETTI.size) * L.k)),
+        colour: colours[Math.floor(Math.random() * colours.length)],
+        born: clock,
+        down: -1,
+      });
+    }
+  };
+
+  const stepPieces = (L: Layout, dt: number) => {
+    const slow = Math.exp(-CONFETTI.drag * dt);
+    const deep = PATH.deep * L.k;
+    pieces = pieces.filter((piece) => {
+      if (piece.down >= 0) return clock - piece.down < CONFETTI.lie + CONFETTI.fade;
+      piece.dx *= slow;
+      piece.dv *= slow;
+      piece.dh = Math.max(-piece.fall, piece.dh * slow - CONFETTI.gravity * L.k * dt);
+      /* Falling, it sways from side to side as paper does. */
+      const sway = piece.dh < 0 ? Math.sin(clock * piece.spin * 0.6 + piece.phase) * 42 * L.k : 0;
+      piece.x += (piece.dx + sway) * dt;
+      piece.v += piece.dv * dt;
+      const was = piece.h;
+      piece.h += piece.dh * dt;
+      const over = piece.x > 0 && piece.x < L.length && piece.v > 0 && piece.v < deep;
+      const hole = Math.hypot(piece.x - L.hole, piece.v - deep / 2) < L.holeRadius;
+      if (was > 0 && piece.h <= 0 && over && !hole) {
+        piece.h = 0;
+        piece.down = clock;
+      }
+      /* Past the path, or back into the hole, it goes on down and out. */
+      return piece.h > -CONFETTI.below * L.k;
+    });
+  };
+
+  const drawPieces = (L: Layout) => {
+    if (!context || pieces.length === 0) return;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const deep = PATH.deep * L.k;
+    let size = 0;
+    for (const piece of pieces) {
+      if (piece.h < 0 && Math.hypot(piece.x - L.hole, piece.v - deep / 2) < L.holeRadius) continue;
+      const [x, y] = L.at(piece.x, piece.v, piece.h);
+      const lying = piece.down >= 0;
+      const turn = lying ? piece.phase : clock * piece.spin + piece.phase;
+      const faded = lying
+        ? 1 - clamp01((clock - piece.down - CONFETTI.lie) / CONFETTI.fade)
+        : 1 - clamp01(-piece.h / (CONFETTI.below * L.k));
+      /* It catches the light as it turns over. */
+      const shine = lying ? 0.6 : 0.62 + 0.38 * Math.abs(Math.sin(turn));
+      context.globalAlpha = faded * clamp01((clock - piece.born) / 0.05);
+      context.fillStyle = rgb(piece.colour.map((value) => value * shine) as Rgb);
+      if (piece.size !== size) context.font = `${(size = piece.size)}px ${glyphFont}`;
+      const char = piece.char || TURNING[((Math.floor(turn / 0.8) % 4) + 4) % 4];
+      context.fillText(char, x, y);
+    }
+    context.globalAlpha = 1;
+    context.font = font;
+    context.textAlign = "left";
+    context.textBaseline = "top";
+  };
+
+  /* Out of the hole, past where it stops and back. */
+  const height01 = (t: number) => {
+    const b = RAISE.over;
+    return t <= 0 ? 0 : t >= 1 ? 1 : 1 + (b + 1) * (t - 1) ** 3 + b * (t - 1) ** 2;
   };
 
   const drawFlag = (L: Layout, time: number) => {
-    if (!context || !looks) return;
-    const solid = bannerSolid(L.bannerHeight, time);
-    const sweep = lit * (1 + LIGHT.band);
-    /* How lit a glyph is, from how far along the pennant it is. */
-    const litness = (glyph: Glyph) => {
-      const out = (L.bannerX + L.bannerLength / 2 - glyph.x - cw / 2) / L.bannerLength;
-      return clamp01((sweep - out) / LIGHT.band);
-    };
-    const flicker = litAt >= 0 ? clamp01(1 - (clock - litAt) / LIGHT.flicker) : 0;
+    if (!context || !looks || raised <= 0) return;
+    /* On the glyphs' own grid, so they don't shimmer as it goes. */
+    const below = Math.round(((1 - height01(raised)) * L.poleTall) / ch) * ch;
+    const glyphs = solidGlyphs(
+      bannerSolid(L.bannerHeight, time),
+      BANNER_VIEW,
+      L.bannerScale,
+      L.bannerX,
+      L.bannerY,
+      looks.lit,
+      paintAt(time + 3.1),
+    );
+    const flicker = burstAt >= 0 ? clamp01(1 - (clock - burstAt - RAISE.after) / FLICKER) : 0;
     const beat = Math.floor(clock * 30);
-    const litGlyphs =
-      lit > 0 ? solidGlyphs(solid, BANNER_VIEW, L.bannerScale, L.bannerX, L.bannerY, looks.lit, paintAt(time + 3.1)) : [];
-    const dimGlyphs = lit < 1 ? solidGlyphs(solid, BANNER_VIEW, L.bannerScale, L.bannerX, L.bannerY, looks.dim) : [];
-
-    /* A glow round it once lit, behind the pole and the pennant. */
-    if (lit > 0)
-      drawGlow(context, litGlyphs, L.bannerX, L.bannerY, looks.lit, {
-        strength: lit * 0.4,
+    context.save();
+    /* The pennant is longer than the hole is wide: beside it, it shows only
+       from the hole's far edge up. */
+    clipToHole(L, -L.holeRadius * PATH.up * 1.3);
+    context.translate(0, below);
+    drawGlyphs(poleGlyphs);
+    /* A glow round the pennant once it is up. */
+    if (raised >= 1)
+      drawGlow(context, glyphs, L.bannerX, L.bannerY, looks.lit, {
+        strength: 0.4,
         seed: [7, 3],
         time: clock,
         reach: L.glow,
       });
-    drawGlyphs(poleGlyphs, true);
-
-    const shown: Glyph[] = [];
-    for (const glyph of dimGlyphs) {
-      const s = litness(glyph);
-      if (s < 0.5) shown.push({ ...glyph, col: mix(glyph.col, FLASH, s * 1.2) });
-    }
-    for (const glyph of litGlyphs) {
-      const s = litness(glyph);
-      if (s < 0.5) continue;
-      /* The bright front of the sweep, then a short flicker all over. */
-      const front = (1 - s) * 2;
-      const spark = flicker * (hash(glyph.gx, glyph.gy, beat) > 0.55 ? 1 : 0.25);
-      shown.push({ ...glyph, col: mix(glyph.col, FLASH, Math.min(1, front * 0.8 + spark * 0.75)) });
-    }
-    drawGlyphs(shown, true);
+    drawGlyphs(
+      glyphs.map((glyph) => ({
+        ...glyph,
+        /* A little more of the brand's green than the ball: it is small. */
+        col: mix(
+          mix(glyph.col, looks!.lit.green, 0.4),
+          FLASH,
+          flicker * (hash(glyph.gx, glyph.gy, beat) > 0.55 ? 0.75 : 0.2),
+        ),
+      })),
+    );
+    context.restore();
   };
 
   const draw = () => {
     if (!context || !layout || !looks) return;
     const L = layout;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
-
-    /* The track, up to the pole. */
-    context.save();
-    context.beginPath();
-    context.rect(0, 0, L.poleX, height);
-    context.clip();
-    context.font = L.trackFont;
-    context.textBaseline = "middle";
-    context.fillStyle = TRACK.colour;
-    context.fillText(L.track, 0, L.trackY);
-    context.restore();
+    context.clearRect(0, 0, room.width, room.height);
+    context.translate(room.left, room.top);
 
     /* With reduced motion the liquid holds still. */
     const time = motion() ? clock : 2.4;
     context.font = font;
     context.textBaseline = "top";
+    drawPath(L);
+    drawHole(L);
     drawFlag(L, time);
     drawBall(L, looks.lit, time);
+    drawBeam(L);
+    drawPieces(L);
+    if (motion()) warm(L);
   };
 
   /* ---------- Running ---------- */
 
-  /* The pennant lights at once when the ball arrives, and goes out over a
-     moment, tip first, when it leaves; with no motion it just is. */
-  const stepLight = (dt: number) => {
+  /* Where the scroll has the ball, along the path. */
+  const goal = (L: Layout) => L.from + (L.to - L.from) * clamp01(progress / DROP.on);
+
+  /* The ball's drop and what follows from it, `dt` seconds on; with no
+     motion (0) it all just is. */
+  const step = (dt: number) => {
+    const L = layout;
+    if (!L) return;
     if (dt === 0) {
-      lit = target;
-      litAt = -1;
+      sunk = target;
+      raised = target;
+      beam = target * BEAM.rest;
+      seen = goal(L);
+      behind = false;
+      burstAt = target ? clock - 60 : -1;
+      pieces = [];
       return;
     }
-    const was = lit;
-    lit = target ? 1 : clamp01(lit - dt / LIGHT.out);
-    if (was < 1 && lit === 1) litAt = clock;
-    if (lit < 1) litAt = -1;
+    const was = sunk;
+    /* Back out only once the flag is out of its way. */
+    if (target || raised <= 0) sunk = clamp01(sunk + (target ? dt / DROP.in : -dt / DROP.out));
+    if (was > 0 && sunk === 0) behind = true;
+    if (sunk > 0) seen = L.to;
+    else if (behind) {
+      const left = goal(L) - seen;
+      seen += left * (1 - Math.exp(-dt * 16));
+      if (Math.abs(left) < 1) behind = false;
+    } else seen = goal(L);
+
+    if (was < 1 && sunk === 1) {
+      burstAt = clock;
+      again = false;
+      burst(L, CONFETTI.pieces[0], 1);
+      /* By size, so the font changes only a few times a frame. */
+      pieces.sort((a, b) => a.size - b.size);
+    }
+    if (!target) burstAt = -1;
+    if (burstAt >= 0 && !again && clock - burstAt > CONFETTI.second) {
+      again = true;
+      if (clock - burstAt < 1) burst(L, CONFETTI.pieces[1], 0.82);
+    }
+    /* The light: up at once, then down to a steady glow. */
+    const since = burstAt < 0 ? -1 : clock - burstAt;
+    const strength =
+      since < 0
+        ? 0
+        : since < BEAM.on
+          ? BEAM.flash * (since / BEAM.on)
+          : BEAM.rest + (BEAM.flash - BEAM.rest) * (1 - clamp01((since - BEAM.on) / BEAM.settle)) ** 2;
+    beam = since < 0 ? Math.max(0, beam - dt * 3) : strength;
+
+    /* The flag: up after the burst, straight down when the ball is to come
+       back out. */
+    if (since >= RAISE.after) raised = clamp01(raised + dt / RAISE.up);
+    else if (since < 0) raised = clamp01(raised - dt / RAISE.down);
+    if (since >= RAISE.seen) seenEnding = true;
+    stepPieces(L, dt);
   };
 
   const tick = (now: number) => {
@@ -454,7 +823,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     /* The pixel density, checked each frame too (cheap, no layout), as not
        every way of changing it fires the media query below. */
     if (Math.min(2, window.devicePixelRatio || 1) !== dpr) measure();
-    stepLight(dt);
+    step(dt);
     draw();
   };
 
@@ -464,7 +833,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     pending = requestAnimationFrame(() => {
       pending = 0;
       if (!measure()) return;
-      if (!motion()) stepLight(0);
+      if (!motion()) step(0);
       draw();
     });
   };
@@ -498,6 +867,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   observer.observe(canvas);
   const sized = new ResizeObserver(() => resize());
   sized.observe(canvas);
+  sized.observe(strip);
   reduce.addEventListener("change", update);
 
   /* A new pixel density with the same CSS size (the window dragged to
@@ -517,20 +887,22 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   function resize() {
     if (destroyed || !measure()) return;
     /* A new size cleared the canvas: draw again at once. */
-    if (!motion()) stepLight(0);
+    if (!motion()) step(0);
     draw();
   }
 
   return {
-    /** Where the ball is along the track, 0 (far left) to 1 (at the
-        pole), from the section's scroll. */
+    /** How far the ball has rolled, 0 (far left) to 1 (in the hole), from
+        the section's scroll. */
     setProgress(p: number) {
       if (destroyed) return;
       progress = clamp01(p);
-      if (progress >= LIGHT.on) target = 1;
-      else if (progress < LIGHT.off) target = 0;
+      if (progress >= DROP.on) target = 1;
+      else if (progress < DROP.off) target = 0;
       drawSoon();
     },
+    /** Whether the ball's drop, the burst and the flag have been seen. */
+    played: () => seenEnding,
     resize,
     destroy() {
       destroyed = true;
