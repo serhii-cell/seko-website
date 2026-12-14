@@ -1,10 +1,14 @@
 /**
  * A page breaking up into code as it leaves, the way the Services deck's
- * cards dissolve (src/utils/dissolve.ts), over the whole screen: it goes
- * cell by cell from the bottom of the screen up, in ragged patches, on
- * Osmo's ease, every cell leaving a character behind that drifts off down
- * and to the left, on the same ease, turns green and fades. Used by Barba's
- * page changes (src/components/Global/Barba.astro).
+ * cards dissolve (src/utils/dissolve.ts), over the whole screen. Used by
+ * Barba's page changes (src/components/Global/Barba.astro), one of two ways
+ * (`PAGE_WAY`):
+ * - "middle": out of the middle of the screen to every side, as the loader's
+ *   screen goes, every cell burning green as it does, its character thrown
+ *   outwards.
+ * - "bottom": from the bottom of the screen up, in ragged patches, every cell
+ *   leaving a character behind that drifts off down and to the left, turns
+ *   green and fades.
  *
  * It starts on the click itself: a canvas over everything, drawn in a worker
  * (src/utils/page-dissolve-pieces.ts) and so never held up by the page, has
@@ -22,8 +26,8 @@
  * Firefox's engine, the old page's picture never showed: the screen was white
  * from the click on, before anything had dissolved.)
  *
- * The loader goes the same way (`from` "middle"): out of its cube to every
- * side, quicker, and quickening to its end. There the canvas is the loader's
+ * The loader goes out of the middle too (`from` "screen"), out of its cube,
+ * quickening to its end. There the canvas is the loader's
  * dark screen itself, with the page already behind it (`coverScreen()`), so
  * its holes show the page, whatever its colour.
  *
@@ -52,13 +56,15 @@ const CHARS = "@%#*+=-:.xoMWqtc$&";
     each fades on its own ease over `FADE` ms, as Osmo staggers things: one
     ease over the lot turns most of the screen white at once, in its quick
     middle, which shows as a flash. */
-const SPREAD = { bottom: 520, middle: 420 };
-const FADE = { bottom: 340, middle: 240 };
+const SPREAD = { bottom: 520, middle: 420, screen: 420 };
+const FADE = { bottom: 340, middle: 240, screen: 240 };
 /** How long a piece is in the air, in ms (some a little less or more). */
-const FLIGHT = { bottom: 1150, middle: 850 };
-/** Where it starts to go: a page from the bottom of the screen up, the
-    loader out of its middle. */
-export type From = "bottom" | "middle";
+const FLIGHT = { bottom: 1150, middle: 850, screen: 850 };
+/** Where it starts to go: a page from the bottom of the screen up, or out of
+    its middle; the loader's screen out of its middle. */
+export type From = "bottom" | "middle" | "screen";
+/** The way pages go: "middle", or "bottom" for the one before it. */
+export const PAGE_WAY: From = "middle";
 
 const ease = gsap.parseEase("osmo-soft");
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -163,18 +169,18 @@ function getPlan(from: From) {
 
 /** Makes the next dissolve ready ahead of time, for the screen as it is
     now. Safe to call again: it only remakes it when the size has changed. */
-export function prepareDissolve(from: From = "bottom") {
+export function prepareDissolve(from: From = PAGE_WAY) {
   if (!playing) getPlan(from);
 }
 
 /**
  * Puts the loader's dark screen up as a canvas, right after `behind` (which
  * it looks just like, and which can go once it is there), for
- * `startDissolve(null, "middle")` to break up. Answers whether it is there.
+ * `startDissolve(null, "screen")` to break up. Answers whether it is there.
  */
 export async function coverScreen(behind: HTMLElement) {
   if (playing) return false;
-  const p = getPlan("middle");
+  const p = getPlan("screen");
   if (!p || !stage) return false;
   const there = answer(stage.worker, "ready", p.id).then(
     () => true,
@@ -198,7 +204,7 @@ let taken = { id: 0, y: 0 };
     down on a link, so the click that follows has nothing left to wait for. */
 export function armDissolve(page: HTMLElement) {
   if (playing) return;
-  const p = getPlan("bottom");
+  const p = getPlan(PAGE_WAY);
   if (p) arm(page, p);
 }
 
@@ -311,7 +317,7 @@ function plan(from: From): Plan | null {
     cell,
     times,
     cells,
-    screen: from === "middle" ? getColours().ink : null,
+    screen: from === "screen" ? getColours(from).ink : null,
   };
   set.worker.postMessage(told, [times.buffer, cells.buffer]);
 
@@ -439,7 +445,7 @@ function capture(page: HTMLElement, p: Plan): Pieces {
 
 /* The dissolve's colours, in RGB, as the page behind it is now. */
 type Colours = Pick<Extract<Told, { kind: "play" }>, "deep" | "green" | "paper" | "ember">;
-function getColours(from: From = "bottom"): Colours & { ink: number[] } {
+function getColours(from: From, into: Into = "light"): Colours & { ink: number[] } {
   const style = getComputedStyle(document.documentElement);
   const named = (name: string, otherwise: number[]) =>
     rgb(style.getPropertyValue(name).trim(), otherwise);
@@ -448,31 +454,38 @@ function getColours(from: From = "bottom"): Colours & { ink: number[] } {
   const white = named("--light-100", [255, 255, 255]);
   const mix = (a: number[], b: number[], share: number) =>
     a.map((value, k) => Math.round(value + (b[k] - value) * share));
-  /* Out of the loader into a dark page there is no white to see it by: its
-     cells burn green as they go instead, and the characters set off bright. */
-  const dark = from === "middle" && named("--background", ink)[1] < 128;
+  /* Into a dark page there is no white to see it by: the characters set off
+     bright. */
+  const dark = from === "screen" ? named("--background", ink)[1] < 128 : into === "dark";
+  /* And out of the middle the cells burn green as they go: into white the
+     brand's own green, as a darker one would look dirty on it. (The loader's
+     screen burns only over a dark page.) */
+  const burns = from === "middle" || (from === "screen" && dark);
   return {
     ink,
     /* Characters start as a dark green, to show on the white the page goes
        into. */
     deep: dark ? mix(white, green, 0.35) : mix(ink, green, 0.4),
     green,
-    paper: white,
-    ember: dark ? mix(ink, green, 0.75) : null,
+    paper: dark ? ink : white,
+    ember: burns ? (dark ? mix(ink, green, 0.75) : green) : null,
   };
 }
+
+/** What the page goes into: the colour of the next one. */
+export type Into = "light" | "dark";
 
 /* The dissolve that has set out: when its paper covers the whole page. */
 let begun: { id: number; covered: Promise<unknown> } | null = null;
 
 /**
- * Starts to dissolve `page` into code, from the bottom of the screen up; or,
- * with no page, the loader's screen (`coverScreen()`), from "middle". Call it
+ * Starts to dissolve `page` into code, into the colour of the next one; or,
+ * with no page, the loader's screen (`coverScreen()`), from "screen". Call it
  * first thing on the click, before anything on the page changes: then it has
  * nothing to wait for. Returns when it began, how long the page takes to go,
  * in ms, and when the last piece has landed; null where it can't.
  */
-export function startDissolve(page: HTMLElement | null, from: From = "bottom") {
+export function startDissolve(page: HTMLElement | null, from: From = PAGE_WAY, into: Into = "light") {
   begun = null;
   const p = getPlan(from);
   if (!p || !stage) return null;
@@ -492,7 +505,7 @@ export function startDissolve(page: HTMLElement | null, from: From = "bottom") {
     id: p.id,
     life: FLIGHT[from],
     length: SPREAD[from] + FLIGHT[from] * 1.2,
-    ...getColours(from),
+    ...getColours(from, into),
   };
   /* At the latest a while after it should be; at once where it can't draw. */
   const covered = Promise.race([answer(worker, "covered", p.id), over, wait(p.gone + 1500)]);

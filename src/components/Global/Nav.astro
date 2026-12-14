@@ -70,6 +70,8 @@ const socials: { label: string; href?: string }[] = [
             aria-controls="nav-side"
             data-sidenav-toggle
             data-sidenav-button
+            data-intro
+            data-step="3"
           >
             <span class="nav_toggle_text" aria-hidden="true">
               <span class="nav_toggle_label" data-sidenav-label>
@@ -204,6 +206,7 @@ const socials: { label: string; href?: string }[] = [
 
 <script>
   import { onPage } from "@/utils/lifecycle.ts";
+  import { visit } from "@/utils/travel.ts";
   import { gsap } from "@/utils/gsap.ts";
 
   const kyiv = new Intl.DateTimeFormat("en-US", {
@@ -251,14 +254,13 @@ const socials: { label: string; href?: string }[] = [
       cleanups.push(() => clearTimeout(timer));
     }
 
-    /* On the page it links to, the logo scrolls back to the top instead of
+    /* On the page it links to, the logo goes back to the top instead of
        reloading. */
     if (logo) {
       listen(logo, "click", (event) => {
         if (logo.pathname !== location.pathname) return;
         event.preventDefault();
-        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+        visit();
       });
     }
 

@@ -18,8 +18,18 @@ and CSS; this covers what changes once JavaScript is involved.
   this file wins — Lenis rather than ScrollSmoother, for one.
 - **Smooth scroll:** Lenis, on every page through `SmoothScroll`. It pauses
   while Lumos locks the page for an open modal, lets inner scroll areas scroll
-  natively, and turns itself off for reduced motion. It leaves in-page links to
-  the browser, so the skip link still moves focus.
+  natively, and turns itself off for reduced motion.
+- **Links within the page:** `src/utils/travel.ts`, for the header, the side
+  menu and the logo. A part within about a screen is glided to. One further
+  off isn't scrolled to past everything between, which flashes by: the page
+  goes under a cover, in the colour of where it is going, as it starts to
+  move (0.22s), jumps unseen, and the cover lifts as it glides the last of
+  the way in. The moving is real scrolling, never a transform on the page,
+  which would take pinned sections out of place. Focus goes along, and each
+  goes in the address, so the back button returns to where the reader was.
+  A section marked `data-travel="center"` stops in the middle of the screen
+  under the header where it fits, instead of at its top.
+  Reduced motion jumps. Call `visit("#id")` rather than scrolling by hand.
 - **Named ease:** `osmo` (Osmo's `0.625, 0.05, 0, 1`, through CustomEase in
   `src/utils/gsap.ts`): a slow start, a quick middle and a long, soft landing.
   Lines drawing in and tags rising use it by name.
@@ -156,14 +166,18 @@ take no `render` prop; the layout decides where they appear.
 ## Page transitions
 
 - Two components own them, with one animation each. `PageTransition` is the
-  loader, the same on every page: it plays when the site is opened or
-  reloaded, and whenever the home page is arrived at. `Barba` drives every
-  other page change. No other component animates the page in or out.
+  loader, the same on every page: it plays only when the site is opened or a
+  page is reloaded. `Barba` drives every change between pages, the home page
+  included. No other component animates the page in or out.
+- Pages go one of two ways, set by `PAGE_WAY` in `src/utils/page-dissolve.ts`:
+  `"middle"`, out of the middle of the screen in a ring that burns green, as
+  the loader's screen goes; or `"bottom"`, from the bottom up, with no fire.
+  Either goes into the next page's own colour (`paperOf()` in `Barba`).
 - The loader ends with its + fading into the cube, the cube breaking apart
   to every side and its dark screen dissolving into code out of the cube. That
   screen is the dissolve's own canvas by then (`coverScreen()`, put up behind
   the cube as the loader starts), so its holes show the page itself, whatever
-  its colour (`startDissolve(null, "middle")`). Over a dark page, where there
+  its colour (`startDissolve(null, "screen")`). Over a dark page, where there
   is no white to see them by, its cells burn green as they go. The page's
   first screen comes in from `OVERLAP` of the way on. A new tab opened from
   the site shows the page at once.
@@ -171,21 +185,24 @@ take no `render` prop; the layout decides where they appear.
   container, both `display: contents`, so the layout is as if they weren't
   there; they become boxes only during a change. The container's namespace is
   `home`, `case` or `page`.
-- A link to a case study, or between them, swaps through Barba: on the click
-  the old page breaks up into code over white (the case studies' own paper),
-  from the bottom of the screen up, while Barba fetches the next one
+- A link to the home page or a case study swaps through Barba: on the click
+  the old page breaks up into code over the next one's colour, while Barba
+  fetches it
   (`src/utils/page-dissolve.ts`). It starts on the click itself, before
   anything else (`startDissolve()`): a worker draws it on a canvas over the
   page, so nothing the page is busy with can hold it up.
-- The old page stays just as it is, untouched, until that white covers all of
+- The old page stays just as it is, untouched, until that paper covers all of
   it (`dissolved()`); only then is it taken away, unseen, and the canvas's
-  white with it (`clearPaper()`). Nothing before that may hide the page or
+  paper with it (`clearPaper()`). Nothing before that may hide the page or
   turn anything white: it shows as a flash.
 - The next page doesn't wait for that. Both are in the document for a moment:
   the next one is laid over the dissolve (`is-arriving`: over the screen, no
   background of its own) and, from `OVERLAP` of the way on, its first screen comes in
   part by part (ScrollReveal), without the `LEAD` of a page opened directly,
-  while the old one's pieces still fly. Meanwhile `document.querySelector()`
+  while the old one's pieces still fly. (Going out of
+  the middle, the screen's edges go last, so it waits until it has taken its
+  place and all is settled, `SETTLES_FIRST`: nothing heavy falls while it
+  rises.) Meanwhile `document.querySelector()`
   and the like skip the old page (`lookPast()`), so a part that starts finds
   only the next one's elements; the old page's cleanups run once it has gone
   (`handOver()`). A part that measures the page's own scroll as it starts
@@ -199,9 +216,8 @@ take no `render` prop; the layout decides where they appear.
   screen, which turns most of it white at once, in its quick middle. The next
   page's first screen runs on `osmo-rise`, joined further in. The hover
   tooltip (`ScrambleCursor`) fades on the click.
-- A link to the home page, and the browser's back button to it, load home
-  afresh with no dissolve: the loader's backdrop covers the page on the click,
-  and the loader plays from the top.
+- A page reached this way opens at its top, the home page and the browser's
+  back button included.
 - Barba leaves alone links to other pages (they load in full), links within
   the page, links that open a modal, links inside a dialog and anything inside
   `[data-no-swap]`.
@@ -266,5 +282,5 @@ Osmo's boilerplate maps onto it like this:
 
 Dropdown, Marquee, Slider, Tabs and Range (Lumos components) wire
 themselves up once at load, outside `onPage()`. They are only on pages that
-always load in full (the home page, the components page), so Barba never
-swaps them in. Move one onto `onPage()` before it goes on a case study.
+always load in full (the components page), so Barba never swaps them in. Move
+one onto `onPage()` before it goes on the home page or a case study.

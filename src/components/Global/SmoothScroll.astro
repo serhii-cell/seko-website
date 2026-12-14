@@ -1,7 +1,9 @@
 <script>
   import Lenis from "lenis";
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
+  import { onPage } from "@/utils/lifecycle.ts";
   import { bindLenis, guardWheel } from "@/utils/scroll-limits.ts";
+  import { partOf, travel, visit } from "@/utils/travel.ts";
 
   const designing =
     document.documentElement.classList.contains("stacki-designer");
@@ -48,13 +50,10 @@
       window.scrollTo(0, y);
       lenis.scrollTo(y, { immediate: true, force: true });
     });
-    /* A link to a part of this page (the menu, "Get in touch") glides there
-       instead of jumping. A pinned section is measured by the space GSAP
-       holds for it, so its start is right from anywhere on the page. Links
+    /* A link to a part of this page (the menu, say) goes there by a glide
+       or a soft cut instead of the browser's jump (see travel.ts). Links
        inside a dialog keep the plain jump: the page is locked behind it
        until it has closed. */
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const easeOut = (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t));
     document.addEventListener("click", (event) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -62,16 +61,39 @@
       if (!(link instanceof HTMLAnchorElement) || link.closest("dialog")) return;
       if (link.hasAttribute("data-modal-open")) return;
       if (link.origin !== location.origin || link.pathname !== location.pathname) return;
-      const id = decodeURIComponent(link.hash.slice(1));
-      const section = id ? document.getElementById(id) : null;
-      if (!section || section instanceof HTMLDialogElement) return;
+      if (!partOf(link.hash)) return;
       event.preventDefault();
-      lenis.scrollTo(section.closest<HTMLElement>(".pin-spacer") ?? section, {
-        duration: 1.4,
-        easing: easeOut,
-        immediate: still.matches,
-      });
+      /* This page is on its way out (Barba): the address is the next one's. */
+      if (document.documentElement.classList.contains("is-changing")) return;
+      visit(link.hash);
     });
+
+    /* Back and forward between parts of one page go the same way: to where
+       the reader was, or to the part in the address. Barba, which would
+       change the page, isn't told of these. */
+    let shown = location.pathname;
+    onPage(() => {
+      shown = location.pathname;
+    });
+    addEventListener(
+      "popstate",
+      (event) => {
+        /* In the middle of a change to another page: whichever page the
+           address is for now is opened afresh (by a link's way rather than a
+           reload, which would bring the loader). */
+        if (document.documentElement.classList.contains("is-changing")) {
+          event.stopImmediatePropagation();
+          location.replace(location.pathname + location.search);
+          return;
+        }
+        if (location.pathname !== shown) return;
+        event.stopImmediatePropagation();
+        const y = event.state?.y;
+        const place = typeof y === "number" ? y : location.hash ? partOf(location.hash) : 0;
+        if (place !== null) travel(place);
+      },
+      { capture: true },
+    );
 
     gsap.ticker.add((time) => lenis.raf(time * 1000), false, true);
     gsap.ticker.lagSmoothing(0);

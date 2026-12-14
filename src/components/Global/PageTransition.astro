@@ -1,6 +1,7 @@
 ---
 /*
- * The loader, the same on every page, when the site is opened or reloaded: a
+ * The loader, the same on every page, only when the site is opened or a page
+ * is reloaded, never between pages (that is Barba's): a
  * glyph cube grows and spins in the middle of a dark screen, a dashed + opens
  * out from behind it with the four SEKO words past its ends, and a row of
  * slashes along the bottom lights up with the percentage. Once the page has
@@ -56,12 +57,10 @@ const drums = ["01", "01234567890", "01234567890"];
 
 <script is:inline>
   /* The loader plays when the site is opened (from another site, a typed
-     address or a bookmark), when the page is reloaded, and whenever the
-     home page is arrived at, from a case's close button or Back included
-     (Barba loads it afresh): the home page always opens from the top. Pages
-     reached through the site go through Barba, which keeps this page and
-     swaps its content; arriving at one in full from this site (a new tab,
-     say) shows it at once. */
+     address or a bookmark) and when the page is reloaded, and at no other
+     time. Pages reached through the site, the home page included, go through
+     Barba, which keeps this page and swaps its content; arriving at one in
+     full from this site (a new tab, say) shows it at once. */
   (() => {
     const root = document.documentElement;
     if (root.classList.contains("stacki-designer")) return;
@@ -74,11 +73,11 @@ const drums = ["01", "01234567890", "01234567890"];
     try {
       fromSite = new URL(document.referrer).origin === location.origin;
     } catch {}
-    const home = location.pathname === "/";
-    /* Coming back to it, the browser would put the page back where it was
-       left; it opens at the top instead. */
-    if (home && "scrollRestoration" in history) history.scrollRestoration = "manual";
-    const first = home || type === "reload" || (type === "navigate" && !fromSite);
+    /* Coming back to the home page, the browser would put it back where it
+       was left; it opens at the top instead. */
+    if (location.pathname === "/" && "scrollRestoration" in history)
+      history.scrollRestoration = "manual";
+    const first = type === "reload" || (type === "navigate" && !fromSite);
     if (!first) return;
     root.classList.add("page-intro");
     /* Its first screen comes in as after a page change (introLead). */
@@ -735,7 +734,7 @@ const drums = ["01", "01234567890", "01234567890"];
       /* The page has been opened without it (it took too long, or the visitor
          has gone on): it must not come back over it. */
       if (!root.classList.contains("page-intro")) return uncoverScreen();
-      const dissolve = covered ? startDissolve(null, "middle") : null;
+      const dissolve = covered ? startDissolve(null, "screen") : null;
       if (!dissolve) {
         uncoverScreen();
         gsap.to(backdrop, { opacity: 0, duration: 0.6, ease: "sine.inOut" });
@@ -779,12 +778,6 @@ const drums = ["01", "01234567890", "01234567890"];
       done = true;
       clearTimeout(fallback);
       root.classList.remove("page-intro");
-      /* Its backdrop whole again, for when it covers a page on its way
-         home (Barba). */
-      if (loader)
-        gsap.set([loader, ...loader.querySelectorAll(".page-transition_backdrop")], {
-          clearProps: "opacity",
-        });
       content();
     };
     /* Never leave the page covered: if the loader hasn't started 12s after
