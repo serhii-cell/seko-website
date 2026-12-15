@@ -9,6 +9,12 @@
  * until the whole word is there and the strays are gone. As the hero's
  * figures roll before they land, but all over the shape at once.
  *
+ * Once it is there it never quite holds still (while on screen): a few
+ * cells at a time flick through random glyphs and settle back, and every
+ * few seconds it glitches for a moment: a thin slice of it jumps sideways,
+ * some of its glyphs scrambled and some gone, or a patch of a letter drops
+ * out and comes back the way it first formed.
+ *
  * `asciiLogo(holder, src)` draws on a canvas laid in `holder` and returns
  * `play()` (once; with reduced motion it just shows), `destroy()`. The
  * logo is drawn from `src`, an SVG's address; until it has been drawn the
@@ -33,6 +39,26 @@ const BEVEL = { cells: 2.6, edge: 0.42 };
 /** Every glyph is white from the moment it appears: strays, scrambling
     cells and the settled letters alike. */
 const WHITE = "#ffffff";
+/** Once formed: how many cells a second start to flick through glyphs, and
+    for how long each (seconds). */
+const SHIMMER = { rate: 7, last: [0.08, 0.26] };
+/** The glitches: how long between them (seconds, at random), how long a
+    slice jumps and how far (cells), its height (rows); the share of a
+    slice's glyphs scrambled and gone; how often a patch drops out instead,
+    how long for, and how long it takes to come back. */
+const GLITCH = {
+  every: [0.7, 1.8],
+  slice: [0.07, 0.2],
+  shift: [1, 5],
+  rows: [1, 4],
+  scrambled: 0.3,
+  gone: 0.18,
+  drop: 0.15,
+  dropFor: [0.18, 0.4],
+  back: 0.22,
+};
+/** The glyphs change this many times a second, while anything moves. */
+const BEAT = 24;
 
 const random = (seed: number) => {
   let a = seed >>> 0;
@@ -45,7 +71,12 @@ const random = (seed: number) => {
   };
 };
 
-type Cell = { x: number; y: number; glyph: string; at: number; seed: number };
+type Cell = { x: number; y: number; c: number; r: number; glyph: string; at: number; seed: number };
+/** A slice that jumps: its rows, its columns, how far, and when (seconds). */
+type Slice = { r0: number; r1: number; c0: number; c1: number; shift: number; from: number; until: number };
+/** A patch that drops out: its middle and reach, in cells, and when. */
+type Drop = { c: number; r: number; rc: number; rr: number; from: number; until: number };
+const between = ([low, high]: number[]) => low + Math.random() * (high - low);
 type Stray = { x: number; y: number; from: number; until: number; seed: number };
 
 export function asciiLogo(holder: HTMLElement, src: string) {
@@ -73,6 +104,17 @@ export function asciiLogo(holder: HTMLElement, src: string) {
   let frame = 0;
   let last = 0;
   let destroyed = false;
+  /* Once formed: its clock, the cells flicking (by place, until when), the
+     slices and patches under way, and when the next glitch is due. */
+  let alive = 0;
+  let flicking = new Map<number, number>();
+  let slices: Slice[] = [];
+  let drops: Drop[] = [];
+  let nextGlitch = 0;
+  let columnsAcross = 0;
+  let rowsDown = 0;
+  let drawnBeat = -1;
+  let visible = false;
 
   /* The logo's cells, for the holder's size. */
   const lay = () => {
@@ -99,6 +141,8 @@ export function asciiLogo(holder: HTMLElement, src: string) {
        finer than the grid. */
     const columns = Math.floor(w / cw);
     const rows = Math.floor(h / ch);
+    columnsAcross = columns;
+    rowsDown = rows;
     const fine = 4;
     const probe = document.createElement("canvas");
     probe.width = columns * fine;
@@ -157,12 +201,15 @@ export function asciiLogo(holder: HTMLElement, src: string) {
         cells.push({
           x,
           y,
+          c,
+          r,
           glyph,
           at: BUILD.start + BUILD.spread * (0.62 * noise(c / columns, r / rows) + 0.38 * rand()),
           seed: Math.floor(rand() * 1e9),
         });
       }
     cells.sort((a, b) => a.at - b.at);
+    flicking = new Map();
     return true;
   };
 
@@ -182,6 +229,7 @@ export function asciiLogo(holder: HTMLElement, src: string) {
       if (time < stray.from || time > stray.until) continue;
       context.fillText(pick(stray.seed), stray.x, stray.y);
     }
+    if (time === Infinity) return drawAlive();
     for (const cell of cells) {
       const since = time - cell.at;
       if (since < 0) break;
@@ -194,21 +242,109 @@ export function asciiLogo(holder: HTMLElement, src: string) {
     }
   };
 
+  /* Formed, and alive: each cell as it is, or flicking, or in a slice that
+     has jumped, or in a patch that has dropped out or is coming back. */
+  const drawAlive = () => {
+    if (!context) return;
+    const beat = Math.floor(alive * BEAT);
+    const pick = (seed: number) => ramp[1 + ((seed ^ (beat * 2654435761)) >>> 0) % (ramp.length - 1)];
+    const hash = (seed: number, salt: number) => (((seed ^ Math.imul(salt + 1, 2246822519)) >>> 0) % 1000) / 1000;
+    const nowSlices = slices.filter((slice) => alive >= slice.from && alive < slice.until);
+    const nowDrops = drops.filter((drop) => alive >= drop.from && alive < drop.until + GLITCH.back);
+    cells.forEach((cell, index) => {
+      let x = cell.x;
+      let glyph = cell.glyph;
+      if ((flicking.get(index) ?? 0) > alive) glyph = pick(cell.seed);
+      for (const slice of nowSlices) {
+        if (cell.r < slice.r0 || cell.r > slice.r1 || cell.c < slice.c0 || cell.c > slice.c1) continue;
+        const roll = hash(cell.seed, beat);
+        if (roll < GLITCH.gone) return;
+        if (roll < GLITCH.gone + GLITCH.scrambled) glyph = pick(cell.seed + 7);
+        x += slice.shift * cw;
+      }
+      for (const drop of nowDrops) {
+        const reach = Math.hypot((cell.c - drop.c) / drop.rc, (cell.r - drop.r) / drop.rr);
+        /* A ragged edge, not a clean oval. */
+        if (reach > 1 - 0.35 * hash(cell.seed, 3)) continue;
+        if (alive < drop.until) return;
+        glyph = pick(cell.seed + 13);
+      }
+      context.fillText(glyph, x, cell.y);
+    });
+  };
+
+  /* What happens next, once formed: cells start to flick, and a glitch
+     goes off when it is due. */
+  const live = (dt: number) => {
+    alive += dt;
+    for (const [index, until] of flicking) if (until <= alive) flicking.delete(index);
+    let starting = SHIMMER.rate * dt;
+    while (cells.length && (starting >= 1 || Math.random() < starting)) {
+      flicking.set(Math.floor(Math.random() * cells.length), alive + between(SHIMMER.last));
+      starting -= 1;
+    }
+    slices = slices.filter((slice) => slice.until > alive);
+    drops = drops.filter((drop) => drop.until + GLITCH.back > alive);
+    if (alive < nextGlitch || !cells.length) return;
+    nextGlitch = alive + between(GLITCH.every);
+    if (Math.random() < GLITCH.drop) {
+      const cell = cells[Math.floor(Math.random() * cells.length)];
+      drops.push({ c: cell.c, r: cell.r, rc: between([4, 11]), rr: between([1.5, 3.5]), from: alive, until: alive + between(GLITCH.dropFor) });
+      return;
+    }
+    /* One slice, sometimes a second just after it. */
+    const count = Math.random() < 0.4 ? 2 : 1;
+    for (let k = 0; k < count; k++) {
+      const r0 = Math.floor(Math.random() * rowsDown);
+      const c0 = Math.floor(Math.random() * columnsAcross * 0.5);
+      const from = alive + k * between([0.04, 0.12]);
+      slices.push({
+        r0,
+        r1: r0 + Math.floor(between(GLITCH.rows)) - 1,
+        c0,
+        c1: c0 + Math.floor(between([columnsAcross * 0.3, columnsAcross])),
+        shift: Math.round(between(GLITCH.shift)) * (Math.random() < 0.5 ? -1 : 1),
+        from,
+        until: from + between(GLITCH.slice),
+      });
+    }
+  };
+
   const end = () => BUILD.start + BUILD.spread + BUILD.scramble + 0.05;
 
   const tick = (now: number) => {
     if (destroyed) return;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    time += dt;
-    if (time >= end()) {
-      time = Infinity;
+    if (time !== Infinity) {
+      time += dt;
+      if (time >= end()) {
+        time = Infinity;
+        nextGlitch = alive + between([1, 2]);
+      }
       draw();
-      return;
+    } else {
+      live(dt);
+      /* Only when the glyphs change, not every frame. */
+      const beat = Math.floor(alive * BEAT);
+      if (beat !== drawnBeat) {
+        drawnBeat = beat;
+        draw();
+      }
     }
-    draw();
-    frame = requestAnimationFrame(tick);
+    if (visible || time !== Infinity) frame = requestAnimationFrame(tick);
+    else frame = 0;
   };
+
+  /* Alive only while on screen, and with motion. */
+  const watching = new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
+    if (visible && !frame && time === Infinity && !reduce.matches && !destroyed) {
+      last = 0;
+      frame = requestAnimationFrame(tick);
+    }
+  });
+  watching.observe(holder);
 
   /* Shows it, at once if the build-up has played or isn't wanted. */
   const show = () => {
@@ -250,6 +386,8 @@ export function asciiLogo(holder: HTMLElement, src: string) {
         if (destroyed || time !== -1 || !cells.length) return;
         if (reduce.matches) {
           time = Infinity;
+          slices = [];
+          drops = [];
           draw();
           return;
         }
@@ -262,6 +400,7 @@ export function asciiLogo(holder: HTMLElement, src: string) {
       destroyed = true;
       cancelAnimationFrame(frame);
       resized.disconnect();
+      watching.disconnect();
       canvas.remove();
       holder.classList.remove("is-ascii");
     },
