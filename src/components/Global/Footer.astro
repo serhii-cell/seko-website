@@ -1,5 +1,5 @@
 ---
-import { Image } from "astro:assets";
+import { getImage } from "astro:assets";
 import Heading from "@/components/Typography/Heading.astro";
 import Icon from "@/components/Media/Icon.astro";
 import CalEmbed from "@/components/Interactive/CalEmbed.astro";
@@ -8,6 +8,8 @@ import wordmark from "@/assets/home/footer/seko-wordmark.svg";
 import wordmarkUrl from "@/assets/home/footer/seko-wordmark.svg?url";
 import serhii from "@/assets/home/team/footer-avatar-serhii.webp";
 import vladyslav from "@/assets/home/team/footer-avatar-vladyslav.webp";
+import serhiiMesh from "@/assets/home/team/footer-avatar-serhii.mesh.json";
+import vladyslavMesh from "@/assets/home/team/footer-avatar-vladyslav.mesh.json";
 import type { ImageMetadata } from "astro";
 import { BOOKING_LINK, SITE_NAME } from "@/consts.ts";
 
@@ -18,11 +20,41 @@ interface Props {
 
 const { render = true } = Astro.props;
 
-const team: { role: string; name: string; photo?: ImageMetadata }[] = [
-  { role: "Founder", name: "Serhii Shepel", photo: serhii },
+type Mesh = { points: number[][]; triangles: number[][]; order: number[] };
+
+const people: { role: string; name: string; photo?: ImageMetadata; mesh?: Mesh }[] = [
+  { role: "Founder", name: "Serhii Shepel", photo: serhii, mesh: serhiiMesh },
   { role: "Founding designer", name: "Oleksandr Donihin" },
-  { role: "Founding designer", name: "Vladyslav Skorych", photo: vladyslav },
+  { role: "Founding designer", name: "Vladyslav Skorych", photo: vladyslav, mesh: vladyslavMesh },
 ];
+
+/* Each portrait as a low-poly wireframe over the person (made from the
+   photo by design-previews/avatar-mesh/make.py, in the tile's 120 units):
+   its facets, each showing its own piece of the photo, and its edges, each
+   once. */
+const team = await Promise.all(
+  people.map(async (person, index) => {
+    if (!person.photo || !person.mesh) return { ...person, portrait: null };
+    const { points, triangles, order } = person.mesh;
+    const image = await getImage({ src: person.photo, width: 360, format: "webp" });
+    const at = (i: number) => points[i].join(" ");
+    const edges = new Set<string>();
+    for (const [a, b, c] of triangles)
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) edges.add(p < q ? `${p}-${q}` : `${q}-${p}`);
+    return {
+      ...person,
+      portrait: {
+        id: `footer-photo-${index}`,
+        src: image.src,
+        facets: triangles.map((t, i) => ({ points: t.map(at).join(" "), order: order[i] })),
+        wire: [...edges]
+          .map((edge) => edge.split("-").map(Number))
+          .map(([p, q]) => `M${at(p)}L${at(q)}`)
+          .join(""),
+      },
+    };
+  }),
+);
 
 const columns: {
   heading: string;
@@ -63,20 +95,24 @@ const columns: {
             </div>
             <div class="footer_divider dashed dashed-top" aria-hidden="true" />
             <dl class="footer_team">
-              {team.map(({ role, name, photo }) => (
+              {team.map(({ role, name, portrait }) => (
                 <div class="footer_credit">
                   <div class="footer_avatar">
                     <canvas class="footer_embers" aria-hidden="true" />
-                    {photo && (
-                      <Image
-                        class="footer_photo"
-                        src={photo}
-                        alt={name}
-                        widths={[120, 240, 360]}
-                        sizes="7.5rem"
-                        loading="lazy"
-                        decoding="async"
-                      />
+                    {portrait && (
+                      <svg class="footer_mesh" viewBox="0 0 120 120" role="img" aria-label={name}>
+                        <defs>
+                          <pattern id={portrait.id} patternUnits="userSpaceOnUse" width="120" height="120">
+                            <image href={portrait.src} width="120" height="120" />
+                          </pattern>
+                        </defs>
+                        <g class="footer_facets" fill={`url(#${portrait.id})`} stroke={`url(#${portrait.id})`}>
+                          {portrait.facets.map((facet) => (
+                            <polygon points={facet.points} style={`--o: ${facet.order}`} />
+                          ))}
+                        </g>
+                        <path class="footer_wire" d={portrait.wire} />
+                      </svg>
                     )}
                   </div>
                   <div class="footer_person">
@@ -200,6 +236,14 @@ const columns: {
     const team = footer.querySelector(".footer_team");
     if (team) burning.observe(team);
 
+    /* No pointing on a touch screen: a tap shows a portrait, another hides it. */
+    const tapped = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      const avatar = (event.target as Element | null)?.closest(".footer_avatar");
+      if (avatar?.querySelector(".footer_mesh")) avatar.classList.toggle("is-shown");
+    };
+    team?.addEventListener("pointerup", tapped as EventListener);
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const blocks = gsap.utils.toArray<HTMLElement>(
@@ -224,6 +268,7 @@ const columns: {
     return () => {
       mm.revert();
       burning.disconnect();
+      team?.removeEventListener("pointerup", tapped as EventListener);
       embers.forEach((ember) => ember.stop());
       logo?.destroy();
     };
@@ -301,7 +346,7 @@ const columns: {
       gap: var(--space-7);
     }
 
-    /* The photo on a dark tile with embers rising behind it. */
+    /* The portrait on a dark tile with embers rising behind it. */
     .footer_avatar {
       position: relative;
       width: 7.5rem;
@@ -312,15 +357,51 @@ const columns: {
       background-color: #121212;
     }
     .footer_embers,
-    .footer_photo {
+    .footer_mesh {
       position: absolute;
       inset: 0;
       display: block;
       width: 100%;
       height: 100%;
     }
-    .footer_photo {
-      object-fit: cover;
+
+    /* A low-poly wireframe of the person. Pointed at (tapped, on a touch
+       screen), its facets fill in with the photo, the face first and out
+       from there, and the lines go; let go of, the photo goes back into
+       them, the other way round. */
+    .footer_mesh {
+      --_reveal: 0.5s;
+      --_facet: 0.28s;
+    }
+    .footer_facets > polygon {
+      fill-opacity: 0;
+      stroke-opacity: 0;
+      /* Its own piece of the photo round its edge too, so no seams show
+         between facets once all are in. */
+      stroke-width: 0.6;
+      stroke-linejoin: round;
+      transition:
+        fill-opacity var(--_facet) ease,
+        stroke-opacity var(--_facet) ease;
+      transition-delay: calc((1 - var(--o)) * var(--_reveal));
+    }
+    .footer_wire {
+      fill: none;
+      stroke: rgb(255 255 255 / 0.5);
+      stroke-width: 0.45;
+      stroke-linecap: round;
+      transition: opacity 0.35s ease 0.15s;
+    }
+    .footer_avatar:is(:hover, .is-shown) {
+      .footer_facets > polygon {
+        fill-opacity: 1;
+        stroke-opacity: 1;
+        transition-delay: calc(var(--o) * var(--_reveal));
+      }
+      .footer_wire {
+        opacity: 0;
+        transition-delay: 0.2s;
+      }
     }
 
     .footer_person {

@@ -16,8 +16,8 @@ const { steps } = Astro.props;
 {/* The project's first steps, side by side on the dark. From 48rem up,
     with motion, the section holds on screen and scrolling the page slides
     the steps along; on the path above them a 3D ASCII ball rolls from the
-    start to a hole at the end, in step with the row, and drops in: light,
-    ASCII confetti and a flag come out (roll-scene.ts). The first time, the
+    start to a hole at the end, in step with the row, and drops in: light and
+    ASCII confetti burst out (roll-scene.ts). The first time, the
     page waits there until they have.
     Below 48rem, or with reduced motion, the row scrolls sideways by itself
     and the ball follows that. */}
@@ -71,10 +71,10 @@ const { steps } = Astro.props;
   const END = 0.14;
   const MOVE = 1 - HOLD - END;
   /* How far into that end the page waits, the first time, for the ball's
-     drop, the confetti and the flag, however fast it is scrolled; and for
+     drop and the confetti, however fast it is scrolled; and for
      how long at most, in ms. */
   const WAIT_AT = 1 - END * 0.7;
-  const WAIT_MOST = 3500;
+  const WAIT_MOST = 2500;
 
   function setup(section: HTMLElement) {
     const block = section.querySelector<HTMLElement>("[data-journey-block]");
@@ -210,7 +210,7 @@ const { steps } = Astro.props;
       gap: max(calc(96 * var(--case-px)), 2rem);
     }
 
-    /* 1444 × 220 at 1920: the path along its foot, the flag at its end. */
+    /* 1444 × 220 at 1920: the path along its foot, the hole at its end. */
     .case-journey_scene {
       position: relative;
       width: 100%;

@@ -259,6 +259,27 @@ main > .section:last-child {
   }
 }
 
+/* A pinned section held in the middle of a screen taller than itself
+   leaves its pin's spacer showing above and below it, with no section
+   there to draw the rails: the spacer draws them too, at the same places,
+   so they never break. */
+.pin-spacer:has(> .section > .frame-rails) {
+  /* As the section's own, in a background position's percentages (of the
+     width less the rail's own). */
+  --_rail-offset: max(var(--site-margin), 50% - var(--max-width-frame) / 2 + var(--border-width) / 2);
+  --_rail: repeating-linear-gradient(
+    to bottom,
+    var(--stroke) 0 var(--dash),
+    transparent 0 calc(var(--dash) * 2)
+  );
+  background-image: var(--_rail), var(--_rail);
+  background-repeat: no-repeat;
+  background-size: var(--border-width) 100%;
+  background-position:
+    left var(--_rail-offset) top 0,
+    right var(--_rail-offset) top 0;
+}
+
 /* Dashed rules (3px on, 3px off) on chosen sides. Add `dashed` plus one or
    more of the side classes; colour follows the theme's stroke. */
 .dashed {

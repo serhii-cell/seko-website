@@ -16,25 +16,20 @@
  * At the hole's edge the scroll lets go of it: it tips over and drops in by
  * itself, whatever the speed of the scroll. Then light comes up out of the
  * hole, as out of the open box on the home page, ASCII confetti bursts out
- * with it, floats down and settles on the path, and a flag shoots up out of
- * the hole. Scrolled back, the flag goes down again and the light out, and
- * the ball hops out and rolls back.
- *
- * The flag is the same kind of solid as the ball, its thin pennant, in the
- * same liquid, waving off the left of a grey pole.
+ * with it, floats down and settles on the path. Scrolled back, the light
+ * goes out and the ball hops out and rolls back.
  *
  * Everything is sized from the canvas's parent, the strip (designed at
  * 1444 × 220 CSS px). The canvas reaches past it, for the confetti.
  *
  * `createRollScene(canvas)` returns `setProgress(p)` (0 to 1, from the
- * section's scroll), `played()` (whether the ending has been seen, the flag
- * up), `resize()` and `destroy()`. It animates only while on
+ * section's scroll), `played()` (whether the ending has been seen, the
+ * burst over), `resize()` and `destroy()`. It animates only while on
  * screen; with reduced motion it draws still frames, as the scroll moves.
  */
 import { GLYPH, measureRamp, mix, toRgb, type Rgb } from "@/utils/ascii.ts";
 import {
   clamp01,
-  drawGlow,
   multiply,
   paintAt,
   readPaint,
@@ -63,23 +58,15 @@ const BALL = { size: 72, inset: 18 };
 /** The hole: how far its centre is from the path's right end, its radius, and
     its colours: inside, and its rim. */
 const HOLE = { inset: 118, radius: 39, inside: "#040404", rim: "#5a5a5a" };
-/** The pole, out of the hole's middle: its radius, how tall it is and how
-    much of that stays down the hole, its knob. */
-const POLE = { radius: 6, tall: 206, down: 22, knob: 10 };
-/** The flag's way up: how long after the burst it sets off, how long it
-    takes, how far it overshoots, and how long going down again takes
-    (seconds); and when the ending has been seen. */
-const RAISE = { after: 0.1, up: 0.8, over: 1.5, down: 0.22, seen: 1.15 };
-/** The pennant: its length, its height at the pole and how far it tapers
-    toward its tip, how far down from the top it hangs. */
-const BANNER = { length: 108, height: 64, taper: 0.55, top: 14 };
-/** The wave along the pennant: its size (units), waves along it, speed
-    (radians a second). */
-const WAVE = { size: 0.16, along: 8.5, speed: 5.2 };
+/** How much faster than real time the ending plays: the drop, the light
+    and the confetti (1.4: 40% quicker than they were designed, on the
+    user's ask, so the page lets go of the scroll sooner). */
+const PACE = 1.4;
+/** How long after the burst the ending has been seen (seconds): the light
+    up and the confetti at its height. */
+const SEEN = 1.15;
 /** When the ball goes in and out (progress), and how long each takes. */
 const DROP = { on: 0.985, off: 0.97, in: 0.48, out: 0.3 };
-/** How long the pennant flickers as it comes up (seconds). */
-const FLICKER = 0.5;
 /** The light out of the hole: how high it reaches, how strong it starts and
     what it settles to, and how long it takes to come on (seconds). */
 const BEAM = { tall: 118, flash: 0.75, rest: 0.3, on: 0.22, settle: 0.9 };
@@ -110,16 +97,11 @@ const SOLID_CHARS = "*+x%#@&=o$";
     liquid's deepest) and thinner (share of its glyph's weight) every
     other panel is. */
 const SEAMS = { axis: [0.32, 0.58, 0.75], depth: 0.1, width: 0.2, dim: 0.35, thin: 0.55 };
-/** The views: the ball seen a little from above and to the left so its
-    seams read in 3D; the pennant only turned about its upright, its tip
-    toward you (any tilt and its few rows of glyphs come out lopsided). */
+/** The view: the ball seen a little from above and to the left so its
+    seams read in 3D. */
 const BALL_VIEW = multiply(turnX(0.32), turnY(-0.38));
 const BALL_UNVIEW = transpose(BALL_VIEW);
-const BANNER_VIEW = turnY(0.55);
-const POLE_VIEW = turnX(0.12);
-/** Greys for the pole, light to dark. */
-const POLE_GREYS = ["#a0a0a0", "#5c5c5c"];
-/** The flicker's colour. */
+/** The palest of the confetti's greens. */
 const FLASH: Rgb = [236, 255, 214];
 /** The liquid's colours if the page has none. */
 const PAINT_FALLBACK = "#1b5a1b #2a7a25 #47a030 #6bc23a #8edc45";
@@ -171,35 +153,6 @@ const oddPanel = (x: number, y: number, z: number) => {
   return ((sector % 2) + 2) % 2 === 1;
 };
 
-/* The pole, standing 1.9 tall, its knob on top, in units of `scale` px. */
-const poleSolid = (radius: number, knob: number): Solid => (x, y, z) => {
-  const half = BALL_RADIUS;
-  const side = Math.hypot(x, z) - radius;
-  const along = Math.abs(y) - half;
-  const rod = Math.min(Math.max(side, along), 0) + Math.hypot(Math.max(side, 0), Math.max(along, 0));
-  return Math.min(rod, Math.hypot(x, y - half + knob * 0.6, z) - knob);
-};
-
-/* The pennant at time `time`: a thin sheet 1.9 long, its pole side at
-   x = +0.95, tapering toward its tip, a wave running out along it that
-   grows from nothing at the pole. */
-const bannerSolid = (height: number, time: number): Solid => (x, y, z) => {
-  const out = clamp01((BALL_RADIUS - x) / SPAN);
-  const wave = WAVE.size * out * Math.sin(WAVE.along * out - WAVE.speed * time);
-  const qx = Math.abs(x) - BALL_RADIUS;
-  const qy = Math.abs(y) - height * (1 - BANNER.taper * out);
-  const qz = Math.abs(z - wave) - 0.022;
-  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
-  return (outside + Math.min(Math.max(qx, qy, qz), 0)) * 0.6;
-};
-
-/* A fixed number in [0, 1) for three integers. */
-function hash(i: number, j: number, k: number) {
-  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2246822519);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
 const rgb = (c: Rgb) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 
 type Layout = {
@@ -217,15 +170,6 @@ type Layout = {
   /** The hole's centre (x along the path), and its radius. */
   hole: number;
   holeRadius: number;
-  /** How tall the flag is, the pennant's centre and scale and its height in
-      its own units. */
-  poleTall: number;
-  bannerX: number;
-  bannerY: number;
-  bannerScale: number;
-  bannerHeight: number;
-  /** The glow's reach round the pennant. */
-  glow: number;
 };
 
 /** A piece of confetti: its place on the path (along, back, up) and its
@@ -265,9 +209,8 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   const ch = g * GLYPH.cellH;
   const font = `${g}px ${glyphFont}`;
 
-  let looks: { lit: SolidLook; pole: SolidLook } | null = null;
+  let looks: { lit: SolidLook } | null = null;
   let layout: Layout | null = null;
-  let poleGlyphs: Glyph[] = [];
   /* The strip's size, and the canvas's and where the strip is in it. */
   let width = 0;
   let height = 0;
@@ -281,6 +224,8 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   let pending = 0;
   let last = 0;
   let clock = 0;
+  /* The ending's own clock, PACE times as fast. */
+  let fx = 0;
   /* The ball: how far it has dropped into the hole (0 to 1), whether it is
      to be in it, and where it is seen along the path, which after a hop out
      of the hole is a moment behind the scroll. */
@@ -288,8 +233,6 @@ export function createRollScene(canvas: HTMLCanvasElement) {
   let target = 0;
   let seen = 0;
   let behind = false;
-  /* The flag: how far on its way up it is (0 to 1). */
-  let raised = 0;
   /* When the burst went off, -1 for not; and whether its second one has. */
   let burstAt = -1;
   let again = false;
@@ -322,34 +265,9 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     ];
     const length = width - deep * PATH.right - 1;
     const radius = (BALL.size * k) / 2;
-    /* Never thinner than a glyph cell, so a column of glyphs always lands
-       on it however small the strip. */
-    const poleRadius = Math.max(0.65 * cw, POLE.radius * k);
     const hole = length - HOLE.inset * k;
     const holeRadius = HOLE.radius * k;
-    const [poleX, foot] = at(hole, deep / 2);
-    const poleTall = POLE.tall * k;
-    const poleBottom = foot + POLE.down * k;
-    const knob = Math.max(poleRadius * 1.4, POLE.knob * k);
 
-    /* The pole, drawn once per size: 1.9 units tall in `scale` px. */
-    const poleScale = poleTall / SPAN;
-    poleGlyphs = looks
-      ? solidGlyphs(
-          poleSolid(poleRadius / poleScale, knob / poleScale),
-          POLE_VIEW,
-          poleScale,
-          poleX,
-          poleBottom - poleTall / 2,
-          looks.pole,
-        )
-      : [];
-
-    /* The pennant, its pole side against the pole: its scale so it comes
-       out `length` long on screen, turned as it is. */
-    const bannerLength = BANNER.length * k;
-    const bannerScale = bannerLength / (SPAN * BANNER_VIEW[0]);
-    const bannerHeight = BANNER.height * k;
     layout = {
       k,
       at,
@@ -360,12 +278,6 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       to: hole - holeRadius * 0.82,
       hole,
       holeRadius,
-      poleTall,
-      bannerX: poleX - poleRadius - bannerLength / 2,
-      bannerY: poleBottom - poleTall + BANNER.top * k + bannerHeight / 2,
-      bannerScale,
-      bannerHeight: bannerHeight / 2 / bannerScale,
-      glow: Math.max(8, 16 * k),
     };
   };
 
@@ -400,7 +312,6 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       const paint = readPaint(canvas);
       looks = {
         lit: lookFor({ paint: paint.length ? paint : PAINT_FALLBACK.split(" ").map(toRgb) }),
-        pole: lookFor({ palette: POLE_GREYS.map(toRgb), highlight: toRgb("#d8d8d8") }),
       };
     }
     lay();
@@ -625,7 +536,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
         /* In whole px: every size in between would be its own font. */
         size: Math.round(Math.max(7, between(CONFETTI.size) * L.k)),
         colour: colours[Math.floor(Math.random() * colours.length)],
-        born: clock,
+        born: fx,
         down: -1,
       });
     }
@@ -635,12 +546,12 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     const slow = Math.exp(-CONFETTI.drag * dt);
     const deep = PATH.deep * L.k;
     pieces = pieces.filter((piece) => {
-      if (piece.down >= 0) return clock - piece.down < CONFETTI.lie + CONFETTI.fade;
+      if (piece.down >= 0) return fx - piece.down < CONFETTI.lie + CONFETTI.fade;
       piece.dx *= slow;
       piece.dv *= slow;
       piece.dh = Math.max(-piece.fall, piece.dh * slow - CONFETTI.gravity * L.k * dt);
       /* Falling, it sways from side to side as paper does. */
-      const sway = piece.dh < 0 ? Math.sin(clock * piece.spin * 0.6 + piece.phase) * 42 * L.k : 0;
+      const sway = piece.dh < 0 ? Math.sin(fx * piece.spin * 0.6 + piece.phase) * 42 * L.k : 0;
       piece.x += (piece.dx + sway) * dt;
       piece.v += piece.dv * dt;
       const was = piece.h;
@@ -649,7 +560,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       const hole = Math.hypot(piece.x - L.hole, piece.v - deep / 2) < L.holeRadius;
       if (was > 0 && piece.h <= 0 && over && !hole) {
         piece.h = 0;
-        piece.down = clock;
+        piece.down = fx;
       }
       /* Past the path, or back into the hole, it goes on down and out. */
       return piece.h > -CONFETTI.below * L.k;
@@ -666,13 +577,13 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       if (piece.h < 0 && Math.hypot(piece.x - L.hole, piece.v - deep / 2) < L.holeRadius) continue;
       const [x, y] = L.at(piece.x, piece.v, piece.h);
       const lying = piece.down >= 0;
-      const turn = lying ? piece.phase : clock * piece.spin + piece.phase;
+      const turn = lying ? piece.phase : fx * piece.spin + piece.phase;
       const faded = lying
-        ? 1 - clamp01((clock - piece.down - CONFETTI.lie) / CONFETTI.fade)
+        ? 1 - clamp01((fx - piece.down - CONFETTI.lie) / CONFETTI.fade)
         : 1 - clamp01(-piece.h / (CONFETTI.below * L.k));
       /* It catches the light as it turns over. */
       const shine = lying ? 0.6 : 0.62 + 0.38 * Math.abs(Math.sin(turn));
-      context.globalAlpha = faded * clamp01((clock - piece.born) / 0.05);
+      context.globalAlpha = faded * clamp01((fx - piece.born) / 0.05);
       context.fillStyle = rgb(piece.colour.map((value) => value * shine) as Rgb);
       if (piece.size !== size) context.font = `${(size = piece.size)}px ${glyphFont}`;
       const char = piece.char || TURNING[((Math.floor(turn / 0.8) % 4) + 4) % 4];
@@ -682,55 +593,6 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     context.font = font;
     context.textAlign = "left";
     context.textBaseline = "top";
-  };
-
-  /* Out of the hole, past where it stops and back. */
-  const height01 = (t: number) => {
-    const b = RAISE.over;
-    return t <= 0 ? 0 : t >= 1 ? 1 : 1 + (b + 1) * (t - 1) ** 3 + b * (t - 1) ** 2;
-  };
-
-  const drawFlag = (L: Layout, time: number) => {
-    if (!context || !looks || raised <= 0) return;
-    /* On the glyphs' own grid, so they don't shimmer as it goes. */
-    const below = Math.round(((1 - height01(raised)) * L.poleTall) / ch) * ch;
-    const glyphs = solidGlyphs(
-      bannerSolid(L.bannerHeight, time),
-      BANNER_VIEW,
-      L.bannerScale,
-      L.bannerX,
-      L.bannerY,
-      looks.lit,
-      paintAt(time + 3.1),
-    );
-    const flicker = burstAt >= 0 ? clamp01(1 - (clock - burstAt - RAISE.after) / FLICKER) : 0;
-    const beat = Math.floor(clock * 30);
-    context.save();
-    /* The pennant is longer than the hole is wide: beside it, it shows only
-       from the hole's far edge up. */
-    clipToHole(L, -L.holeRadius * PATH.up * 1.3);
-    context.translate(0, below);
-    drawGlyphs(poleGlyphs);
-    /* A glow round the pennant once it is up. */
-    if (raised >= 1)
-      drawGlow(context, glyphs, L.bannerX, L.bannerY, looks.lit, {
-        strength: 0.4,
-        seed: [7, 3],
-        time: clock,
-        reach: L.glow,
-      });
-    drawGlyphs(
-      glyphs.map((glyph) => ({
-        ...glyph,
-        /* A little more of the brand's green than the ball: it is small. */
-        col: mix(
-          mix(glyph.col, looks!.lit.green, 0.4),
-          FLASH,
-          flicker * (hash(glyph.gx, glyph.gy, beat) > 0.55 ? 0.75 : 0.2),
-        ),
-      })),
-    );
-    context.restore();
   };
 
   const draw = () => {
@@ -746,7 +608,6 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     context.textBaseline = "top";
     drawPath(L);
     drawHole(L);
-    drawFlag(L, time);
     drawBall(L, looks.lit, time);
     drawBeam(L);
     drawPieces(L);
@@ -765,17 +626,16 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     if (!L) return;
     if (dt === 0) {
       sunk = target;
-      raised = target;
       beam = target * BEAM.rest;
       seen = goal(L);
       behind = false;
-      burstAt = target ? clock - 60 : -1;
+      burstAt = target ? fx - 60 : -1;
       pieces = [];
       return;
     }
     const was = sunk;
-    /* Back out only once the flag is out of its way. */
-    if (target || raised <= 0) sunk = clamp01(sunk + (target ? dt / DROP.in : -dt / DROP.out));
+    const fast = dt * PACE;
+    sunk = clamp01(sunk + (target ? fast / DROP.in : -fast / DROP.out));
     if (was > 0 && sunk === 0) behind = true;
     if (sunk > 0) seen = L.to;
     else if (behind) {
@@ -785,19 +645,19 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     } else seen = goal(L);
 
     if (was < 1 && sunk === 1) {
-      burstAt = clock;
+      burstAt = fx;
       again = false;
       burst(L, CONFETTI.pieces[0], 1);
       /* By size, so the font changes only a few times a frame. */
       pieces.sort((a, b) => a.size - b.size);
     }
     if (!target) burstAt = -1;
-    if (burstAt >= 0 && !again && clock - burstAt > CONFETTI.second) {
+    if (burstAt >= 0 && !again && fx - burstAt > CONFETTI.second) {
       again = true;
-      if (clock - burstAt < 1) burst(L, CONFETTI.pieces[1], 0.82);
+      if (fx - burstAt < 1) burst(L, CONFETTI.pieces[1], 0.82);
     }
     /* The light: up at once, then down to a steady glow. */
-    const since = burstAt < 0 ? -1 : clock - burstAt;
+    const since = burstAt < 0 ? -1 : fx - burstAt;
     const strength =
       since < 0
         ? 0
@@ -806,12 +666,8 @@ export function createRollScene(canvas: HTMLCanvasElement) {
           : BEAM.rest + (BEAM.flash - BEAM.rest) * (1 - clamp01((since - BEAM.on) / BEAM.settle)) ** 2;
     beam = since < 0 ? Math.max(0, beam - dt * 3) : strength;
 
-    /* The flag: up after the burst, straight down when the ball is to come
-       back out. */
-    if (since >= RAISE.after) raised = clamp01(raised + dt / RAISE.up);
-    else if (since < 0) raised = clamp01(raised - dt / RAISE.down);
-    if (since >= RAISE.seen) seenEnding = true;
-    stepPieces(L, dt);
+    if (since >= SEEN) seenEnding = true;
+    stepPieces(L, fast);
   };
 
   const tick = (now: number) => {
@@ -820,6 +676,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     last = now;
     clock += dt;
+    fx += dt * PACE;
     /* The pixel density, checked each frame too (cheap, no layout), as not
        every way of changing it fires the media query below. */
     if (Math.min(2, window.devicePixelRatio || 1) !== dpr) measure();
@@ -901,7 +758,7 @@ export function createRollScene(canvas: HTMLCanvasElement) {
       else if (progress < DROP.off) target = 0;
       drawSoon();
     },
-    /** Whether the ball's drop, the burst and the flag have been seen. */
+    /** Whether the ball's drop and the burst have been seen. */
     played: () => seenEnding,
     resize,
     destroy() {

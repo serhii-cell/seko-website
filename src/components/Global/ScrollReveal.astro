@@ -39,10 +39,21 @@
     const osmo = afterChange();
 
     mm.add("(prefers-reduced-motion: no-preference)", (context) => {
+      /* The first screen: what is on screen at load; or, for a page that
+         opens at a part of it rather than its top (home, back from a case
+         study, at the work: `data-land-on` on the root, set by Barba), that
+         part. Coming in through the hole of a page change (`data-arrive`
+         "open", Barba), it shows as it is, the hole its way in. */
+      const landOn = document.documentElement.dataset.landOn;
+      const landing = landOn ? document.getElementById(landOn) : null;
+      const onFirstScreen = (element: Element) =>
+        landing ? landing.contains(element) : ScrollTrigger.isInViewport(element);
+      const through = document.documentElement.dataset.arrive === "open";
       const shown = (element: Element) =>
         !element.closest('[data-reveal="own"]') &&
         element.getClientRects().length > 0 &&
-        getComputedStyle(element).visibility !== "hidden";
+        getComputedStyle(element).visibility !== "hidden" &&
+        !(through && onFirstScreen(element));
 
       /* Section headlines light up letter by letter as they scroll
          through. The opening headline, the paragraphs under headings,
@@ -98,6 +109,7 @@
         .toArray<HTMLElement>(".dashed, .frame-rails, [data-draw]")
         .filter(
           (rule) =>
+            !through &&
             rule.getClientRects().length > 0 &&
             ScrollTrigger.isInViewport(rule),
         )
@@ -149,7 +161,7 @@
          step, once the first-load loader hands the page over and the rules
          are mostly drawn. */
       const first = [...texts, ...faders, ...waves.keys()]
-        .filter((element) => ScrollTrigger.isInViewport(element))
+        .filter(onFirstScreen)
         .sort(byReadingOrder) as HTMLElement[];
       const steps = new Map<number, HTMLElement[]>();
       first.forEach((element) => {

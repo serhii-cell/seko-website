@@ -33,7 +33,7 @@
   import barba from "@barba/core";
   import { ScrollTrigger } from "@/utils/gsap.ts";
   import { getLenis, jumpTo } from "@/utils/scroll-limits.ts";
-  import { partOf, travel } from "@/utils/travel.ts";
+  import { partOf, placeOf } from "@/utils/travel.ts";
   import { holdIntro } from "@/utils/intro.ts";
   import {
     handOver,
@@ -175,7 +175,8 @@
       swap();
       await cleanUp();
       await initAfterEnterFunctions(next);
-      return resetPage(next);
+      resetPage(next);
+      return land();
     }
 
     const comeIn = holdIntro();
@@ -184,7 +185,14 @@
     const lookAgain = lookPast(current);
     try {
       await initAfterEnterFunctions(next);
+      /* Its pins made, exactly where it will open. */
+      aim(next);
+      /* Out of the middle it shows through the hole as soon as it is ready,
+         as it is (ScrollReveal leaves its first screen be: `data-arrive`),
+         its other parts on their way in meanwhile. */
+      const opening = SETTLES_FIRST ? reveal(next, dissolve) : null;
       next.classList.remove("is-unseen");
+      if (opening) comeIn();
       /* Never before all of it is ready to: it would show part of the way
          in already. */
       if (!SETTLES_FIRST) setTimeout(comeIn, Math.max(0, due - performance.now()));
@@ -193,9 +201,12 @@
       const cleaned = cleanUp();
       await shown();
       await clearPaper();
+      await opening;
       resetPage(next);
+      /* Opening at a part of it, it goes there at once in either way. */
+      if (!SETTLES_FIRST && landOn) land();
       if (SETTLES_FIRST) {
-        settle();
+        land();
         await cleaned;
         await nextFrame();
         await nextFrame();
@@ -206,6 +217,39 @@
     }
   }
 
+  /* The next page showing through the hole: a soft circle out of the
+     middle of the screen, from when the page is ready, growing across it in
+     `grow` ms and never wider than the hole's paper is already (its edge
+     `soft` of the way out from the middle to a corner). */
+  const REVEAL = { grow: 520, soft: 0.16 };
+  function reveal(page: HTMLElement, from: NonNullable<typeof dissolve>) {
+    const reach = Math.hypot(innerWidth, innerHeight) / 2;
+    const soft = reach * REVEAL.soft;
+    const began = performance.now();
+    const mask = (radius: number) => {
+      const image = `radial-gradient(circle at 50% 50%, #000 ${Math.max(0, radius - soft)}px, transparent ${radius}px)`;
+      page.style.setProperty("mask-image", image);
+      page.style.setProperty("-webkit-mask-image", image);
+    };
+    mask(0);
+    return new Promise<void>((done) => {
+      const frame = () => {
+        const now = performance.now();
+        const grown = ((now - began) / REVEAL.grow) * (reach + soft);
+        const radius = Math.min(grown, from.openAt(now - from.at));
+        if (radius < reach + soft) {
+          mask(radius);
+          requestAnimationFrame(frame);
+          return;
+        }
+        page.style.removeProperty("mask-image");
+        page.style.removeProperty("-webkit-mask-image");
+        done();
+      };
+      frame();
+    });
+  }
+
   // -----------------------------------------
   // BARBA HOOKS + INIT
   // -----------------------------------------
@@ -214,11 +258,23 @@
     /* First of all, so the click is answered at once. */
     const { current, next } = data as unknown as Data;
     /* Barba leaves a link's part (#work) out of the address: kept here, to
-       go on there once the page is in. */
+       open there once the page is in. Back home from a case study (its
+       Back, the browser's back) opens at the work, where the reader left
+       for it, rather than at the top. */
     const link = ((data as unknown as { event?: Event }).event?.target as Element | null)?.closest?.("a[href]");
     goingTo = link instanceof HTMLAnchorElement ? link.hash : "";
+    const fromCase = (current.url.path ?? "").startsWith("/case/");
+    landOn = goingTo || (fromCase && (next.url.path ?? "/") === "/" ? BACK_TO : "");
+    /* For ScrollReveal: that part is the next page's first screen, which
+       comes in as the top of a page does. */
+    if (landOn) root.dataset.landOn = landOn.slice(1);
+    else delete root.dataset.landOn;
     const into = paperOf(next.url.path ?? "/");
     dissolve = reducedMotion ? null : startDissolve(current.container, undefined, into);
+    /* For ScrollReveal: the next page's first screen shows through the hole
+       as it is (reveal()), rather than coming in after. */
+    if (dissolve && SETTLES_FIRST) root.dataset.arrive = "open";
+    else delete root.dataset.arrive;
     root.dataset.into = into;
     changing = true;
     settled = false;
@@ -241,7 +297,27 @@
     const { next } = data as unknown as Data;
     next.container.style.top = `${scrollY}px`;
     next.container.classList.add("is-arriving", "is-unseen");
+    /* Opening at a part of it: that part is what shows through the
+       dissolve, not the top (scrolled within the one screen it is cut to
+       while it arrives; in the flow again, it opens there for real). */
+    aim(next.container);
   });
+
+  /* Scrolls the arriving page, within its one screen, to the part it opens
+     at, as it will be once in the flow: a pinned part where its pin holds
+     it (its start, "top N", once its scripts have made it), else its top. */
+  function aim(container: HTMLElement) {
+    const part = landOn ? container.querySelector<HTMLElement>(`#${CSS.escape(landOn.slice(1))}`) : null;
+    if (!part) return;
+    const box = container.getBoundingClientRect().top - container.scrollTop;
+    const at = (element: Element) => element.getBoundingClientRect().top - box;
+    let top = at(part.closest(".pin-spacer") ?? part);
+    const pin = ScrollTrigger.getAll().find((trigger) => trigger.pin === part);
+    const start = pin && (typeof pin.vars.start === "function" ? pin.vars.start(pin) : pin.vars.start);
+    const held = typeof start === "string" ? /^top\s+(-?[\d.]+)/.exec(start) : null;
+    if (held && pin?.trigger) top = Math.max(top, at(pin.trigger) - parseFloat(held[1]));
+    container.scrollTop = top;
+  }
 
   barba.hooks.beforeEnter((data) => {
     const { next } = data as unknown as Data;
@@ -261,22 +337,37 @@
     lenis?.start();
     ScrollTrigger.refresh();
   }
-  barba.hooks.afterEnter(settle);
+  barba.hooks.afterEnter(() => land());
 
-  /* The part of the next page a link points at, if any. */
+  /* The part of the next page a link points at, if any; and the part it
+     opens at (that, or the work on the way back from a case study). */
   let goingTo = "";
+  let landOn = "";
+  /** Where home opens on the way back from a case study. */
+  const BACK_TO = "#work";
+
+  /* Settled, and then at the part it opens at, still unseen: its parts come
+     in there (holdIntro), as on its first screen. Once per change. */
+  function land() {
+    const first = !settled;
+    settle();
+    const part = first && landOn ? partOf(landOn) : null;
+    if (part) jumpTo(placeOf(part));
+  }
+
   barba.hooks.after(() => {
     changing = false;
     root.classList.remove("is-changing", "is-between");
-    /* A page opens at its top. A link to a part of it (the footer's Work)
-       then goes on there; otherwise an address that points at a part of it
-       (the browser's back button) would be wrong. */
-    const part = goingTo ? partOf(goingTo) : null;
-    if (part) {
+    /* An address with a part a link pointed at (the footer's Work) keeps
+       it; any other (from the browser's back button) would be wrong, as the
+       page opened at its top or where it was sent. */
+    if (goingTo && partOf(goingTo))
       history.replaceState(history.state, "", location.pathname + location.search + goingTo);
-      travel(part);
-    } else if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    else if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
     goingTo = "";
+    landOn = "";
+    delete root.dataset.landOn;
+    delete root.dataset.arrive;
     prepareLater();
   });
 
@@ -378,7 +469,9 @@
   /* The next page in the flow, its own size again, at the top. */
   function resetPage(next: HTMLElement) {
     next.classList.remove("is-arriving", "is-unseen");
-    jumpTo(0);
+    /* Opening at a part of it, land() takes it there next, before a frame
+       is drawn: from the top, that would show for a moment. */
+    if (!(landOn && partOf(landOn))) jumpTo(0);
   }
 
   /* Anything that still follows the scroll for the page that went. */
