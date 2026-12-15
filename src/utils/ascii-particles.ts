@@ -355,7 +355,7 @@ export function asciiParticles(
     scenes' glyph size, rising the whole height and gone before the top,
     with no dark fade. (Density 0.66: 20% more than the 0.55 they had, on
     the user's ask, 2026-12-07.) */
-export function greenEmbers(canvas: HTMLCanvasElement) {
+export function greenEmbers(canvas: HTMLCanvasElement, options: ParticleOptions = {}) {
   const style = getComputedStyle(document.documentElement);
   const brand = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return asciiParticles(canvas, {
@@ -365,5 +365,6 @@ export function greenEmbers(canvas: HTMLCanvasElement) {
     vanish: [0.55, 1],
     density: 0.66,
     glyph: GLYPH.min,
+    ...options,
   });
 }
