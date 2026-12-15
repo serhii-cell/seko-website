@@ -26,9 +26,6 @@ import logoNokia from "@/assets/home/reviews/logo-nokia.svg";
 import logoSmartValor from "@/assets/home/reviews/logo-smart-valor.svg";
 import logoNftport from "@/assets/home/reviews/logo-nftport.svg";
 import logoProductPhotography from "@/assets/home/reviews/logo-product-photography.svg";
-
-const loremLong =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 ---
 
 <Layout
@@ -274,10 +271,26 @@ const loremLong =
     label="find out more"
     heading="Frequently asked questions"
     items={[
-      { question: "Do you work on retainers or just fixed projects?", answer: loremLong },
-      { question: "How fast can you start?", answer: loremLong },
-      { question: "Can you work with our existing development team?", answer: loremLong },
-      { question: "How do refunds and cancellations work?", answer: loremLong },
+      {
+        question: "Do you work on retainers or just fixed projects?",
+        answer:
+          "Both. For a defined piece of work, like a new website or an MVP, we agree on a fixed price and deadline up front. For ongoing design needs, there’s a monthly subscription based on the hours you need. Many clients start with a project and move to a subscription once they see how we work.",
+      },
+      {
+        question: "How fast can you start?",
+        answer:
+          "Usually within a week. After a short call we send you a scope and estimate within a couple of days. Once it’s agreed, we can start right away. Subscriptions are even quicker: there’s nothing to estimate, so we can begin as soon as the first month is paid. If we’re fully booked, we’ll tell you upfront when we can start.",
+      },
+      {
+        question: "Can you work with our existing development team?",
+        answer:
+          "Yes, that’s how we prefer to work. We prepare everything developers need: organised Figma files with components and a design system, or live prototypes built with AI that show exactly how each screen looks and behaves. We stay in touch with your team during development and review the result, so what ships matches the design.",
+      },
+      {
+        question: "How do refunds and cancellations work?",
+        answer:
+          "For projects, we take 30% upfront to reserve our time and the rest on delivery. If you need to stop midway, you pay only for the work done so far and keep all files for it. Subscriptions are billed monthly and you can cancel anytime; it just won’t renew next month. We don’t refund partial months, but you can pause your subscription or carry unused hours over instead.",
+      },
     ]}
   />
 

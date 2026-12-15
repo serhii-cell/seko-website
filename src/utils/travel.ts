@@ -239,6 +239,12 @@ export async function travel(place: Place) {
   }
 }
 
+/** Where the page has to be scrolled to for a part of it, so a page that
+    has just come in can open there at once. */
+export function placeOf(part: HTMLElement) {
+  return scrollFor(part);
+}
+
 /** The part of this page an address's hash points at, if there is one. */
 export function partOf(hash: string) {
   let part: HTMLElement | null = null;

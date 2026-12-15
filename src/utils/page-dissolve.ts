@@ -79,7 +79,12 @@ type Plan = {
   from: From;
   /** How long it takes the page to be all gone, in ms. */
   gone: number;
+  /** Out of the middle: by when each ring round it, `RING` px wide, is all
+      paper, in ms. */
+  open: Float32Array | null;
 };
+/** The width of those rings, in px. */
+const RING = 12;
 
 /* The canvas the dissolve is drawn on, and the worker that draws on it: one
    for the whole visit, made the first time it is needed. */
@@ -278,6 +283,24 @@ function plan(from: From): Plan | null {
     times[index] = (from === "bottom" ? share : share ** 0.4) * SPREAD[from];
   });
   const gone = SPREAD[from] + FADE[from];
+  /* Out of the middle: when each ring round it is all paper, its last cells
+     gone (a few stragglers aside), and no sooner than any ring inside it. */
+  let open: Float32Array | null = null;
+  if (from === "middle") {
+    const rings: number[][] = [];
+    for (let i = 0; i < times.length; i++) {
+      const x = ((i % columns) + 0.5) * cell.w - width / 2;
+      const y = (Math.floor(i / columns) + 0.5) * cell.h - height / 2;
+      (rings[Math.floor(Math.hypot(x, y) / RING)] ??= []).push(times[i] + FADE[from]);
+    }
+    open = new Float32Array(rings.length);
+    let latest = 0;
+    rings.forEach((ring, index) => {
+      ring.sort((a, b) => a - b);
+      latest = Math.max(latest, ring[Math.floor((ring.length - 1) * 0.97)]);
+      open![index] = latest;
+    });
+  }
   /* Off to the left, and mostly down; or away from the middle. Never much
      further in a frame than a piece is wide, or its way looks like sparks. */
   const drift = (x: number, y: number) => {
@@ -321,7 +344,7 @@ function plan(from: From): Plan | null {
   };
   set.worker.postMessage(told, [times.buffer, cells.buffer]);
 
-  return { id, width, height, cell, columns, rows, from, gone };
+  return { id, width, height, cell, columns, rows, from, gone, open };
 }
 
 /* The images on screen in `page`, as they are now: drawn into one picture
@@ -512,7 +535,16 @@ export function startDissolve(page: HTMLElement | null, from: From = PAGE_WAY, i
   covered.catch(() => {});
   worker.postMessage(told);
   begun = { id: p.id, covered };
-  return { at: performance.now(), gone: p.gone, landed: over.then(landed, landed) };
+  const at = performance.now();
+  /** How far out from the middle of the screen it is all paper, `ms` after
+      it began, in px: what of the next page can show there already. */
+  const openAt = (ms: number) => {
+    if (!p.open) return ms >= p.gone ? Infinity : 0;
+    let ring = 0;
+    while (ring < p.open.length && p.open[ring] <= ms) ring++;
+    return ring >= p.open.length ? Infinity : ring * RING;
+  };
+  return { at, gone: p.gone, landed: over.then(landed, landed), openAt };
 }
 
 /** Once all of the page is under paper, or the loader's screen gone: at once
