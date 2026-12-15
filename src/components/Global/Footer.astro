@@ -1,9 +1,14 @@
 ---
+import { Image } from "astro:assets";
 import Heading from "@/components/Typography/Heading.astro";
 import Icon from "@/components/Media/Icon.astro";
 import CalEmbed from "@/components/Interactive/CalEmbed.astro";
 import FlipText from "@/components/Typography/FlipText.astro";
 import wordmark from "@/assets/home/footer/seko-wordmark.svg";
+import wordmarkUrl from "@/assets/home/footer/seko-wordmark.svg?url";
+import serhii from "@/assets/home/team/footer-avatar-serhii.webp";
+import vladyslav from "@/assets/home/team/footer-avatar-vladyslav.webp";
+import type { ImageMetadata } from "astro";
 import { BOOKING_LINK, SITE_NAME } from "@/consts.ts";
 
 interface Props {
@@ -13,16 +18,27 @@ interface Props {
 
 const { render = true } = Astro.props;
 
-const team = [
-  { role: "Founder", name: "Serhii Shepel" },
+const team: { role: string; name: string; photo?: ImageMetadata }[] = [
+  { role: "Founder", name: "Serhii Shepel", photo: serhii },
   { role: "Founding designer", name: "Oleksandr Donihin" },
-  { role: "Founding designer", name: "Vladyslav Skorych" },
+  { role: "Founding designer", name: "Vladyslav Skorych", photo: vladyslav },
 ];
 
 const columns: {
   heading: string;
-  links: { label: string; href?: string }[];
+  links: { label: string; href?: string; modal?: string }[];
 }[] = [
+  {
+    heading: "Links",
+    links: [
+      { label: "Work", href: "/#work" },
+      { label: "Services", href: "/#services" },
+    ],
+  },
+  {
+    heading: "Company",
+    links: [{ label: "About" }, { label: "Contact us", href: "#contact", modal: "book-call" }],
+  },
   {
     heading: "Legal",
     links: [{ label: "Privacy policy" }, { label: "Terms and conditions" }],
@@ -40,61 +56,36 @@ const columns: {
       <div class="footer_inner">
         <div class="footer_top">
           <div class="footer_brand">
-            <div class="footer_logo">
-              <Icon
-                src={wordmark}
-                variant="full-width"
-                aria-label={SITE_NAME}
-              />
+            {/* The wordmark, built up in ASCII by the script; the picture
+                stays for anyone without it. */}
+            <div class="footer_logo" role="img" aria-label={SITE_NAME} data-ascii-logo={wordmarkUrl}>
+              <Icon src={wordmark} variant="full-width" aria-hidden="true" />
             </div>
-            <div class="footer_info">
-              <dl class="footer_team">
-                {team.map(({ role, name }) => (
-                  <div class="footer_credit">
+            <div class="footer_divider dashed dashed-top" aria-hidden="true" />
+            <dl class="footer_team">
+              {team.map(({ role, name, photo }) => (
+                <div class="footer_credit">
+                  <div class="footer_avatar">
+                    <canvas class="footer_embers" aria-hidden="true" />
+                    {photo && (
+                      <Image
+                        class="footer_photo"
+                        src={photo}
+                        alt={name}
+                        widths={[120, 240, 360]}
+                        sizes="7.5rem"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </div>
+                  <div class="footer_person">
                     <dt class="footer_role text-style-label">{role}</dt>
                     <dd class="footer_name">{name}</dd>
                   </div>
-                ))}
-              </dl>
-              <div
-                class="footer_divider dashed dashed-top"
-                aria-hidden="true"
-              />
-              <div class="footer_links">
-                <nav class="footer_nav" aria-label="Footer">
-                  {columns.map(({ heading, links }) => (
-                    <div class="footer_column">
-                      <Heading tag="h2" variant="label" class="footer_heading">
-                        {heading}
-                      </Heading>
-                      <ul class="footer_list" role="list">
-                        {links.map(({ label, href }) => (
-                          <li>
-                            <a
-                              class="footer_link"
-                              href={href}
-                              target={
-                                href?.startsWith("http") ? "_blank" : undefined
-                              }
-                              rel={
-                                href?.startsWith("http")
-                                  ? "noopener"
-                                  : undefined
-                              }
-                            >
-                              <FlipText>{label}</FlipText>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </nav>
-                <p class="footer_copyright text-style-label">
-                  ©{new Date().getFullYear()} {SITE_NAME}
-                </p>
-              </div>
-            </div>
+                </div>
+              ))}
+            </dl>
           </div>
           <div class="footer_schedule">
             <div class="footer_schedule_head">
@@ -109,6 +100,31 @@ const columns: {
             <CalEmbed link={BOOKING_LINK} class="footer_calendar" />
           </div>
         </div>
+        <div class="footer_divider dashed dashed-top" aria-hidden="true" />
+        <nav class="footer_nav" aria-label="Footer">
+          {columns.map(({ heading, links }) => (
+            <div class="footer_column">
+              <Heading tag="h2" variant="label" class="footer_heading">
+                {heading}
+              </Heading>
+              <ul class="footer_list" role="list">
+                {links.map(({ label, href, modal }) => (
+                  <li>
+                    <a
+                      class="footer_link"
+                      href={href}
+                      data-modal-open={modal}
+                      target={href?.startsWith("http") ? "_blank" : undefined}
+                      rel={href?.startsWith("http") ? "noopener" : undefined}
+                    >
+                      <FlipText>{label}</FlipText>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
       </div>
     </footer>
   )
@@ -124,8 +140,14 @@ const columns: {
 </noscript>
 
 <script>
-  import { gsap } from "@/utils/gsap.ts";
+  import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { asciiLogo } from "@/utils/ascii-logo.ts";
+  import { greenEmbers } from "@/utils/ascii-particles.ts";
+
+  /* Behind the photos, the AI section's embers, denser, and thickest at the
+     bottom: they fade out from low down on their way up. */
+  const EMBERS = { density: 2.6, vanish: [0.06, 0.7] as [number, number] };
 
   const kyiv = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Kyiv",
@@ -156,38 +178,55 @@ const columns: {
     return () => clearTimeout(timer);
   });
 
-  /* The footer sits outside <main>, so it brings itself in: the wordmark's
-     letters rise into their frame left to right, and the blocks around it
-     fade up after them, once, when the footer comes into view. */
+  /* The footer sits outside <main>, so it brings itself in, once, when it
+     comes into view: the wordmark builds itself up in ASCII out of noise
+     (ascii-logo.ts), and the blocks around it fade up. Embers rise behind
+     the team's photos while the footer is on screen. */
   onPage(() => {
     const footer = document.querySelector<HTMLElement>(".footer_wrap");
     const designing =
       document.documentElement.classList.contains("stacki-designer");
     if (!footer || designing) return;
 
+    const holder = footer.querySelector<HTMLElement>("[data-ascii-logo]");
+    const logo = holder ? asciiLogo(holder, holder.dataset.asciiLogo ?? "") : null;
+    const embers = [...footer.querySelectorAll<HTMLCanvasElement>(".footer_embers")].map((canvas) =>
+      greenEmbers(canvas, EMBERS),
+    );
+    const burning = new IntersectionObserver((entries) => {
+      const on = entries[entries.length - 1].isIntersecting;
+      embers.forEach((ember) => (on ? ember.start() : ember.stop()));
+    });
+    const team = footer.querySelector(".footer_team");
+    if (team) burning.observe(team);
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const letters = gsap.utils
-        .toArray<SVGGraphicsElement>(".footer_logo path", footer)
-        .sort((a, b) => a.getBBox().x - b.getBBox().x);
       const blocks = gsap.utils.toArray<HTMLElement>(
-        ".footer_divider, .footer_calendar",
+        ".footer_divider, .footer_credit, .footer_calendar",
         footer,
       );
-
-      const timeline = gsap.timeline({
-        scrollTrigger: { trigger: footer, start: "top 85%", once: true },
+      gsap.set(blocks, { autoAlpha: 0, y: "1.5rem" });
+      ScrollTrigger.create({
+        trigger: footer,
+        start: "top 85%",
+        once: true,
+        onEnter: () => {
+          logo?.play();
+          gsap.to(blocks, { autoAlpha: 1, y: 0, stagger: 0.06, delay: 0.3, clearProps: "all" });
+        },
       });
-      timeline
-        .from(letters, { yPercent: 110, duration: 1, stagger: 0.06 })
-        .from(
-          blocks,
-          { autoAlpha: 0, y: "1.5rem", stagger: 0.06, clearProps: "all" },
-          0.2,
-        );
+      return () => gsap.set(blocks, { clearProps: "all" });
     });
+    /* Without motion the word just shows. */
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) logo?.play();
 
-    return () => mm.revert();
+    return () => {
+      mm.revert();
+      burning.disconnect();
+      embers.forEach((ember) => ember.stop());
+      logo?.destroy();
+    };
   });
 </script>
 
@@ -208,10 +247,17 @@ const columns: {
       gap: var(--section-space-small);
     }
 
+    /* The wordmark, the team under it, and the calendar beside them. */
     .footer_top {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
       gap: var(--section-space-small);
+      /* Side by side only where the wordmark and the three of us still fit
+         beside the calendar. */
+      @media (width >= 80rem) {
+        grid-template-columns: minmax(0, 932fr) minmax(26rem, 564fr);
+        column-gap: calc(240 / 1736 * 100%);
+        align-items: start;
+      }
     }
 
     .footer_brand {
@@ -221,8 +267,20 @@ const columns: {
       min-width: 0;
     }
 
-    .footer_logo svg {
-      overflow: hidden;
+    /* 932 × 295, the wordmark's own size: its picture until the ASCII one
+       is drawn over it. */
+    .footer_logo {
+      position: relative;
+      aspect-ratio: 932 / 295;
+      & .ascii-logo_canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      &.is-ascii > svg {
+        visibility: hidden;
+      }
     }
 
     .footer_divider {
@@ -233,13 +291,45 @@ const columns: {
     .footer_team {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-6) var(--section-space-small);
+      gap: var(--space-7) var(--section-space-small);
+      margin: 0;
     }
 
     .footer_credit {
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
+      gap: var(--space-7);
+    }
+
+    /* The photo on a dark tile with embers rising behind it. */
+    .footer_avatar {
+      position: relative;
+      width: 7.5rem;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border-radius: 0.125rem;
+      /* The design's tile grey, between --dark-850 and --dark-900. */
+      background-color: #121212;
+    }
+    .footer_embers,
+    .footer_photo {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .footer_photo {
+      object-fit: cover;
+    }
+
+    .footer_person {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      & > * {
+        margin: 0;
+      }
     }
 
     /* Labels, names and the clock keep their full line boxes, as in the
@@ -298,37 +388,15 @@ const columns: {
       width: 100%;
     }
 
-    /* Under the team: a small dashed divider, then Legal, Socials and the
-       copyright in the same columns as the names above. */
-    .footer_info {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-7);
-      min-width: 0;
-    }
-
-    .footer_info > .footer_divider {
-      max-width: calc(30rem + var(--section-space-small) * 2);
-    }
-
-    .footer_links {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: var(--space-8) var(--section-space-small);
-    }
-
+    /* Four link columns across the whole width. */
     .footer_nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-8) var(--section-space-small);
-    }
-
-    .footer_copyright {
-      --_trim-top: 0.5lh;
-      --_trim-bottom: 0.5lh;
-      margin: 0;
-      color: color-mix(in lab, currentcolor 40%, transparent);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-8) var(--space-6);
+      @media (width >= 48rem) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: calc(213 / 1736 * 100%);
+      }
     }
 
     .footer_column {
@@ -346,6 +414,7 @@ const columns: {
       flex-direction: column;
       align-items: flex-start;
       gap: var(--space-1);
+      margin: 0;
       padding: 0;
       list-style: none;
     }
@@ -370,66 +439,6 @@ const columns: {
         &:active {
           color: var(--brand-500);
         }
-      }
-    }
-
-    @media (width >= 48rem) {
-      .footer_top {
-        grid-template-columns: minmax(0, 1fr) min(35.25rem, 66%);
-        grid-template-areas:
-          "logo logo"
-          "team schedule";
-        column-gap: var(--section-space-small);
-        align-items: start;
-      }
-
-      .footer_brand {
-        display: contents;
-      }
-
-      .footer_logo {
-        grid-area: logo;
-      }
-
-      .footer_info {
-        grid-area: team;
-      }
-
-      .footer_team {
-        flex-direction: column;
-      }
-
-      .footer_schedule {
-        grid-area: schedule;
-      }
-
-      /* The link columns as wide as the team's credits, so Legal and
-         Socials sit under the first two names. */
-      .footer_credit,
-      .footer_column,
-      .footer_copyright {
-        width: 10rem;
-        flex: none;
-      }
-    }
-
-    @media (width >= 64rem) {
-      .footer_top {
-        grid-template-columns: minmax(0, 932fr) minmax(28rem, 564fr);
-        grid-template-areas: none;
-        column-gap: calc(240 / 1736 * 100%);
-      }
-
-      .footer_brand {
-        display: flex;
-      }
-
-      .footer_team {
-        flex-direction: row;
-      }
-
-      .footer_schedule {
-        grid-area: auto;
       }
     }
   }

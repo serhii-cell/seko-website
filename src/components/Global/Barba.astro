@@ -33,6 +33,7 @@
   import barba from "@barba/core";
   import { ScrollTrigger } from "@/utils/gsap.ts";
   import { getLenis, jumpTo } from "@/utils/scroll-limits.ts";
+  import { partOf, travel } from "@/utils/travel.ts";
   import { holdIntro } from "@/utils/intro.ts";
   import {
     handOver,
@@ -212,6 +213,10 @@
   barba.hooks.before((data) => {
     /* First of all, so the click is answered at once. */
     const { current, next } = data as unknown as Data;
+    /* Barba leaves a link's part (#work) out of the address: kept here, to
+       go on there once the page is in. */
+    const link = ((data as unknown as { event?: Event }).event?.target as Element | null)?.closest?.("a[href]");
+    goingTo = link instanceof HTMLAnchorElement ? link.hash : "";
     const into = paperOf(next.url.path ?? "/");
     dissolve = reducedMotion ? null : startDissolve(current.container, undefined, into);
     root.dataset.into = into;
@@ -258,12 +263,20 @@
   }
   barba.hooks.afterEnter(settle);
 
+  /* The part of the next page a link points at, if any. */
+  let goingTo = "";
   barba.hooks.after(() => {
     changing = false;
     root.classList.remove("is-changing", "is-between");
-    /* A page opens at its top, so an address from before that points at a
-       part of it (the browser's back button) would be wrong. */
-    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    /* A page opens at its top. A link to a part of it (the footer's Work)
+       then goes on there; otherwise an address that points at a part of it
+       (the browser's back button) would be wrong. */
+    const part = goingTo ? partOf(goingTo) : null;
+    if (part) {
+      history.replaceState(history.state, "", location.pathname + location.search + goingTo);
+      travel(part);
+    } else if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    goingTo = "";
     prepareLater();
   });
 
