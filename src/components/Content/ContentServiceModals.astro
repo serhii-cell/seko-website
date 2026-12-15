@@ -89,7 +89,9 @@ type Service = {
   cards: { title: string; text: string; art: string; glows: PartGlow[]; shine?: string[] }[];
   /** A client's words that fit this service, with who they are. */
   testimonial: { quote: string; client: string; about: string };
-  faq: string[];
+  /** Its questions, each with its answer, or for now just the question
+      (the placeholder answer shows). */
+  faq: (string | { question: string; answer: string })[];
 };
 
 const SERVICES: Service[] = [
@@ -165,12 +167,36 @@ const SERVICES: Service[] = [
       about: "Product photography company, UK",
     },
     faq: [
-      "How long does a web design project take?",
-      "How fast can you start?",
-      "Can you redesign an existing website?",
-      "How can a website improve my business goals?",
-      "Can you work with our existing development team?",
-      "How do refunds and cancellations work?",
+      {
+        question: "How long does a web design project take?",
+        answer:
+          "It varies a lot from project to project: a single landing page and a full online store are very different jobs. Once we know what you need, from a short call or your brief, we send you an estimate with a clear timeline.",
+      },
+      {
+        question: "How fast can you start?",
+        answer:
+          "Usually within a week. After a short call we send you a scope and estimate within a couple of days. Once it’s agreed, we can start right away. If we’re fully booked, we’ll tell you upfront when we can start.",
+      },
+      {
+        question: "Can you redesign an existing website?",
+        answer:
+          "Yes, that’s a big part of what we do. We start from what you already have: your analytics, your content and what’s working for your visitors. The new site keeps what works and fixes what doesn’t. We can rebuild it on a new platform or keep your current one, and we set up redirects so you don’t lose your search rankings.",
+      },
+      {
+        question: "How can a website improve my business goals?",
+        answer:
+          "Your website is often the first place a client judges you. We start from your goals, such as more leads, more sales or fewer repeated questions, and design the structure, content and calls to action around them. Then we set up analytics, so you can see what the site brings in and what to improve next.",
+      },
+      {
+        question: "Can you work with our existing development team?",
+        answer:
+          "Yes. We hand over everything your developers need: organised Figma files with components and a style guide, or live prototypes built with AI that show exactly how each page looks and behaves. We stay in touch while they build and review the result. And if you don’t have developers, we can build the site ourselves.",
+      },
+      {
+        question: "How do refunds and cancellations work?",
+        answer:
+          "For projects, we take 30% upfront to reserve our time and the rest on delivery. If you need to stop midway, you pay only for the work done so far and keep all files for it. Subscriptions are billed monthly and you can cancel anytime; it just won’t renew next month. We don’t refund partial months, but you can pause your subscription or carry unused hours over instead.",
+      },
     ],
   },
   {
@@ -248,12 +274,36 @@ const SERVICES: Service[] = [
       about: "NFT infrastructure & APIs for developers",
     },
     faq: [
-      "How long does a product design project take?",
-      "How fast can you start?",
-      "Can you redesign an existing product?",
-      "Do you also handle development or just design?",
-      "What happens after the product launches?",
-      "How about refunds and cancellations?",
+      {
+        question: "How long does a product design project take?",
+        answer:
+          "It varies a lot from project to project: a focused MVP and the redesign of a large platform are very different jobs. Once we know what you need, from a short call or your brief, we send you an estimate with a clear timeline.",
+      },
+      {
+        question: "How fast can you start?",
+        answer:
+          "Usually within a week. After a short call we send you a scope and estimate within a couple of days. Once it’s agreed, we can start right away. If we’re fully booked, we’ll tell you upfront when we can start.",
+      },
+      {
+        question: "Can you redesign an existing product?",
+        answer:
+          "Yes, a lot of our work is repairing and scaling products that already exist. We start with a design audit and talk to your users and team to find what slows people down. Then we redesign step by step, so your team can keep shipping meanwhile, and leave you a design system to keep building on.",
+      },
+      {
+        question: "Do you also handle development or just design?",
+        answer:
+          "Just design: we don’t build the product itself. Where it helps, we go a step further than static screens with live prototypes built with AI, so your developers can click through exactly how everything should work. They also get organised Figma files with a full design system, and we stay on while they build. (We only develop websites, as part of our website service.)",
+      },
+      {
+        question: "What happens after the product launches?",
+        answer:
+          "We stay on to check that what ships matches the design and to help your developers use the design system. After that, most products keep changing with user feedback and new features, so many clients move to a subscription and keep us as their design team.",
+      },
+      {
+        question: "How about refunds and cancellations?",
+        answer:
+          "For projects, we take 30% upfront to reserve our time and the rest on delivery. If you need to stop midway, you pay only for the work done so far and keep all files for it. Subscriptions are billed monthly and you can cancel anytime; it just won’t renew next month. We don’t refund partial months, but you can pause your subscription or carry unused hours over instead.",
+      },
     ],
   },
   {
@@ -332,12 +382,36 @@ const SERVICES: Service[] = [
       about: "Consumer electronics corporation",
     },
     faq: [
-      "How long does a UX/UI audit take?",
-      "How fast can you start?",
-      "What do you need access to?",
-      "Do you fix the issues, or only report them?",
-      "Will the report make sense to non-designers?",
-      "Can you audit just one part of the product?",
+      {
+        question: "How long does a UX/UI audit take?",
+        answer:
+          "Much less than a design project: usually weeks, not months. The exact time depends on how big your product is and how many flows we look at. After a short call we send you an estimate with a clear timeline.",
+      },
+      {
+        question: "How fast can you start?",
+        answer:
+          "Usually within a week. After a short call we send you a scope and estimate within a couple of days. Once it’s agreed and we have access to your product, we can start right away.",
+      },
+      {
+        question: "What do you need access to?",
+        answer:
+          "The product itself, with a test account for each type of user, and read-only access to your analytics. Anything else you have helps too: past research, support tickets or recordings of user sessions. We only ask for read-only access and are happy to sign an NDA.",
+      },
+      {
+        question: "Do you fix the issues, or only report them?",
+        answer:
+          "The audit itself ends with a ranked list of fixes, before and after examples and a walkthrough with your team, so your designers and developers can act on it straight away. If you’d like us to design the fixes too, we can take them on as a project or as part of a subscription.",
+      },
+      {
+        question: "Will the report make sense to non-designers?",
+        answer:
+          "Yes, that’s who it’s written for. Every issue shows where it appears, why it costs you users or revenue and how serious it is, in plain language with screenshots. We also walk your team through it, so founders, product managers and developers can all act on it.",
+      },
+      {
+        question: "Can you audit just one part of the product?",
+        answer:
+          "Yes. If one flow matters most right now, like onboarding, checkout or a key feature, we can focus on just that. It’s quicker and costs less, and it’s a good way to see how we work before a bigger project.",
+      },
     ],
   },
 ];
@@ -486,9 +560,9 @@ const ANSWER =
           </div>
           <div class="service-modal_faq-list dashed dashed-bottom">
             <Accordion>
-              {service.faq.map((question) => (
-                <AccordionItem heading={question} headingTag="h4">
-                  <Paragraph variant="main">{ANSWER}</Paragraph>
+              {service.faq.map((item) => (
+                <AccordionItem heading={typeof item === "string" ? item : item.question} headingTag="h4">
+                  <Paragraph variant="main">{typeof item === "string" ? ANSWER : item.answer}</Paragraph>
                 </AccordionItem>
               ))}
             </Accordion>
@@ -677,6 +751,27 @@ const ANSWER =
       listening.abort();
       watches.forEach((watch) => watch.disconnect());
     };
+  });
+
+  /* Cal.com's card is never wider than its three columns (CAL_CARD px):
+     where the line the sheet's text starts on runs wider (the widest
+     sheet), its frame stays that wide and is zoomed up to fill it, so the
+     card's edges are on the line too. */
+  const CAL_CARD = 960;
+  onPage(() => {
+    const fits = [...document.querySelectorAll<HTMLElement>(".service-modal_calendar")].map((wrap) => {
+      const frame = wrap.querySelector<HTMLElement>(".cal-embed_frame");
+      const fit = () => {
+        if (!frame) return;
+        const zoom = wrap.clientWidth / CAL_CARD;
+        frame.style.width = zoom > 1 ? `${CAL_CARD}px` : "";
+        frame.style.setProperty("zoom", zoom > 1 ? zoom.toFixed(4) : "");
+      };
+      const watch = new ResizeObserver(fit);
+      watch.observe(wrap);
+      return watch;
+    });
+    return () => fits.forEach((watch) => watch.disconnect());
   });
 
   /* Each sheet's particles run only while that sheet is open. */
@@ -1222,15 +1317,15 @@ const ANSWER =
       }
     }
 
-    /* Contact: a head like the footer's, then the calendar, sharing one
-       measure centred on the dark band. */
+    /* Contact: a head like the footer's, then the calendar, on the dark
+       band, both lined up with where the sheet's text starts (the cards'
+       text, inside their band). */
     .service-modal_contact {
-      --_measure: 62rem;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: var(--space-8);
-      padding: 5rem var(--_inset);
+      padding: 5rem calc(var(--_band) + var(--space-5));
       background-color: var(--dark-950);
       /* Clear of the bar when Book a Call brings it up. */
       scroll-margin-top: 4.5rem;
@@ -1245,16 +1340,14 @@ const ANSWER =
       }
     }
 
-    .service-modal_contact-head,
+    /* On the line too: zoomed up a touch where the line runs wider than
+       Cal.com's card can be (CAL_CARD, in the script). */
     .service-modal_calendar {
       width: 100%;
-      max-width: var(--_measure);
     }
 
-    /* Cal.com's card stands a little in from its frame on each side, so the
-       head is that much narrower, to line up with the card. */
     .service-modal_contact-head {
-      max-width: calc(var(--_measure) - 2rem);
+      width: 100%;
     }
 
     /* What it is on the left, when and where we are on the right, on one
