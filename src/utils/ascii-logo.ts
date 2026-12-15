@@ -9,6 +9,9 @@
  * until the whole word is there and the strays are gone. As the hero's
  * figures roll before they land, but all over the shape at once.
  *
+ * Whatever of the logo is in the brand's green (its dot) is drawn in that
+ * green, read off the picture itself; the rest in white.
+ *
  * Once it is there it never quite holds still (while on screen): a few
  * cells at a time flick through random glyphs and settle back, and every
  * few seconds it glitches for a moment: a thin slice of it jumps sideways,
@@ -71,13 +74,13 @@ const random = (seed: number) => {
   };
 };
 
-type Cell = { x: number; y: number; c: number; r: number; glyph: string; at: number; seed: number };
+type Cell = { x: number; y: number; c: number; r: number; glyph: string; at: number; seed: number; accent: boolean };
 /** A slice that jumps: its rows, its columns, how far, and when (seconds). */
 type Slice = { r0: number; r1: number; c0: number; c1: number; shift: number; from: number; until: number };
 /** A patch that drops out: its middle and reach, in cells, and when. */
 type Drop = { c: number; r: number; rc: number; rr: number; from: number; until: number };
 const between = ([low, high]: number[]) => low + Math.random() * (high - low);
-type Stray = { x: number; y: number; from: number; until: number; seed: number };
+type Stray = { x: number; y: number; from: number; until: number; seed: number; accent: boolean };
 
 export function asciiLogo(holder: HTMLElement, src: string) {
   const canvas = document.createElement("canvas");
@@ -88,6 +91,7 @@ export function asciiLogo(holder: HTMLElement, src: string) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const root = getComputedStyle(document.documentElement);
   const family = root.getPropertyValue("--font-jetbrains-mono").trim() || root.getPropertyValue("--mono-family").trim() || "monospace";
+  const green = root.getPropertyValue("--brand-500").trim() || "#7bd52d";
 
   let image: HTMLImageElement | null = null;
   let cells: Cell[] = [];
@@ -152,12 +156,21 @@ export function asciiLogo(holder: HTMLElement, src: string) {
     pen.drawImage(image, 0, 0, probe.width, probe.height);
     const pixels = pen.getImageData(0, 0, probe.width, probe.height).data;
     const cover = new Float32Array(columns * rows);
+    /* And how green it is there: the share of it far greener than red or
+       blue, as the brand's green is and white isn't. */
+    const greenness = new Float32Array(columns * rows);
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < columns; col++) {
         let sum = 0;
+        let greener = 0;
         for (let y = 0; y < fine; y++)
-          for (let x = 0; x < fine; x++) sum += pixels[((row * fine + y) * probe.width + col * fine + x) * 4 + 3];
+          for (let x = 0; x < fine; x++) {
+            const at = ((row * fine + y) * probe.width + col * fine + x) * 4;
+            sum += pixels[at + 3];
+            if (pixels[at + 1] - Math.max(pixels[at], pixels[at + 2]) > 50) greener += pixels[at + 3];
+          }
         cover[row * columns + col] = sum / (255 * fine * fine);
+        greenness[row * columns + col] = sum ? greener / sum : 0;
       }
 
     /* How far each cell is from the nearest empty one, in cells (a chamfer
@@ -190,9 +203,10 @@ export function asciiLogo(holder: HTMLElement, src: string) {
         const x = left + c * cw;
         const y = top + r * ch;
         if (cover[i] < 0.08) continue;
+        const accent = greenness[i] > 0.5;
         if (rand() < NOISE.share) {
           const from = NOISE.from + rand() * (NOISE.until - NOISE.from) * 0.6;
-          strays.push({ x, y, from, until: from + 0.25 + rand() * 0.6, seed: Math.floor(rand() * 1e9) });
+          strays.push({ x, y, from, until: from + 0.25 + rand() * 0.6, seed: Math.floor(rand() * 1e9), accent });
         }
         const depth = Math.min(1, far[i] / BEVEL.cells);
         const b = Math.min(1, cover[i] * (BEVEL.edge + (1 - BEVEL.edge) * depth));
@@ -206,6 +220,7 @@ export function asciiLogo(holder: HTMLElement, src: string) {
           glyph,
           at: BUILD.start + BUILD.spread * (0.62 * noise(c / columns, r / rows) + 0.38 * rand()),
           seed: Math.floor(rand() * 1e9),
+          accent,
         });
       }
     cells.sort((a, b) => a.at - b.at);
@@ -213,8 +228,18 @@ export function asciiLogo(holder: HTMLElement, src: string) {
     return true;
   };
 
+  /* The colour a glyph is drawn in: white, or the brand's green for the
+     logo's green parts. Set only when it changes. */
+  let inked = false;
+  const ink = (accent: boolean) => {
+    if (!context || accent === inked) return;
+    inked = accent;
+    context.fillStyle = accent ? green : WHITE;
+  };
+
   const draw = () => {
     if (!context) return;
+    inked = false;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, width, height);
     context.font = font;
@@ -227,14 +252,16 @@ export function asciiLogo(holder: HTMLElement, src: string) {
     context.fillStyle = WHITE;
     for (const stray of strays) {
       if (time < stray.from || time > stray.until) continue;
+      ink(stray.accent);
       context.fillText(pick(stray.seed), stray.x, stray.y);
     }
     if (time === Infinity) return drawAlive();
     for (const cell of cells) {
       const since = time - cell.at;
       if (since < 0) break;
+      ink(cell.accent);
       if (since < BUILD.scramble) {
-        /* Scrambling: random glyphs, already at full white. */
+        /* Scrambling: random glyphs, already in their own colour. */
         context.fillText(pick(cell.seed), cell.x, cell.y);
         continue;
       }
@@ -269,6 +296,7 @@ export function asciiLogo(holder: HTMLElement, src: string) {
         if (alive < drop.until) return;
         glyph = pick(cell.seed + 13);
       }
+      ink(cell.accent);
       context.fillText(glyph, x, cell.y);
     });
   };
