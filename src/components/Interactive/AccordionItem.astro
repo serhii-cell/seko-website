@@ -77,7 +77,8 @@ const panel = uid("accordion-panel");
        3px off), the site's line: the border keeps its room but stays clear,
        and the dashes are drawn over it, above the fill. */
     .accordion_item {
-      --_open: 0.6s cubic-bezier(0.625, 0.05, 0, 1);
+      /* Quick, and quick off the mark, as the AI section's stages open. */
+      --_open: 0.42s cubic-bezier(0.16, 1, 0.3, 1);
       --_pad: var(--space-7);
       --_tile: 2rem;
       --_gap: var(--space-4);
@@ -214,8 +215,7 @@ const panel = uid("accordion-panel");
       rotate: 180deg;
     }
 
-    /* Osmo's open and close: the answer's grid row runs from 0fr to 1fr,
-       on Osmo's ease. */
+    /* Open and close: the answer's grid row runs from 0fr to 1fr. */
     .accordion_bottom {
       display: grid;
       grid-template-rows: 0fr;
@@ -243,10 +243,25 @@ const panel = uid("accordion-panel");
         calc(var(--_pad) - var(--border-width))
         calc(var(--_pad) + var(--_tile) + var(--_gap) - var(--border-width));
       color: color-mix(in srgb, var(--text) 60%, transparent);
+      /* The answer rises a little and fades in as its row opens, as the AI
+         section's text does; it just fades as it closes. */
+      opacity: 0;
+      translate: 0 0.75rem;
+      transition:
+        opacity 0.2s ease,
+        translate 0.2s ease;
       & :is(p, .text) {
         --_trim-top: 0.5lh;
         --_trim-bottom: 0.5lh;
       }
+    }
+    .accordion_item:is([data-accordion-status="active"], .stacki-opened) .accordion_body,
+    .stacki-designer .accordion_wrap.preview .accordion_body {
+      opacity: 1;
+      translate: 0 0;
+      transition:
+        opacity 0.4s ease 0.05s,
+        translate 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) 0.05s;
     }
   }
 </style>
