@@ -64,6 +64,9 @@ const drums = ["01", "01234567890", "01234567890"];
   (() => {
     const root = document.documentElement;
     if (root.classList.contains("stacki-designer")) return;
+    /* A page can turn it off with <meta name="loader" content="off">, as a
+       private case's lock screen does: the loader comes with the case. */
+    if (document.querySelector('meta[name="loader"][content="off"]')) return;
     const entry = performance.getEntriesByType?.("navigation")[0];
     const type =
       entry?.type ??
