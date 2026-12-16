@@ -8,6 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import CaseMore from "@/components/Case/CaseMore.astro";
 import logo from "@/assets/case/bidl/logo.svg?raw";
 import hero1 from "@/assets/case/bidl/hero-1.webp";
 import hero2 from "@/assets/case/bidl/hero-2.webp";
@@ -50,10 +51,10 @@ const WIDE: [number, number] = [1442, 753];
   <CaseIntro
     title={TITLE}
     facts={[
-      { label: "Industry", value: "Construction" },
       { label: "Services", value: "Product design, UX/UI, MVP" },
+      { label: "Industry", value: "Construction" },
       { label: "Period", value: "X months" },
-      { label: "Year", value: "2022" },
+      { label: "Year", value: "2024" },
     ]}
   />
 
@@ -238,4 +239,6 @@ const WIDE: [number, number] = [1442, 753];
   <CaseOutcome
     text="By the end of the engagement, BIDL had a complete MVP across mobile, desktop and an admin panel: onboarding, a six-step estimate builder, estimate statuses, invoices, work orders, change orders, signatures, payments and client profiles. We also prepared a five-stage upgrade with help, notifications, QuickBooks sync, homeowner financing, a calendar, reports, tasks and search, giving the team a clear path to keep building."
   />
+
+  <CaseMore current="bidl" />
 </Layout>

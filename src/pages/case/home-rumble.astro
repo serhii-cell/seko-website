@@ -8,6 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import CaseMore from "@/components/Case/CaseMore.astro";
 import logo from "@/assets/case/home-rumble/logo.svg?raw";
 import hero1 from "@/assets/case/home-rumble/hero-1.webp";
 import hero2 from "@/assets/case/home-rumble/hero-2.webp";
@@ -44,8 +45,8 @@ const BOX: [number, number] = [860, 500];
   <CaseIntro
     title={TITLE}
     facts={[
-      { label: "Industry", value: "Real estate" },
       { label: "Services", value: "Product strategy, UX/UI, testing" },
+      { label: "Industry", value: "Real estate" },
       { label: "Period", value: "X months" },
       { label: "Year", value: "2025" },
     ]}
@@ -267,4 +268,6 @@ const BOX: [number, number] = [860, 500];
     text="By the end of the engagement, Home Rumble had a defined end-to-end experience: preference onboarding, matching logic, search, advanced filters, property details, comparison rounds, winner progression, and shortlist management. We tested the new interaction model as it evolved and prepared a consistent product direction the client’s engineers could continue developing."
     quote="Seko helped us take something that existed mostly as an idea and turn it into a product our team could actually build. They did more than design screens — they challenged the logic, simplified complex decisions, and helped us define how Home Rumble should work from the user’s point of view. By the end, we had a much clearer product, a stronger user flow, and a design direction we felt confident taking into development."
   />
+
+  <CaseMore current="home-rumble" />
 </Layout>

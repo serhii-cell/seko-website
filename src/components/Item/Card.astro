@@ -112,6 +112,10 @@ type Props = Base &
          * Leave unset for no ASCII. A `media` slot draws its own.
          */
         glyphs?: { src: string; grid: [number, number, number, number] };
+        /** Where the name and subtitle go: on the picture's foot (the
+            home page), or under it, smaller (a case's "more projects").
+            Defaults to `on`. */
+        caption?: "on" | "below";
       }
   );
 
@@ -123,6 +127,7 @@ type AllProps = Base & {
   href?: string;
   cursor?: string[];
   glyphs?: { src: string; grid: [number, number, number, number] };
+  caption?: "on" | "below";
 };
 
 const {
@@ -142,11 +147,13 @@ const {
   href,
   cursor = [],
   glyphs,
+  caption = "on",
   class: className,
   ...rest
 } = Astro.props as AllProps;
 
 const isWork = variant === "work";
+const below = isWork && caption === "below";
 const media = isWork ? await slotContent(Astro.slots, "media") : "";
 const hasImage = variant !== "default" && !!(image || media);
 const hasContent = !!(eyebrow || heading || text || buttonLabel);
@@ -181,7 +188,7 @@ if (import.meta.env.DEV && render) {
 {
   render && isWork && heading && (
     <div
-      class:list={["card_wrap", "work", className]}
+      class:list={["card_wrap", "work", below && "is-captioned-below", className]}
       data-cursor-hover={cursor.length > 0 ? "" : undefined}
       data-cursor-text={cursor.length > 0 ? cursor.join("|") : undefined}
       {...rest}
@@ -216,20 +223,38 @@ if (import.meta.env.DEV && render) {
               ))}
             </ul>
           )}
-          <div class="card_caption" data-lines="off">
-            <Heading tag={headingTag} variant="h3">
-              {href ? (
-                <a class="card_link" href={href}>
+          {!below && (
+            <div class="card_caption" data-lines="off">
+              <Heading tag={headingTag} variant="h3">
+                {href ? (
+                  <a class="card_link" href={href}>
+                    <Fragment set:html={heading} />
+                  </a>
+                ) : (
                   <Fragment set:html={heading} />
-                </a>
-              ) : (
+                )}
+              </Heading>
+              <Paragraph class="card_subtitle" variant="label">
+                <Fragment set:html={subtitle} />
+              </Paragraph>
+            </div>
+          )}
+        </div>
+      )}
+      {below && (
+        <div class="card_caption is-below" data-lines="off">
+          <Heading tag={headingTag} variant="h4">
+            {href ? (
+              <a class="card_link" href={href}>
                 <Fragment set:html={heading} />
-              )}
-            </Heading>
-            <Paragraph class="card_subtitle" variant="label">
-              <Fragment set:html={subtitle} />
-            </Paragraph>
-          </div>
+              </a>
+            ) : (
+              <Fragment set:html={heading} />
+            )}
+          </Heading>
+          <Paragraph class="card_subtitle" variant="label">
+            <Fragment set:html={subtitle} />
+          </Paragraph>
         </div>
       )}
     </div>
@@ -497,6 +522,36 @@ if (import.meta.env.DEV && render) {
 
     .work:has(.card_link:focus-visible) .card_caption > .heading {
       color: var(--brand-500);
+    }
+
+    /* The name and subtitle under the picture, on the section's own
+       surface: the link still covers the whole card. */
+    .card_wrap.work.is-captioned-below {
+      gap: var(--space-5);
+
+      .card_caption.is-below {
+        align-self: stretch;
+        gap: var(--space-2);
+        padding: 0;
+        color: var(--text);
+      }
+
+      .card_subtitle {
+        color: color-mix(in srgb, var(--text) 50%, transparent);
+      }
+
+      /* Pointed at, the picture zooms in a touch, inside its frame. */
+      > .card_visual {
+        overflow: clip;
+      }
+      .card_media {
+        transition: scale calc(var(--hover-duration) * 2) var(--hover-ease);
+      }
+      @media (hover: hover) {
+        &:hover .card_media {
+          scale: 1.02;
+        }
+      }
     }
 
     .card_wrap:has(.button_wrap) {

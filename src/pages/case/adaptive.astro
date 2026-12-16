@@ -8,6 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
+import CaseMore from "@/components/Case/CaseMore.astro";
 import logo from "@/assets/case/adaptive/logo.svg?raw";
 import heroHome from "@/assets/case/adaptive/hero-home.webp";
 import heroAnalytics from "@/assets/case/adaptive/hero-analytics.webp";
@@ -44,8 +45,8 @@ const WIDE: [number, number] = [1442, 753];
   <CaseIntro
     title={TITLE}
     facts={[
-      { label: "Industry", value: "Data consultancy" },
       { label: "Services", value: "Strategy, UX/UI, Webflow" },
+      { label: "Industry", value: "Data consultancy" },
       { label: "Period", value: "X weeks" },
       { label: "Year", value: "2026" },
     ]}
@@ -220,4 +221,6 @@ const WIDE: [number, number] = [1442, 753];
   <CaseOutcome
     text="Adaptive & Co launched its new website in about eleven weeks, from strategy to QA. It now has a clear information architecture, a navigation system that holds the full range of services, a refreshed visual identity, templates for service, training, team and article pages, and a Webflow build with a CMS the team manages on its own. The site finally presents the company as what it has become: a senior data-intelligence partner for global brands."
   />
+
+  <CaseMore current="adaptive" />
 </Layout>

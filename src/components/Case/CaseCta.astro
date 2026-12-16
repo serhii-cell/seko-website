@@ -1,23 +1,38 @@
 ---
 import CaseSection from "@/components/Case/CaseSection.astro";
 import Heading from "@/components/Typography/Heading.astro";
+import Paragraph from "@/components/Typography/Paragraph.astro";
 import Button from "@/components/Button.astro";
 
 interface Props {
   heading?: string;
+  /** A line under the heading. */
+  text?: string;
   button?: string;
 }
 
-const { heading = "Let’s work together", button = "Book a Call" } = Astro.props;
+const {
+  heading = "Your product could be our next case study",
+  text = "Book a short call and we’ll walk through your product, your goals and how we’d approach them.",
+  button = "Book a Call",
+} = Astro.props;
 ---
 
-{/* A call to action on the green liquid plasma (cta-plasma.ts), drawn in
-    ASCII behind the white title. */}
-<CaseSection theme="dark" class="case-cta">
-  <canvas class="case-cta_plasma" data-plasma aria-hidden="true" data-fade></canvas>
-  <div class="case-cta_inner case-inner">
-    <Heading tag="h2" class="case-cta_heading">{heading}</Heading>
-    <Button element="link" href="#contact" data-modal-open="book-call" data-fade>{button}</Button>
+{/* A call to action in a box between the rails, in from them as the rest
+    of the case is: the green liquid plasma (cta-plasma.ts) drawn in ASCII
+    behind the white title. */}
+<CaseSection theme="light" class="case-cta">
+  <div class="case-cta_wrap case-inner">
+    <div class="case-cta_box theme-dark">
+      <canvas class="case-cta_plasma" data-plasma aria-hidden="true" data-fade></canvas>
+      <div class="case-cta_inner">
+        <div class="case-cta_text">
+          <Heading tag="h2" class="case-cta_heading">{heading}</Heading>
+          <Paragraph variant="main" class="case-cta_line" render={!!text}>{text}</Paragraph>
+        </div>
+        <Button element="link" href="#contact" data-modal-open="book-call" data-fade>{button}</Button>
+      </div>
+    </div>
   </div>
 </CaseSection>
 
@@ -42,16 +57,25 @@ const { heading = "Let’s work together", button = "Book a Call" } = Astro.prop
 
 <style is:global>
   @layer components {
-    /* The liquid covers the whole band, with no rails over it. */
-    .case-cta {
-      isolation: isolate;
-      background-color: #0b1d06;
+    /* Not a section of its own to the eye: no rule above or below it, the
+       box set between the sections around it, in their own space. */
+    .case-cta,
+    .case-section:is(
+        :has(+ .case-cta),
+        :has(+ script + .case-cta),
+        :has(+ style + .case-cta)
+      ) {
+      --_dash-bottom: 0rem;
+    }
 
-      & .case-section_frame {
-        --_dash-left: 0rem;
-        --_dash-right: 0rem;
-        position: static;
-      }
+    /* The box: the liquid fills it, the words over it. */
+    .case-cta_box {
+      position: relative;
+      isolation: isolate;
+      overflow: clip;
+      border-radius: var(--radius-card);
+      background-color: #0b1d06;
+      color: var(--text);
     }
 
     .case-cta_plasma {
@@ -63,18 +87,50 @@ const { heading = "Let’s work together", button = "Book a Call" } = Astro.prop
       height: 100%;
     }
 
+    /* A soft dark pool behind the words, fading out to the band's edges,
+       so the title and line read clearly over the liquid. Over the liquid,
+       under the words. */
+    .case-cta_box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: radial-gradient(
+        ellipse 50% 70% at 50% 50%,
+        rgb(4 10 2 / 0.78) 0%,
+        rgb(4 10 2 / 0.62) 35%,
+        rgb(4 10 2 / 0.3) 65%,
+        rgb(4 10 2 / 0) 100%
+      );
+    }
+
     .case-cta_inner {
       position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: var(--space-7);
-      padding-block: var(--section-space-xlarge);
+      padding: calc(var(--section-space-medium) * 0.75) var(--site-gutter);
       text-align: center;
     }
 
-    .case-cta_heading {
+    .case-cta_text {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .case-cta_heading,
+    .case-cta_line {
       margin-block: 0;
+    }
+
+    /* Over the green, in white a touch softer than the heading. */
+    .case-cta_line {
+      max-width: 34rem;
+      color: color-mix(in srgb, var(--light-100) 80%, transparent);
     }
   }
 </style>
