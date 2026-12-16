@@ -1,0 +1,140 @@
+---
+import CaseSection from "@/components/Case/CaseSection.astro";
+import Heading from "@/components/Typography/Heading.astro";
+import Card from "@/components/Item/Card.astro";
+import WorkSceneBidl from "@/components/Media/WorkSceneBidl.astro";
+import workAdaptive from "@/assets/home/works/work-adaptive-co-clean.jpg";
+import workWyr from "@/assets/home/works/work-wyr-clean.jpg";
+import workHomeRumble from "@/assets/home/works/work-home-rumble-laptop.jpg";
+import workAdaptiveGlyphs from "@/assets/home/works/work-adaptive-co-glyphs.png?url";
+import workWyrGlyphs from "@/assets/home/works/work-wyr-glyphs.png?url";
+import workHomeRumbleGlyphs from "@/assets/home/works/work-home-rumble-glyphs.png?url";
+import type { ImageMetadata } from "astro";
+
+type Slug = "adaptive" | "wyr" | "home-rumble" | "bidl";
+
+interface Props {
+  /** The case this is the foot of: left out of the cards. */
+  current: Slug;
+  heading?: string;
+}
+
+const { current, heading = "More projects to explore" } = Astro.props;
+
+/* The cases, in the home page's order, with the same pictures, words and
+   hover as its work cards there. */
+const WORKS: {
+  slug: Slug;
+  heading: string;
+  subtitle: string;
+  image?: ImageMetadata;
+  imageAlt?: string;
+  glyphs?: { src: string; grid: [number, number, number, number] };
+}[] = [
+  {
+    slug: "adaptive",
+    heading: "Adaptive &amp; Co",
+    subtitle: "Corporate website design on Webflow",
+    image: workAdaptive,
+    imageAlt: "A man at a laptop showing the Adaptive growth overview dashboard",
+    glyphs: { src: workAdaptiveGlyphs, grid: [14.165, 23.845, 13.96, 23.05] },
+  },
+  {
+    slug: "wyr",
+    heading: "WYR™",
+    subtitle: "Product Design",
+    image: workWyr,
+    imageAlt: "The WYR app's cards screen on a phone, with balance and transfer widgets",
+    glyphs: { src: workWyrGlyphs, grid: [14.005, 24.015, 13.89, 22.81] },
+  },
+  {
+    slug: "home-rumble",
+    heading: "Home Rumble",
+    subtitle: "Product strategy, UX/UI",
+    image: workHomeRumble,
+    imageAlt: "A laptop showing Home Rumble's side-by-side property comparison",
+    glyphs: { src: workHomeRumbleGlyphs, grid: [14.0, 23.96, 0.04, 0.24] },
+  },
+  { slug: "bidl", heading: "BIDL", subtitle: "Product Design" },
+];
+
+const works = WORKS.filter((work) => work.slug !== current);
+---
+
+{/* The foot of a case: the other cases, as the home page's work cards
+    with their names under the pictures, three across. */}
+<CaseSection theme="dark" class="case-more" hatched frameClass="hatch-in">
+  <div class="case-more_inner">
+    <Heading tag="h2" class="case-more_heading">{heading}</Heading>
+    <div class="case-more_grid">
+      {works.map((work) =>
+        work.image ? (
+          <Card
+            variant="work"
+            caption="below"
+            headingTag="h3"
+            heading={work.heading}
+            subtitle={work.subtitle}
+            image={work.image}
+            imageAlt={work.imageAlt}
+            href={`/case/${work.slug}`}
+            cursor={["Open case"]}
+            glyphs={work.glyphs}
+          />
+        ) : (
+          <Card
+            variant="work"
+            caption="below"
+            headingTag="h3"
+            heading={work.heading}
+            subtitle={work.subtitle}
+            href={`/case/${work.slug}`}
+            cursor={["Open case"]}
+          >
+            <WorkSceneBidl
+              slot="media"
+              alt="BIDL’s reports dashboard on a display and its invoices on a phone, against purple mountains"
+            />
+          </Card>
+        ),
+      )}
+    </div>
+  </div>
+</CaseSection>
+
+<style is:global>
+  @layer components {
+    /* No grey of its own here, so nothing covers the section's foot rule:
+       the frame doesn't draw it again, out of step with it. */
+    .case-more .case-section_frame--hatched {
+      --_dash-bottom: 0rem;
+      background-color: transparent;
+    }
+
+    /* 160 above and below, the heading 80 over the cards, the cards in
+       from the rails as the rest of the case is (146 at 1920) and 32 apart. */
+    .case-more_inner {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--section-space-small);
+      padding: var(--section-space-medium) var(--case-inset);
+    }
+
+    .case-more_heading {
+      margin: 0;
+      text-align: center;
+    }
+
+    .case-more_grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-5);
+
+      @media (width < 48rem) {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--space-8);
+      }
+    }
+  }
+</style>

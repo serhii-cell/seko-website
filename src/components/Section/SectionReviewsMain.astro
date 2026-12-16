@@ -3,7 +3,7 @@ import type { HTMLAttributes, SvgComponent } from "astro/types";
 import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
-import Button from "@/components/Button.astro";
+import FlipText from "@/components/Typography/FlipText.astro";
 
 type Review = {
   /** The client's name, listed in the selector. */
@@ -86,24 +86,28 @@ const uid = Math.random().toString(36).slice(2, 8);
         </div>
 
         <div class="reviews-main_arrows" data-fade>
-          <Button
-            emphasis="secondary"
-            size="medium"
+          <button
+            type="button"
             class="reviews-main_step"
             aria-label="Previous client story"
             data-reviews-step="-1"
           >
-            ← Prev
-          </Button>
-          <Button
-            emphasis="secondary"
-            size="medium"
+            <svg class="reviews-main_chevron" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M11.667 15 6.667 10l5-5 1.167 1.167L9 10l3.834 3.833Z" />
+            </svg>
+            <FlipText>Prev</FlipText>
+          </button>
+          <button
+            type="button"
             class="reviews-main_step"
             aria-label="Next client story"
             data-reviews-step="1"
           >
-            Next →
-          </Button>
+            <FlipText>Next</FlipText>
+            <svg class="reviews-main_chevron is-next" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M11.667 15 6.667 10l5-5 1.167 1.167L9 10l3.834 3.833Z" />
+            </svg>
+          </button>
         </div>
 
         <p class="sr-only" aria-live="polite" data-reviews-status />
@@ -435,24 +439,61 @@ const uid = Math.random().toString(36).slice(2, 8);
         color: var(--brand-500);
       }
     }
-    /* Prev and Next: the site's outline buttons, letters flipping on
-       hover. They wrap round, so neither is ever disabled. */
+    /* Prev and Next, as the design's slider arrows: small filled tiles
+       like the FAQ's arrow tiles, a faded chevron on the side they go, the
+       label's letters flipping on hover. They wrap round, so neither is
+       ever disabled. */
     .reviews-main_arrows {
       grid-area: arrows;
       align-self: start;
       display: flex;
-      gap: var(--space-3);
+      gap: 1rem;
     }
-    /* Outlined like the nav links: a hairline in the stroke colour that
-       brightens on hover, no fill. */
-    .reviews-main_arrows .reviews-main_step.button_wrap {
-      --button-background: transparent;
-      --button-background-hover: transparent;
-      --button-background-pressed: transparent;
-      --button-border: var(--stroke);
-      --button-border-hover: color-mix(in lab, var(--text) 40%, transparent);
-      --button-text: var(--text);
-      --button-text-hover: var(--text);
+    .reviews-main_step {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 2rem;
+      --_in: 0.25rem;
+      --_out: 0.75rem;
+      padding: 0 var(--_out) 0 var(--_in);
+      border: 0;
+      border-radius: 0.375rem;
+      background-color: var(--dark-800);
+      color: var(--text);
+      font-family: var(--primary-family);
+      font-size: 0.8125rem;
+      font-weight: var(--primary-medium);
+      line-height: 1.5;
+      cursor: pointer;
+      transition: background-color var(--hover-duration) var(--hover-ease);
+      &[data-reviews-step="1"] {
+        padding: 0 var(--_in) 0 var(--_out);
+      }
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--dark-700);
+        }
+      }
+      &:focus-visible {
+        outline: var(--focus-width) solid var(--brand-500);
+        outline-offset: 0;
+      }
+    }
+    .reviews-main_chevron {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      /* Faded white, as the FAQ's arrows until they are open; full white
+         when pointed at. */
+      fill: color-mix(in srgb, var(--text) 50%, transparent);
+      transition: fill var(--hover-duration) var(--hover-ease);
+      .reviews-main_step:is(:hover, :focus-visible) & {
+        fill: var(--text);
+      }
+      &.is-next {
+        scale: -1 1;
+      }
     }
 
     /* Stories, stacked in one cell and cross-faded. Each is as tall as the
