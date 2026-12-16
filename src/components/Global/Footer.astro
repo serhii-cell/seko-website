@@ -78,6 +78,7 @@ const columns: {
                         decoding="async"
                       />
                     )}
+                    {photo && <canvas class="footer_dither" aria-hidden="true" />}
                   </div>
                   <div class="footer_person">
                     <dt class="footer_role text-style-label">{role}</dt>
@@ -144,10 +145,12 @@ const columns: {
   import { onPage } from "@/utils/lifecycle.ts";
   import { asciiLogo } from "@/utils/ascii-logo.ts";
   import { greenEmbers } from "@/utils/ascii-particles.ts";
+  import { ditherPhoto } from "@/utils/photo-dither.ts";
 
-  /* Behind the photos, the AI section's embers, denser, and thickest at the
-     bottom: they fade out from low down on their way up. */
-  const EMBERS = { density: 2.6, vanish: [0.06, 0.7] as [number, number] };
+  /* Behind the photos, the AI section's embers: glyphs about as small as the
+     photos' dither dots (3px instead of 6), many more of them, thickest at
+     the bottom, fading out on their way up. */
+  const EMBERS = { density: 5, glyph: 3, vanish: [0.06, 0.7] as [number, number] };
 
   const kyiv = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Kyiv",
@@ -200,6 +203,31 @@ const columns: {
     const team = footer.querySelector(".footer_team");
     if (team) burning.observe(team);
 
+    /* The photos as dot screens until pointed at; a tap shows one on a
+       touch screen, another hides it again. */
+    const pointing = new AbortController();
+    const dithers = [...footer.querySelectorAll<HTMLElement>(".footer_avatar")].flatMap((avatar) => {
+      const image = avatar.querySelector<HTMLImageElement>(".footer_photo");
+      const canvas = avatar.querySelector<HTMLCanvasElement>(".footer_dither");
+      if (!image || !canvas) return [];
+      canvas.addEventListener("dithered", () => avatar.classList.add("is-dithered"), { once: true });
+      const dither = ditherPhoto(image, canvas, getComputedStyle(avatar).backgroundColor);
+      const { signal } = pointing;
+      let tappedOn = false;
+      avatar.addEventListener("pointerenter", (event) => event.pointerType !== "touch" && dither.show(true), { signal });
+      avatar.addEventListener("pointerleave", (event) => event.pointerType !== "touch" && dither.show(false), { signal });
+      avatar.addEventListener(
+        "pointerup",
+        (event) => {
+          if (event.pointerType !== "touch") return;
+          tappedOn = !tappedOn;
+          dither.show(tappedOn);
+        },
+        { signal },
+      );
+      return [dither];
+    });
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const blocks = gsap.utils.toArray<HTMLElement>(
@@ -224,6 +252,8 @@ const columns: {
     return () => {
       mm.revert();
       burning.disconnect();
+      dithers.forEach((dither) => dither.stop());
+      pointing.abort();
       embers.forEach((ember) => ember.stop());
       logo?.destroy();
     };
@@ -312,7 +342,8 @@ const columns: {
       background-color: #121212;
     }
     .footer_embers,
-    .footer_photo {
+    .footer_photo,
+    .footer_dither {
       position: absolute;
       inset: 0;
       display: block;
@@ -321,6 +352,21 @@ const columns: {
     }
     .footer_photo {
       object-fit: cover;
+    }
+
+    /* Once its dot screen is drawn (is-dithered), the canvas shows the
+       person: as dots, dissolving into the photo when pointed at (tapped,
+       on a touch screen). The image itself stays for anyone without it. */
+    .footer_dither {
+      visibility: hidden;
+    }
+    .footer_avatar.is-dithered {
+      .footer_photo {
+        visibility: hidden;
+      }
+      .footer_dither {
+        visibility: visible;
+      }
     }
 
     .footer_person {
