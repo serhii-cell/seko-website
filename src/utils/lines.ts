@@ -46,16 +46,24 @@ export function createLines(element: HTMLElement): Lines {
           split.revert();
         },
       })
+      /* Quick off the mark and smooth to rest; on the GPU the whole way
+         (force3D), so the text doesn't shift a hair as the tween ends. */
       .to(
         lines,
-        { yPercent: 0, duration: 1.4, stagger: 0.12, ease: eased ? "osmo-rise" : "power3.out" },
+        {
+          yPercent: 0,
+          duration: eased ? 1 : 0.8,
+          stagger: 0.07,
+          ease: eased ? "osmo-rise" : "power3.out",
+          force3D: true,
+        },
         0,
       )
       .to(
         lines,
         eased
-          ? { opacity: 1, duration: 1.4, stagger: 0.12, ease: "osmo-rise" }
-          : { opacity: 1, duration: 2, stagger: 0.12, ease: "power1.out" },
+          ? { opacity: 1, duration: 1, stagger: 0.07, ease: "osmo-rise" }
+          : { opacity: 1, duration: 0.7, stagger: 0.07, ease: "power1.out" },
         0,
       );
     return tween;

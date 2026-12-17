@@ -489,17 +489,18 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
         gsap.set(openerTags, { y: "0.75rem", autoAlpha: 0 });
         const arrival = ScrollTrigger.create({
           trigger: deck,
-          start: "top 70%",
+          start: "top 80%",
           once: true,
           onEnter: () => {
-            openerLines.forEach((lines, i) => lines.play(i * 0.08));
+            openerLines.forEach((lines, i) => lines.play(i * 0.05));
             gsap.to(openerTags, {
               y: 0,
               autoAlpha: 1,
-              duration: 0.8,
+              duration: 0.6,
               ease: "power3.out",
-              stagger: 0.08,
-              delay: 0.3,
+              stagger: 0.05,
+              delay: 0.15,
+              force3D: true,
               clearProps: "transform,opacity,visibility",
             });
           },

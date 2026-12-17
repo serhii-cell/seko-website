@@ -22,8 +22,10 @@ const TEXT = ".heading, .text, .text-style-label, [data-lines]";
 /* Left alone: forms and the FAQ manage their own content (the FAQ fades in
    as a block, its folded answers untouched). */
 const SKIP = "form, .step-form_form, .accordion";
-/* Time between one item and the next on the first screen. */
-const STAGGER = 0.06;
+/* Time between one row and the next on the first screen, and the most
+   the last row waits, however many there are. */
+const STAGGER = 0.05;
+const SPREAD = 0.45;
 /* The sheet's own entrance (--open-duration) before anything comes in. */
 const SETTLE = 0.2;
 
@@ -68,8 +70,8 @@ export function revealSheet(
   const riseIn = (block: Element, delay: number) =>
     gsap
       .timeline({ delay, onComplete: () => gsap.set(block, { clearProps: "opacity,visibility,transform" }) })
-      .fromTo(block, { y: "1.125rem" }, { y: 0, duration: 1, ease: "power3.out" }, 0)
-      .fromTo(block, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.6, ease: "power1.out" }, 0);
+      .fromTo(block, { y: "1.125rem" }, { y: 0, duration: 0.8, ease: "power3.out", force3D: true }, 0)
+      .fromTo(block, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.7, ease: "power1.out" }, 0);
 
   /* On screen as it opens: in reading order, the tiles' glows with them. */
   const view = scroller.getBoundingClientRect();
@@ -80,8 +82,20 @@ export function revealSheet(
   const own = new Map<Element, Intro>(intros.map((intro) => [intro.element, intro]));
   const all = [...lines.keys(), ...waves.keys(), ...faders, ...own.keys()];
   const first = all.filter(inView).sort(byReadingOrder);
+  /* Row by row: what shares a row (a stage's items across the columns, an
+     icon and its words) comes in at once. */
+  let row = -1;
+  let rowTop = -Infinity;
+  const rows = first.map((element) => {
+    const box = element.getBoundingClientRect();
+    if (box.top + box.height / 2 > rowTop + Math.max(12, box.height)) {
+      row++;
+      rowTop = box.top;
+    }
+    return row;
+  });
   first.forEach((element, index) => {
-    const delay = SETTLE + index * STAGGER;
+    const delay = SETTLE + Math.min(rows[index] * STAGGER, SPREAD);
     const reveal = lines.get(element) ?? waves.get(element) ?? own.get(element);
     if (reveal) reveal.play(delay);
     else riseIn(element, delay);

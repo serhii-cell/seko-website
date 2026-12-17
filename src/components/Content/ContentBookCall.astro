@@ -15,23 +15,32 @@ const { render = true } = Astro.props;
 {
   /*
   What every Book a Call opens (`data-modal-open="book-call"`): a card that
-  rises in over a dark backdrop, after Osmo's WhatsApp Modal, holding the
-  booking calendar. Without the script, the buttons still go to the
-  calendar in the footer.
+  rises in over a dark backdrop, after Osmo's WhatsApp Modal. On the left,
+  the booking calendar at its narrowest; on the right, centred on its
+  height, a small carrier pigeon in ASCII with a letter in its beak, facing left
+  toward the calendar and beating its wings while the card is open
+  (pigeon-scene.ts), over the heading and a line. On narrow screens
+  they stack. Without the script, the buttons still go to the calendar in
+  the footer.
 */
 }
 {
   render && (
     <Modal id="book-call" label="Book a call" class="book-call theme-dark">
-      <div class="book-call_head dashed dashed-bottom">
-        <Heading tag="h2" variant="h4" class="book-call_heading">
-          Book a call
-        </Heading>
-        <p class="book-call_text">
-          Pick a time that suits you for a 30-minute call about your product.
-        </p>
+      <div class="book-call_layout">
+        <div class="book-call_intro">
+          <canvas class="book-call_pigeon" aria-hidden="true" />
+          <div class="book-call_head">
+            <Heading tag="h2" variant="h3" class="book-call_heading">
+              Book a call
+            </Heading>
+            <p class="book-call_text">
+              Pick a time that suits you for a 30-minute call about your product.
+            </p>
+          </div>
+        </div>
+        <CalEmbed link={BOOKING_LINK} class="book-call_calendar" />
       </div>
-      <CalEmbed link={BOOKING_LINK} class="book-call_calendar" />
     </Modal>
   )
 }
@@ -44,10 +53,21 @@ const { render = true } = Astro.props;
       --open-ease: cubic-bezier(0.625, 0.05, 0, 1);
       --_from: 0 25%;
       --_backdrop: color-mix(in srgb, var(--dark-950) 70%, transparent);
+      /* Each half: the calendar's width, and the pigeon's side as wide. */
+      --_half: 24.75rem;
 
       & .modal_content {
         max-width: 36rem;
         border-radius: 0.125rem;
+        @media (width >= 56rem) {
+          /* Two equal halves and the padding round them. */
+          max-width: calc(2 * var(--_half) + var(--space-7) + 2 * var(--space-6));
+        }
+      }
+
+      /* The layout pads itself. */
+      & .modal_body {
+        padding: 0;
       }
 
       /* Square, as the site's corners are. */
@@ -56,14 +76,53 @@ const { render = true } = Astro.props;
       }
     }
 
+    /* Two equal halves: the calendar on the left, a little wider than the
+       narrowest Cal.com's month lays out cleanly at (22.5rem); the
+       pigeon, heading and line on the right, centred on the calendar's
+       height, with the close in that half's corner. The same padding all
+       round. On narrow screens the pigeon and heading come first, below
+       room for the close. */
+    .book-call_layout {
+      display: grid;
+      gap: var(--space-6);
+      padding: var(--_close) var(--space-6) var(--space-6);
+      @media (width >= 56rem) {
+        grid-template-columns: var(--_half) var(--_half);
+        align-items: center;
+        column-gap: var(--space-7);
+        padding: var(--space-6);
+      }
+    }
+
+    .book-call_calendar {
+      @media (width >= 56rem) {
+        order: -1;
+      }
+    }
+
+    /* Centred down the middle of its half: the pigeon, heading and line. */
+    .book-call_intro {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: var(--space-5);
+    }
+
     .book-call_head {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: var(--space-3);
-      margin-bottom: var(--space-6);
-      padding-bottom: var(--space-6);
-      text-align: center;
+      gap: var(--space-4);
+    }
+
+    /* The pigeon, small, over the heading, in the liquid's greens. */
+    .book-call_pigeon {
+      --scene-paint: var(--ascii-paint);
+      display: block;
+      width: 14rem;
+      max-width: 100%;
+      height: 11rem;
     }
 
     .book-call_heading {
@@ -71,10 +130,38 @@ const { render = true } = Astro.props;
     }
 
     .book-call_text {
-      max-width: 24rem;
+      max-width: 26rem;
       margin: 0;
       color: color-mix(in lab, var(--text) 60%, transparent);
       font-size: var(--text-main);
     }
   }
 </style>
+
+<script>
+  import { onPage } from "@/utils/lifecycle.ts";
+  import { pigeonScene } from "@/utils/pigeon-scene.ts";
+
+  /* The pigeon flies only while the card is open. */
+  onPage(() => {
+    const modal = document.querySelector<HTMLElement>(".modal_wrap.book-call");
+    const canvas = modal?.querySelector<HTMLCanvasElement>(".book-call_pigeon");
+    if (!modal || !canvas) return;
+    let scene: ReturnType<typeof pigeonScene> | null = null;
+    const listening = new AbortController();
+    modal.addEventListener(
+      "modal-open",
+      () => {
+        if (getComputedStyle(canvas).display === "none" || !canvas.clientWidth) return;
+        scene ??= pigeonScene(canvas);
+        scene.play();
+      },
+      { signal: listening.signal },
+    );
+    modal.addEventListener("modal-close", () => scene?.pause(), { signal: listening.signal });
+    return () => {
+      listening.abort();
+      scene?.stop();
+    };
+  });
+</script>

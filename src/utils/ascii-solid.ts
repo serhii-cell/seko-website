@@ -306,6 +306,7 @@ export function solidGlyphs(
   cy: number,
   look: SolidLook,
   paint?: (x: number, y: number, z: number) => number,
+  surface?: (x: number, y: number, z: number) => Rgb | null,
 ): Glyph[] {
   const { cw, ch } = look;
   const reach = 1.05 * scale;
@@ -317,6 +318,9 @@ export function solidGlyphs(
   const depth = new Float32Array(n);
   const hit = new Uint8Array(n);
   const painted = paint && look.paint ? new Float32Array(n) : null;
+  /* Parts with a colour of their own (`surface`, asked in the solid's own
+     space): they keep it, unpainted. */
+  const own: (Rgb | null)[] | null = surface ? new Array(n).fill(null) : null;
   const sdf = (x: number, y: number, z: number) =>
     solid(R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z);
   for (let gy = 0; gy < half.y * 2; gy++) {
@@ -364,14 +368,326 @@ export function solidGlyphs(
       const tone = 0.5 + 0.5 * (wnx * KEY[0] + wny * KEY[1] + wnz * KEY[2]);
       bright[i] = Math.min(1, 0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp);
       spec[i] = sp;
-      if (painted && paint) {
+      if (own && surface) {
+        own[i] = surface(
+          R[0] * px + R[3] * py + R[6] * z,
+          R[1] * px + R[4] * py + R[7] * z,
+          R[2] * px + R[5] * py + R[8] * z,
+        );
+      }
+      if (painted && paint && !own?.[i]) {
         const v = paint(px, py, z);
         painted[i] = v;
         bright[i] = Math.min(1, bright[i] * paintLight(v));
       }
     }
   }
-  /* The silhouette and the solid's own edges read brighter. */
+  return emitGlyphs({ w, rows: half.y * 2, half, cx, cy, look, hit, bright, spec, depth, painted, own });
+}
+
+/** A solid given as triangles, not a distance: `points` (x, y, z, in the
+    solid's own units), `triangles` (three point indices each) and, if set,
+    each triangle's `part`, passed to `surface` and used by `MeshShade`. */
+export type Mesh = { points: ArrayLike<number>; triangles: ArrayLike<number>; parts?: ArrayLike<number> };
+
+/** How a mesh's parts are shaded (each list indexed by part). */
+export type MeshShade = {
+  /** How far each facet's normal is lifted toward the key light before it is
+      shaded, so a part that faces away still reads in mid-tones (0: none). */
+  lift?: ArrayLike<number>;
+  /** 1: the part is drawn in even glyphs, each shade one glyph, with no
+      dither (for a flat, clean surface such as paper). */
+  even?: ArrayLike<number>;
+  /** How much brighter (above 1) or darker each part is drawn. */
+  gain?: ArrayLike<number>;
+  /** How much each facet's brightness differs at random from its
+      neighbours' (the whole spread), so facets read apart. */
+  jitter?: number;
+  /** A cell is left empty where a neighbour of another part is this much
+      nearer (in the solid's units), a one-cell dark outline that keeps the
+      parts apart (0: none). */
+  gap?: number;
+};
+
+/** A colour of a part's own, from `surface`; with a fourth number, the
+    brightness it is drawn at, too. */
+export type OwnColour = Rgb | [number, number, number, number];
+
+/** The camera's distance, for anyone placing a solid on screen. */
+export const CAMERA = CAM;
+
+/* A fixed number in [0, 1) for a facet. */
+const facetNoise = (t: number) => {
+  let h = Math.imul(t + 1, 2654435761) ^ 0x5bd1e995;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
+};
+
+/** `solidGlyphs` for a mesh: the same camera, lights, paint, edge rule and
+    glyph ramp, but the shape is a low-poly mesh, each triangle a flat facet
+    of its own shade, so its facets show as they would in a 3D package.
+    Each cell is sampled at four points (2 × 2): it takes the part most of
+    them land on and that part's nearest triangle, lit by the triangle's
+    own normal (two-sided, so open plates such as wings and feathers work),
+    and a cell only partly covered draws fainter, so thin tips and edges
+    stay smooth. `surface` is asked, in the solid's own space, for a cell's
+    own colour, with the triangle's part. The grid is sized to the mesh. */
+export function meshGlyphs(
+  mesh: Mesh,
+  R: number[],
+  scale: number,
+  cx: number,
+  cy: number,
+  look: SolidLook,
+  paint?: (x: number, y: number, z: number) => number,
+  surface?: (x: number, y: number, z: number, part: number) => OwnColour | null,
+  shade: MeshShade = {},
+): Glyph[] {
+  const { cw, ch } = look;
+  const { points, triangles, parts } = mesh;
+  /* The points as seen, and where they fall (px from the centre). */
+  const count = points.length / 3;
+  const view = new Float32Array(points.length);
+  const px0 = new Float32Array(count);
+  const py0 = new Float32Array(count);
+  let reachX = 0;
+  let reachY = 0;
+  for (let k = 0; k < count; k++) {
+    const x = points[k * 3];
+    const y = points[k * 3 + 1];
+    const z = points[k * 3 + 2];
+    const vx = R[0] * x + R[1] * y + R[2] * z;
+    const vy = R[3] * x + R[4] * y + R[5] * z;
+    const vz = R[6] * x + R[7] * y + R[8] * z;
+    view[k * 3] = vx;
+    view[k * 3 + 1] = vy;
+    view[k * 3 + 2] = vz;
+    const f = (CAM / (CAM - vz)) * scale;
+    px0[k] = vx * f;
+    py0[k] = -vy * f;
+    reachX = Math.max(reachX, Math.abs(px0[k]));
+    reachY = Math.max(reachY, Math.abs(py0[k]));
+  }
+  const half = { x: Math.ceil(reachX / cw) + 2, y: Math.ceil(reachY / ch) + 2 };
+  const w = half.x * 2;
+  const rows = half.y * 2;
+  const n = w * rows;
+  /* The sample grid, two by two in each cell: sample (sx, sy) sits at
+     cell ((sx − 0.5) / 2, (sy − 0.5) / 2). */
+  const sw = w * 2;
+  const sh = rows * 2;
+  const sdepth = new Float32Array(sw * sh).fill(-Infinity);
+  const swhich = new Int32Array(sw * sh).fill(-1);
+  const sx = new Float32Array(count);
+  const sy = new Float32Array(count);
+  for (let k = 0; k < count; k++) {
+    sx[k] = 2 * (px0[k] / cw + half.x - 0.5) + 0.5;
+    sy[k] = 2 * (py0[k] / ch + half.y - 0.5) + 0.5;
+  }
+  const tris = triangles.length / 3;
+  for (let t = 0; t < tris; t++) {
+    const a = triangles[t * 3];
+    const b = triangles[t * 3 + 1];
+    const c = triangles[t * 3 + 2];
+    const ax = sx[a], ay = sy[a], bx = sx[b], by = sy[b], qx = sx[c], qy = sy[c];
+    const area = (bx - ax) * (qy - ay) - (by - ay) * (qx - ax);
+    if (Math.abs(area) < 1e-9) continue;
+    const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, qx)));
+    const x1 = Math.min(sw - 1, Math.floor(Math.max(ax, bx, qx)));
+    const y0 = Math.max(0, Math.ceil(Math.min(ay, by, qy)));
+    const y1 = Math.min(sh - 1, Math.floor(Math.max(ay, by, qy)));
+    const za = view[a * 3 + 2], zb = view[b * 3 + 2], zc = view[c * 3 + 2];
+    const inv = 1 / area;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const u = ((bx - x) * (qy - y) - (by - y) * (qx - x)) * inv;
+        const v = ((qx - x) * (ay - y) - (qy - y) * (ax - x)) * inv;
+        const s = 1 - u - v;
+        if (u < -1e-6 || v < -1e-6 || s < -1e-6) continue;
+        const z = u * za + v * zb + s * zc;
+        const i = y * sw + x;
+        if (z > sdepth[i]) {
+          sdepth[i] = z;
+          swhich[i] = t;
+        }
+      }
+    }
+  }
+  const bright = new Float32Array(n);
+  const spec = new Float32Array(n);
+  const depth = new Float32Array(n);
+  const hit = new Uint8Array(n);
+  const cover = new Float32Array(n);
+  const part = new Int16Array(n).fill(-1);
+  const even = shade.even ? new Uint8Array(n) : null;
+  const painted = paint && look.paint ? new Float32Array(n) : null;
+  const own: (OwnColour | null)[] | null = surface ? new Array(n).fill(null) : null;
+  const jitter = shade.jitter ?? 0;
+  const samples = [0, 1, 0, 0];
+  const sampleZ = [0, 0, 0, 0];
+  const sampleP = [0, 0, 0, 0];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      /* The cell's four samples: the part most land on, its nearest. */
+      let hits = 0;
+      for (let k = 0; k < 4; k++) {
+        const j = (2 * y + (k >> 1)) * sw + 2 * x + (k & 1);
+        const t = swhich[j];
+        if (t < 0) continue;
+        samples[hits] = t;
+        sampleZ[hits] = sdepth[j];
+        sampleP[hits] = parts ? parts[t] : 0;
+        hits++;
+      }
+      if (!hits) continue;
+      let best = -1;
+      let bestVotes = 0;
+      for (let k = 0; k < hits; k++) {
+        let votes = 0;
+        for (let m = 0; m < hits; m++) if (sampleP[m] === sampleP[k]) votes++;
+        if (votes > bestVotes || (votes === bestVotes && sampleZ[k] > sampleZ[best])) {
+          best = k;
+          bestVotes = votes;
+        }
+      }
+      const t = samples[best];
+      const p = sampleP[best];
+      const a = triangles[t * 3] * 3;
+      const b = triangles[t * 3 + 1] * 3;
+      const c = triangles[t * 3 + 2] * 3;
+      const e1x = view[b] - view[a], e1y = view[b + 1] - view[a + 1], e1z = view[b + 2] - view[a + 2];
+      const e2x = view[c] - view[a], e2y = view[c + 1] - view[a + 1], e2z = view[c + 2] - view[a + 2];
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      const X = ((x - half.x) * cw + cw / 2) / scale;
+      const Y = -((y - half.y) * ch + ch / 2) / scale;
+      /* The ray from (0, 0, CAM) along (X, Y, -CAM) to the facet's plane;
+         where it grazes the plane, the sample's own depth. */
+      const along = nx * X + ny * Y - nz * CAM;
+      const reachT = nx * view[a] + ny * view[a + 1] + nz * (view[a + 2] - CAM);
+      let k = Math.abs(along) > 1e-9 ? reachT / along : 1 - sampleZ[best] / CAM;
+      if (Math.abs(CAM - CAM * k - sampleZ[best]) > 0.1) k = 1 - sampleZ[best] / CAM;
+      const px = X * k;
+      const py = Y * k;
+      const pz = CAM - CAM * k;
+      /* Two-sided: the side facing us. */
+      if (nx * -px + ny * -py + nz * (CAM - pz) < 0) {
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+      }
+      hit[i] = 1;
+      depth[i] = sampleZ[best];
+      part[i] = p;
+      cover[i] = hits / 4;
+      const diffuse = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const sp = Math.pow(Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]), 16);
+      let wnx = R[0] * nx + R[3] * ny + R[6] * nz;
+      let wny = R[1] * nx + R[4] * ny + R[7] * nz;
+      let wnz = R[2] * nx + R[5] * ny + R[8] * nz;
+      const lift = shade.lift?.[p] ?? 0;
+      if (lift) {
+        wnx += lift * KEY[0];
+        wny += lift * KEY[1];
+        wnz += lift * KEY[2];
+        const wl = Math.sqrt(wnx * wnx + wny * wny + wnz * wnz) || 1;
+        wnx /= wl;
+        wny /= wl;
+        wnz /= wl;
+      }
+      const tone = 0.5 + 0.5 * (wnx * KEY[0] + wny * KEY[1] + wnz * KEY[2]);
+      const nudge = shade.even?.[p] ? 0 : jitter * (facetNoise(t) - 0.5);
+      const gain = shade.gain?.[p] ?? 1;
+      bright[i] = Math.max(0, Math.min(1, (0.1 + 0.62 * tone + 0.18 * diffuse + 0.3 * sp + nudge) * gain));
+      spec[i] = sp;
+      if (even && shade.even?.[p]) even[i] = 1;
+      if (own && surface) {
+        const mine = surface(
+          R[0] * px + R[3] * py + R[6] * pz,
+          R[1] * px + R[4] * py + R[7] * pz,
+          R[2] * px + R[5] * py + R[8] * pz,
+          p,
+        );
+        own[i] = mine;
+        if (mine && mine.length === 4) bright[i] = mine[3];
+      }
+      if (painted && paint && !own?.[i]) {
+        const v = paint(px, py, pz);
+        painted[i] = v;
+        bright[i] = Math.min(1, bright[i] * paintLight(v));
+      }
+    }
+  }
+  /* The outline between parts: a cell next to a much nearer part drops. */
+  const gap = shade.gap ?? 0;
+  if (gap > 0) {
+    const drop: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (!hit[i]) continue;
+      const x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n || !hit[j] || part[j] === part[i]) continue;
+        if (depth[j] - depth[i] > gap) {
+          drop.push(i);
+          break;
+        }
+      }
+    }
+    for (const i of drop) hit[i] = 0;
+  }
+  return emitGlyphs({ w, rows, half, cx, cy, look, hit, bright, spec, depth, painted, own, cover, even });
+}
+
+/** The glyph whose ink is nearest brightness `b`, with no dither. */
+function evenGlyph(ramp: string[], coverage: number[], b: number) {
+  let best = 0;
+  for (let k = 1; k < ramp.length; k++) if (Math.abs(coverage[k] - b) < Math.abs(coverage[best] - b)) best = k;
+  return ramp[best];
+}
+
+/** The second half of `solidGlyphs` (and `meshGlyphs`): from each cell's
+    hit, brightness, shine, depth, paint and own colour, the glyphs. The
+    silhouette and the solid's own edges read brighter. */
+function emitGlyphs({
+  w,
+  rows,
+  half,
+  cx,
+  cy,
+  look,
+  hit,
+  bright,
+  spec,
+  depth,
+  painted,
+  own,
+  cover,
+  even,
+}: {
+  w: number;
+  rows: number;
+  half: { x: number; y: number };
+  cx: number;
+  cy: number;
+  look: SolidLook;
+  hit: Uint8Array;
+  bright: Float32Array;
+  spec: Float32Array;
+  depth: Float32Array;
+  painted: Float32Array | null;
+  own: (OwnColour | null)[] | null;
+  /** How much of each cell the solid covers (0 to 1), if not all. */
+  cover?: Float32Array;
+  /** Cells drawn in even glyphs, with no dither. */
+  even?: Uint8Array | null;
+}): Glyph[] {
+  const n = w * rows;
   for (let i = 0; i < n; i++) {
     if (!hit[i]) continue;
     for (const j of [i - 1, i + 1, i - w, i + w]) {
@@ -383,24 +699,27 @@ export function solidGlyphs(
     }
   }
   const glyphs: Glyph[] = [];
-  for (let gy = 0; gy < half.y * 2; gy++) {
+  for (let gy = 0; gy < rows; gy++) {
     for (let gx = 0; gx < w; gx++) {
       const i = gy * w + gx;
-      const b = bright[i];
+      /* A cell only partly covered draws fainter. */
+      const b = cover && cover[i] < 1 ? bright[i] * (0.3 + 0.7 * cover[i]) : bright[i];
       if (!hit[i] || b <= 0.003) continue;
-      const c = pickGlyph(look.ramp, look.coverage, b, gx, gy);
+      const c = even?.[i] ? evenGlyph(look.ramp, look.coverage, b) : pickGlyph(look.ramp, look.coverage, b, gx, gy);
       if (c === " ") continue;
+      const mine = own?.[i];
       let color =
-        painted && look.paint
+        (mine ? ([mine[0], mine[1], mine[2]] as Rgb) : null) ??
+        (painted && look.paint
           ? through(look.paint, painted[i])
           : look.palette
             ? through(look.palette, 0.5 + 0.25 * ((gx - half.x) / half.x + (gy - half.y) / half.y))
-            : look.green;
+            : look.green);
       if (spec[i] > 0.3) color = mix(color, look.highlight ?? HIGHLIGHT, Math.min(1, (spec[i] - 0.3) * 1.3) * 0.7);
       const lum = Math.min(1.25, 0.55 + 0.45 * b);
       glyphs.push({
-        x: cx + (gx - half.x) * cw,
-        y: cy + (gy - half.y) * ch,
+        x: cx + (gx - half.x) * look.cw,
+        y: cy + (gy - half.y) * look.ch,
         gx: gx - half.x,
         gy: gy - half.y,
         c,
