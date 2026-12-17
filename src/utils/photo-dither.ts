@@ -19,6 +19,12 @@
  *
  * `ditherPhoto(image, canvas, tile)` draws once the image has loaded and
  * again when the canvas changes size. Returns `show(on)` and `stop()`.
+ *
+ * `dotGround(canvas)` draws a tile itself as a dot screen on the same grid,
+ * in two dim greys at random, so a tile can be made of dots with none of it
+ * plain colour (lay it under the person, and pass the colour between its
+ * dots as `tile`), with green embers rising through it, lighting its dots
+ * as they pass. Returns `stop()`.
  */
 import { patches } from "@/utils/dissolve.ts";
 
@@ -26,6 +32,8 @@ import { patches } from "@/utils/dissolve.ts";
 const DOT = { cell: 1.5, fill: 0.7 };
 /** The dots' shades, darkest first, for tones 0, ½ and 1. */
 const SHADES = ["#3a3a3a", "#8f8f8f", "#ededed"];
+/** The ground's dots: two dim greys, the second at this share of them. */
+const GROUND = { shades: ["#262626", "#333333"], second: 0.3 };
 /** How the photo's grey maps to tone (stretched between `low` and `high`),
     and how much it is sharpened. */
 const TONE = { low: 0.08, high: 0.8, sharpen: 0.9 };
@@ -43,6 +51,171 @@ const BEAT = 24;
 type Dot = { x: number; y: number; row: number; shade: number; at: number };
 type Slice = { r0: number; r1: number; shift: number; until: number };
 const between = ([low, high]: number[]) => low + Math.random() * (high - low);
+
+/** The grid on a canvas of this many device px: a cell and its dot (px),
+    the dot's inset in its cell, the cells across and down, and where the
+    first one starts, so the grid sits in the middle. */
+const gridOf = (width: number, height: number, dpr: number) => {
+  /* Whole device pixels a cell, at least two, so the dots stay crisp. */
+  const cell = Math.max(2, Math.round(DOT.cell * dpr));
+  const dot = Math.max(1, Math.round(cell * DOT.fill));
+  const columns = Math.floor(width / cell);
+  const rows = Math.floor(height / cell);
+  return {
+    cell,
+    dot,
+    inset: Math.floor((cell - dot) / 2),
+    columns,
+    rows,
+    left: Math.floor((width - columns * cell) / 2),
+    top: Math.floor((height - rows * cell) / 2),
+  };
+};
+
+/** The embers in the ground: how many at once in a tile, how fast they
+    rise (CSS px a second, most of them slow, as the site's other embers,
+    ascii-particles.ts), the share of the height up from the bottom where
+    each burns out (most low down, so they gather at the bottom), the dots
+    of glow trailing under each, and their greens, coolest first. */
+const EMBERS = {
+  count: 45,
+  speed: [26, 112],
+  vanish: [0.06, 0.7],
+  trail: 2,
+  greens: ["#1d5a1b", "#2b7d28", "#45a02f", "#66b524", "#7bd52d", "#a9e46f"],
+};
+
+type Spark = { column: number; y: number; from: number; to: number; speed: number; sway: number };
+
+/** Draws `canvas` as a tile of dim dots, on the grid of ditherPhoto's,
+    again when it changes size; fires "grounded" on it once drawn. Embers
+    rise through it: not drawn over the dots but lighting them, each a
+    single dot turned green, hot as it starts and cooling as it
+    climbs, a trail of fainter ones under it, until it burns out. They move
+    while the tile is on screen, with motion; else they hold still. */
+export function dotGround(canvas: HTMLCanvasElement) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  /* The dots, drawn once a size; the embers go over them each frame. */
+  let base: HTMLCanvasElement | null = null;
+  let grid: ReturnType<typeof gridOf> | null = null;
+  /* CSS px a cell. */
+  let cellCss = 1;
+  let sparks: Spark[] = [];
+  let frame = 0;
+  let last = 0;
+  let visible = false;
+
+  const between = ([low, high]: number[], bias = 1) => low + Math.random() ** bias * (high - low);
+  const spark = (anywhere: boolean): Spark => {
+    const rows = grid?.rows ?? 0;
+    const from = rows - 1;
+    const to = rows * (1 - between(EMBERS.vanish, 1.6));
+    return {
+      column: Math.random() * ((grid?.columns ?? 1) - 1),
+      y: anywhere ? to + Math.random() * (from - to) : from + Math.random() * 3,
+      from,
+      to,
+      speed: between(EMBERS.speed, 1.7) / cellCss,
+      sway: Math.random() * Math.PI * 2,
+    };
+  };
+
+  const draw = () => {
+    const pen = canvas.getContext("2d");
+    if (!pen || !base || !grid) return;
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(base, 0, 0);
+    /* Each lit cell's heat, the hottest kept where two meet. */
+    const heat = new Map<number, number>();
+    const light = (column: number, row: number, value: number) => {
+      if (!grid || column < 0 || row < 0 || column >= grid.columns || row >= grid.rows || value <= 0.06) return;
+      const key = row * grid.columns + column;
+      heat.set(key, Math.max(heat.get(key) ?? 0, value));
+    };
+    for (const one of sparks) {
+      const left = (one.y - one.to) / (one.from - one.to);
+      const hot = Math.max(0, Math.min(1, left)) ** 0.8;
+      const column = Math.round(one.column + Math.sin(one.sway + one.y * 0.18) * 0.8);
+      const row = Math.round(one.y);
+      light(column, row, hot);
+      for (let k = 1; k <= EMBERS.trail; k++) light(column, row + k, hot * 0.6 * (1 - k / (EMBERS.trail + 1)));
+    }
+    const greens = EMBERS.greens;
+    const byGreen = greens.map(() => [] as number[]);
+    heat.forEach((value, key) => byGreen[Math.min(greens.length - 1, Math.floor(value * greens.length))].push(key));
+    byGreen.forEach((keys, k) => {
+      if (!grid || keys.length === 0) return;
+      pen.fillStyle = greens[k];
+      for (const key of keys) {
+        const column = key % grid.columns;
+        const row = (key - column) / grid.columns;
+        pen.fillRect(grid.left + column * grid.cell + grid.inset, grid.top + row * grid.cell + grid.inset, grid.dot, grid.dot);
+      }
+    });
+  };
+
+  const tick = (now: number) => {
+    frame = 0;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    last = now;
+    sparks = sparks.map((one) => {
+      one.y -= one.speed * dt;
+      return one.y <= one.to ? spark(false) : one;
+    });
+    draw();
+    if (visible && !reduce.matches) frame = requestAnimationFrame(tick);
+  };
+  const run = () => {
+    if (frame || !visible || reduce.matches) return;
+    last = 0;
+    frame = requestAnimationFrame(tick);
+  };
+
+  const paint = () => {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    grid = gridOf(canvas.width, canvas.height, dpr);
+    cellCss = grid.cell / dpr;
+    base = document.createElement("canvas");
+    base.width = canvas.width;
+    base.height = canvas.height;
+    const pen = base.getContext("2d");
+    if (!pen) return;
+    const { rows, columns, left, top, cell, inset, dot } = grid;
+    GROUND.shades.forEach((shade, k) => {
+      pen.fillStyle = shade;
+      for (let row = 0; row < rows; row++)
+        for (let column = 0; column < columns; column++) {
+          const second = (((column * 73856093) ^ (row * 19349663)) >>> 0) % 1000 < GROUND.second * 1000;
+          if (second === (k === 1)) pen.fillRect(left + column * cell + inset, top + row * cell + inset, dot, dot);
+        }
+    });
+    sparks = Array.from({ length: EMBERS.count }, () => spark(true));
+    draw();
+    canvas.dispatchEvent(new Event("grounded"));
+  };
+  paint();
+  const resized = new ResizeObserver(paint);
+  resized.observe(canvas);
+  const watching = new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
+    run();
+  });
+  watching.observe(canvas);
+  return {
+    stop: () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      visible = false;
+      resized.disconnect();
+      watching.disconnect();
+    },
+  };
+}
 
 export function ditherPhoto(image: HTMLImageElement, canvas: HTMLCanvasElement, tile: string) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -75,12 +248,9 @@ export function ditherPhoto(image: HTMLImageElement, canvas: HTMLCanvasElement, 
     const dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    /* Whole device pixels a cell, at least two, so the dots stay crisp. */
-    cellPx = Math.max(2, Math.round(DOT.cell * dpr));
-    dotPx = Math.max(1, Math.round(cellPx * DOT.fill));
-    inset = Math.floor((cellPx - dotPx) / 2);
-    const columns = Math.floor(canvas.width / cellPx);
-    const rows = Math.floor(canvas.height / cellPx);
+    const grid = gridOf(canvas.width, canvas.height, dpr);
+    ({ cell: cellPx, dot: dotPx, inset } = grid);
+    const { columns, rows, left, top } = grid;
     rowsDown = rows;
 
     /* The photo, as the tile shows it (cover), at full size and at one
@@ -147,8 +317,6 @@ export function ditherPhoto(image: HTMLImageElement, canvas: HTMLCanvasElement, 
       if (tone[i] >= 0) tone[i] += error;
     };
     const noise = patches(6, 6);
-    const left = Math.floor((canvas.width - columns * cellPx) / 2);
-    const top = Math.floor((canvas.height - rows * cellPx) / 2);
     dots = [];
     for (let row = 0; row < rows; row++)
       for (let column = 0; column < columns; column++) {

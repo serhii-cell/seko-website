@@ -13,7 +13,11 @@
   ].join(", ");
   const TEXT = ".heading, .text, .eyebrow_text, .text-style-label, [data-lines]";
   /* Time between one item and the next within a step of the first screen. */
-  const STAGGER = 0.06;
+  const STAGGER = 0.05;
+  /* Where text and blocks start to come in as they scroll up: their top
+     this far down the screen, early enough that they are in by the time
+     they are read. */
+  const ENTER = "clamp(top 88%)";
   /* First-screen items with no step of their own come after the rest. */
   const LAST_STEP = 7;
   /* The first screen's rules draw in first; the page's content starts
@@ -141,8 +145,8 @@
             block,
             { y: osmo ? "2.5rem" : "1.125rem" },
             osmo
-              ? { y: 0, duration: 1.4, ease: "osmo-rise" }
-              : { y: 0, duration: 1, ease: "power3.out" },
+              ? { y: 0, duration: 1, ease: "osmo-rise", force3D: true }
+              : { y: 0, duration: 0.8, ease: "power3.out", force3D: true },
             0,
           )
           .fromTo(
@@ -150,7 +154,7 @@
             { autoAlpha: 0 },
             {
               autoAlpha: Number(opacity.get(block)),
-              duration: osmo ? 1.4 : 1.6,
+              duration: osmo ? 1 : 0.7,
               ease: osmo ? "osmo-rise" : "power1.out",
             },
             0,
@@ -183,9 +187,10 @@
       );
 
       /* Inside a `data-reveal-together` block (a short list, say) the text
-         and the faders come in as one, in reading order, as soon as the
-         block's top is 20% of the way up the screen, so no row is left
-         waiting for its own turn. */
+         and the faders come in as one, row by row, as soon as the block's
+         top is on its way up the screen, so no row is left waiting for its
+         own turn. Everything on one row (an icon and its words) comes in
+         at once, rising the same way. */
       const together = new Map<Element, HTMLElement[]>();
       const groupOf = (element: Element) =>
         first.includes(element as HTMLElement)
@@ -199,16 +204,31 @@
             element as HTMLElement,
           ]);
       });
+      const rowsOf = (members: HTMLElement[]) => {
+        let row = -1;
+        let rowTop = -Infinity;
+        return members.sort(byReadingOrder).map((member) => {
+          const box = member.getBoundingClientRect();
+          /* Same row: its middle within the row's first item's height. */
+          if (box.top + box.height / 2 > rowTop + Math.max(12, box.height)) {
+            row++;
+            rowTop = box.top;
+          }
+          return { member, row };
+        });
+      };
       together.forEach((members, group) => {
         ScrollTrigger.create({
           trigger: group,
-          start: "clamp(top 80%)",
+          start: ENTER,
           once: true,
           onEnter: () =>
-            members.sort(byReadingOrder).forEach((member, index) => {
+            rowsOf(members).forEach(({ member, row }) => {
+              const delay = row * STAGGER;
               const reveal = lines.get(member);
-              if (reveal) reveal.play(index * STAGGER);
-              else fadeIn([member], 0, index * STAGGER);
+              if (reveal) reveal.play(delay);
+              else if (main.contains(member)) riseIn(member, delay);
+              else fadeIn([member], 0, delay);
             }),
         });
       });
@@ -220,7 +240,7 @@
         if (first.includes(element as HTMLElement) || groupOf(element)) return;
         ScrollTrigger.create({
           trigger: element,
-          start: "clamp(top 80%)",
+          start: ENTER,
           once: true,
           onEnter: () => reveal.play(),
         });
