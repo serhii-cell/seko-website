@@ -854,18 +854,40 @@ const FLICKER = { every: 0.12, share: 0.05 };
 /** Cells round a frame's edges that drop out and come back. `layout` on
     each new size, `flicker` with the scene's clock, `draw` last, to clear
     the dead cells so the panel shows through. */
+/** The colour showing behind an element: the first ancestor with a fill
+    that is actually drawn (one set to `display: contents`, like the AI
+    folder's panels on a phone, draws none). For a scene that paints its
+    dead cells rather than clearing them. */
+export function colourBehind(element: Element, fallback = "#0d0d0d") {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === "contents") continue;
+    const colour = style.backgroundColor;
+    if (colour && colour !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(colour)) return colour;
+  }
+  return fallback;
+}
+
 export function deadEdges(seed: number) {
   let columns = 0;
   let rows = 0;
+  /* A cell's size: the dissolve's 6 × 9, times the scale it is laid out
+     at (a scene drawn straight at its box's size passes the scale the
+     Design tab's 558 × 464 drawing gets in that box, so every tab's cells
+     match). */
+  let cw: number = CELL.w;
+  let ch: number = CELL.h;
   let chance = new Float32Array(0);
   let dead = new Uint8Array(0);
   let cells: number[] = [];
   let flickered = 0;
   let random = mulberry(seed);
   return {
-    layout(width: number, height: number) {
-      columns = Math.ceil(width / CELL.w);
-      rows = Math.ceil(height / CELL.h);
+    layout(width: number, height: number, scale = 1) {
+      cw = CELL.w * scale;
+      ch = CELL.h * scale;
+      columns = Math.ceil(width / cw);
+      rows = Math.ceil(height / ch);
       chance = new Float32Array(columns * rows);
       dead = new Uint8Array(columns * rows);
       cells = [];
@@ -898,7 +920,7 @@ export function deadEdges(seed: number) {
     draw(context: CanvasRenderingContext2D) {
       for (const k of cells) {
         if (!dead[k]) continue;
-        context.clearRect((k % columns) * CELL.w, Math.floor(k / columns) * CELL.h, CELL.w, CELL.h);
+        context.clearRect((k % columns) * cw, Math.floor(k / columns) * ch, cw, ch);
       }
     },
     /** For a scene drawn under the canvas rather than on it: paints the
@@ -907,7 +929,7 @@ export function deadEdges(seed: number) {
       context.fillStyle = colour;
       for (const k of cells) {
         if (!dead[k]) continue;
-        context.fillRect((k % columns) * CELL.w, Math.floor(k / columns) * CELL.h, CELL.w, CELL.h);
+        context.fillRect((k % columns) * cw, Math.floor(k / columns) * ch, cw, ch);
       }
     },
   };

@@ -27,6 +27,7 @@
 import { gsap } from "@/utils/gsap.ts";
 import {
   deadEdges,
+  colourBehind,
   drawGlow,
   multiply,
   paintAt,
@@ -175,7 +176,6 @@ type Sweep = { pieces: Piece[]; x0: number; x1: number; line: number };
 
 export function deployScene(root: HTMLElement) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const panel = getComputedStyle(root.closest(".workflow-main_panels") ?? root).backgroundColor || "#1c1c1c";
   const ground = getComputedStyle(root).backgroundColor || "#222";
   const mono = getComputedStyle(root).getPropertyValue("--mono-family").trim() || "monospace";
   const font = `700 ${CELL.h + 3}px ${mono}`;
@@ -347,7 +347,10 @@ export function deployScene(root: HTMLElement) {
   const paintEdges = () => {
     if (!context) return;
     context.clearRect(0, 0, W, H);
-    dead.cover(context, panel);
+    /* In what actually shows behind the box: the folder's panel, or on a
+       phone (no panel drawn) the section itself, as the other tabs' cleared
+       cells show. */
+    dead.cover(context, colourBehind(root));
   };
   const resize = new ResizeObserver(fit);
   resize.observe(root);

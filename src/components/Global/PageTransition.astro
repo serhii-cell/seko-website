@@ -930,6 +930,10 @@ const drums = ["01", "01234567890", "01234567890"];
       line-height: 1.3;
       letter-spacing: 0.06em;
       opacity: 0;
+      /* On a phone the labels sit on their own line above the bar. */
+      @media (width < 48rem) {
+        bottom: calc(var(--_row) + 2.75rem + env(safe-area-inset-bottom, 0px));
+      }
     }
 
     .page-transition_status {
@@ -952,10 +956,10 @@ const drums = ["01", "01234567890", "01234567890"];
       height: 2rem;
       translate: -50% 50%;
       overflow: visible;
-      /* On a phone the bar takes its own line, full width, above the labels. */
+      /* On a phone the bar takes its own line, full width, under the
+         labels. */
       @media (width < 48rem) {
         width: calc(100vw - 2 * var(--_x));
-        bottom: calc(var(--_row) + 2.75rem + env(safe-area-inset-bottom, 0px));
       }
     }
 

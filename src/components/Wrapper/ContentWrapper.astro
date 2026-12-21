@@ -208,6 +208,10 @@ const column2 = await slotContent(Astro.slots, "column2");
       /* variant overrides */
       &.centered {
         --_alignment: center;
+        /* Phones: left-aligned, as everything is on a phone. */
+        @media (width < 48rem) {
+          --_alignment: start;
+        }
       }
       &.auto-width {
         flex-direction: row;

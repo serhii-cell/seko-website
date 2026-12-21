@@ -425,7 +425,9 @@ export function beltScene(canvas: HTMLCanvasElement) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     look ??= { green, cw, ch, font, ...measureRamp(font, cw, ch), ...sceneColours(canvas) };
-    edges.layout(width, height);
+    /* Edge cells at the size the Design tab's drawing (558 × 464, fitted
+       to its box) gives them, so every tab's match. */
+    edges.layout(width, height, Math.min(width / 558, height / 464));
     layOut();
     return true;
   };

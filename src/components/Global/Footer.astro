@@ -305,6 +305,10 @@ const columns: {
       flex-wrap: wrap;
       gap: var(--space-7) var(--section-space-small);
       margin: 0;
+      /* Phones: no team; the wordmark leads straight into the booking. */
+      @media (width < 48rem) {
+        display: none;
+      }
     }
 
     .footer_credit {
