@@ -110,6 +110,16 @@ const number = (index: number) =>
       max-width: 53.75rem;
       margin-inline: auto;
       text-align: center;
+      /* Tablets and phones: left-aligned, as the rest of the case. */
+      @media (width < 64rem) {
+        align-items: flex-start;
+        margin-inline: 0;
+        text-align: left;
+      }
+      /* Tablets: 24px from the heading to its text, as in the outcome. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
 
       & :is(.heading, .text) {
         margin-block: 0;
@@ -121,6 +131,9 @@ const number = (index: number) =>
       flex-direction: column;
       align-items: center;
       gap: var(--space-4);
+      @media (width < 64rem) {
+        align-items: flex-start;
+      }
 
       /* Its letters are split for the wave and set a touch wider than the
          plain text, so on a borderline width the last word can drop to a
@@ -166,6 +179,12 @@ const number = (index: number) =>
           max-width: 53.75rem;
           margin-inline: auto;
           text-align: center;
+          /* Tablets and phones: left-aligned, as the rest of the case. */
+          @media (width < 64rem) {
+            align-items: flex-start;
+            margin-inline: 0;
+            text-align: left;
+          }
         }
       }
 
@@ -239,6 +258,13 @@ const number = (index: number) =>
 
       @media (width < 64rem) {
         gap: var(--space-5);
+      }
+      /* Tablets: 24px from the title to its text (the number keeps its
+         space above the title). */
+      @media (48rem <= width < 64rem) {
+        & > .case-story_body {
+          margin-top: calc(1.5rem - var(--space-5));
+        }
       }
     }
 

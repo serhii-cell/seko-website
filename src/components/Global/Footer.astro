@@ -88,7 +88,7 @@ const columns: {
           </div>
           <div class="footer_schedule">
             <div class="footer_schedule_head">
-              <Heading tag="h2" variant="h4" class="footer_title">
+              <Heading tag="h2" variant="h3" class="footer_title">
                 Schedule a call with us!
               </Heading>
               <p class="footer_clock">
@@ -389,6 +389,10 @@ const columns: {
       flex-direction: column;
       gap: var(--space-7);
       min-width: 0;
+      /* Tablets: 24px from the title to the calendar. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
     }
 
     .footer_schedule_head {

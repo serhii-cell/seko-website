@@ -294,6 +294,11 @@ if (import.meta.env.DEV && render && content && !id) {
         @media (width < 64rem) {
           --sheet-top: var(--space-11);
         }
+        /* Tablets: the scroll ends with the sheet, no page showing under
+           it. */
+        @media (48rem <= width < 64rem) {
+          padding-bottom: 0;
+        }
         &:focus-visible {
           outline: 0;
         }

@@ -119,11 +119,19 @@ const works = WORKS.filter((work) => work.slug !== current);
       align-items: stretch;
       gap: var(--section-space-small);
       padding: var(--section-space-medium) var(--case-inset);
+      /* Tablets: 32px from the heading to the cards. */
+      @media (48rem <= width < 64rem) {
+        gap: 2rem;
+      }
     }
 
     .case-more_heading {
       margin: 0;
       text-align: center;
+      /* Tablets and phones: left-aligned, as the rest of the case. */
+      @media (width < 64rem) {
+        text-align: left;
+      }
     }
 
     .case-more_grid {
@@ -134,6 +142,10 @@ const works = WORKS.filter((work) => work.slug !== current);
       @media (width < 48rem) {
         grid-template-columns: minmax(0, 1fr);
         row-gap: var(--space-8);
+      }
+      /* Tablets: the cards 16px apart. */
+      @media (48rem <= width < 64rem) {
+        gap: 1rem;
       }
     }
   }

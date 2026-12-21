@@ -64,6 +64,10 @@ const {
       display: flex;
       flex-direction: column;
       gap: var(--space-7);
+      /* Tablets: 24px from the heading to its text. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
     }
 
     .case-outcome_feedback {

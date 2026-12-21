@@ -337,8 +337,15 @@
 @media (width >= 48rem) and (width < 64rem) {
   :root {
     --frame-inset: 2rem;
-    /* The largest section spacing (240px on desktop), fixed on tablets. */
-    --section-space-xlarge: 7.5rem;
+    /* Tablets: no section spacing over 80px. The largest (240px on
+       desktop) and the large one are 80px; the medium one keeps its
+       scale, up to 80px. */
+    --section-space-xlarge: 5rem;
+    --section-space-large: 5rem;
+    --section-space-medium: min(
+      5rem,
+      clamp(var(--section-space-medium-min) / 16 * 1rem, ((var(--section-space-medium-min) - ((var(--section-space-medium-max) - var(--section-space-medium-min)) / (var(--section-viewport-max) - var(--section-viewport-min)) * var(--section-viewport-min))) / 16 * 1rem + ((var(--section-space-medium-max) - var(--section-space-medium-min)) / (var(--section-viewport-max) - var(--section-viewport-min))) * 100vw), var(--section-space-medium-max) / 16 * 1rem)
+    );
     --h1: 2.5625rem;
     --h2: 1.8125rem;
     --h3: 1.5rem;
