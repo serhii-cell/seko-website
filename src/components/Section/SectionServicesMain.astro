@@ -472,6 +472,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       const section = deck.closest<HTMLElement>(".services-main_wrap");
       if (!section || document.documentElement.classList.contains("stacki-designer")) return;
       mm.add("(width >= 48rem) and (prefers-reduced-motion: no-preference)", () => {
+        const tablet = window.matchMedia("(width < 64rem)");
         const total = cards.length;
         const order = [...cards].sort((a, b) => posOf(a) - posOf(b));
         const covers = order.map((card) => card.querySelector(".services-main_cover"));
@@ -592,6 +593,20 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
             deck.style.setProperty("--_fit", String(scale));
             deck.style.setProperty("--_fit-cut", `${height * (1 - scale)}px`);
           }
+          /* Tablets: the section keeps the site's 120px above its title and
+             is held from where it already sits, its top under the nav, so
+             it never moves as the hold begins; the bottom takes whatever
+             the screen leaves (at least the same 120px). */
+          if (tablet.matches) {
+            const container = title.closest<HTMLElement>(".services-main_container");
+            if (container) {
+              const style = getComputedStyle(container);
+              const content = container.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+              const left = innerHeight - navHeight() - parseFloat(style.paddingTop) - content;
+              section.style.setProperty("--_hold-gap", `${Math.max(parseFloat(style.paddingTop), left)}px`);
+            }
+            return;
+          }
           const { gap } = holdAt(title, deck);
           section.style.setProperty("--_hold-gap", `${gap}px`);
           /* And its top edge sits right under the nav, so on a tall screen
@@ -610,8 +625,8 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
         ScrollTrigger.addEventListener("refreshInit", fit);
 
         const trigger = ScrollTrigger.create({
-          trigger: title,
-          start: () => `top ${holdAt(title, deck).top}`,
+          trigger: tablet.matches ? section : title,
+          start: () => (tablet.matches ? `top ${navHeight()}px` : `top ${holdAt(title, deck).top}`),
           /* A screen of scroll per card. */
           end: () => `+=${innerHeight * (steps + 0.3)}`,
           pin: section,
@@ -672,6 +687,11 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
          edge on the screen's bottom (set from the script). */
       padding-top: max(var(--section-space-xlarge), var(--_hold-top, 0px));
       padding-bottom: var(--_hold-gap, var(--section-space-xlarge));
+      /* Tablets: the site's 120px above, always (the script fills the
+         bottom so the held section reaches the screen's foot). */
+      @media (48rem <= width < 64rem) {
+        padding-top: var(--section-space-xlarge);
+      }
       & :is(.heading, .text) {
         margin: 0;
       }
@@ -827,6 +847,11 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       gap: var(--space-7);
       width: 100%;
       padding: var(--space-7);
+      /* Tablets: the same space-7 the details keep between "What we do"
+         and "Outcomes" (the dashed rule is hidden there). */
+      @media (48rem <= width < 64rem) {
+        gap: var(--space-7);
+      }
     }
 
     .services-main_header {
@@ -855,6 +880,11 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       width: 7.5rem;
       height: 7.5rem;
       background-color: var(--background-2);
+      /* Tablets: 80px. */
+      @media (48rem <= width < 64rem) {
+        width: 5rem;
+        height: 5rem;
+      }
     }
 
     .services-main_card-title {
@@ -898,6 +928,10 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
 
     .services-main_divider {
       height: var(--border-width);
+      /* Tablets: no rule between the card's head and its details. */
+      @media (48rem <= width < 64rem) {
+        display: none;
+      }
     }
 
     /* Two columns at 373 : 311, until the outcomes no longer fit on one
@@ -920,6 +954,13 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
       & + & {
         flex-grow: 311;
         min-width: auto;
+        /* Below desktop every card's outcomes need the room of the longest
+           tag of all ("Optimized path from intent to result", 260px), so
+           all three cards move them below the text at the same width and
+           stay the same height in the deck. */
+        @media (width < 64rem) {
+          min-width: min(100%, 16.25rem);
+        }
       }
     }
 

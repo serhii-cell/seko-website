@@ -100,7 +100,9 @@ export function glyphHover(card: HTMLElement) {
   const grid = (canvas?.dataset.grid ?? "").split(",").map(Number);
   if (!canvas || !src || grid.length !== 4 || grid.some((n) => !Number.isFinite(n)))
     return () => {};
-  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return () => {};
+  /* A desktop effect: with a mouse, from 64rem (tablets and phones get
+     the build-in below instead). */
+  if (!window.matchMedia("(hover: hover) and (pointer: fine) and (width >= 64rem)").matches) return () => {};
   const context = canvas.getContext("2d");
   if (!context) return () => {};
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -224,5 +226,136 @@ export function glyphHover(card: HTMLElement) {
     card.removeEventListener("pointerenter", enter);
     card.removeEventListener("pointerleave", leave);
     context.clearRect(0, 0, canvas.width, canvas.height);
+  };
+}
+
+/* ---------- The reveal on tablets and phones ---------- */
+
+/** The reveal's cells, in CSS px (the glyph grid's proportions), and its
+    timing in seconds: how long the cells take to all turn, each one's fade,
+    and when the name and the tags come in. */
+const CELL = { w: 9, h: 15 };
+const REVEAL = { turning: 0.45, fade: 0.1, words: 0.15, tags: 0.32 };
+
+/**
+ * Where the cards stack (below 64rem), each one comes in once, as it scrolls
+ * into view: the card starts dark and its picture comes through cell by
+ * cell, in ragged patches, on a character-sized grid; its name and line
+ * rise as it does and its tags fade in. Drawn on a canvas of its own over
+ * the whole picture, removed once done. None of the desktop hover's ASCII
+ * art shows here. With reduced motion, or from 64rem, nothing happens.
+ */
+export function cardReveal(card: HTMLElement) {
+  const stacked = window.matchMedia("(width < 64rem)").matches;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const media = card.querySelector<HTMLElement>(".card_media");
+  if (!stacked || reduce || !media) return () => {};
+  const caption = [...card.querySelectorAll<HTMLElement>(".card_caption > *")];
+  const tags = card.querySelector<HTMLElement>(".card_tags");
+  const dark = getComputedStyle(document.documentElement).getPropertyValue("--dark-950").trim() || "#080808";
+
+  /* Over the picture, under the shade, tags and name. */
+  const canvas = document.createElement("canvas");
+  canvas.className = "card_reveal";
+  canvas.setAttribute("aria-hidden", "true");
+  media.after(canvas);
+  const context = canvas.getContext("2d");
+  const mask = document.createElement("canvas");
+  const maskContext = mask.getContext("2d");
+  let data: ImageData | null = null;
+  let turns: Float32Array | null = null;
+  let columns = 0;
+  let rows = 0;
+  const clock = { t: 0 };
+  let tween: gsap.core.Tween | null = null;
+
+  gsap.set(caption, { autoAlpha: 0, y: "0.75rem" });
+  if (tags) gsap.set(tags, { autoAlpha: 0 });
+
+  const layout = () => {
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    const nextColumns = Math.max(1, Math.ceil(canvas.clientWidth / CELL.w));
+    const nextRows = Math.max(1, Math.ceil(canvas.clientHeight / CELL.h));
+    if (nextColumns === columns && nextRows === rows && turns) return;
+    columns = nextColumns;
+    rows = nextRows;
+    mask.width = columns;
+    mask.height = rows;
+    const noise = patches(6, 3);
+    turns = new Float32Array(columns * rows);
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < columns; i++)
+        turns[j * columns + i] = noise(i / columns, j / rows) * 0.75 + Math.random() * 0.25;
+    data = maskContext?.createImageData(columns, rows) ?? null;
+    if (data) for (let k = 0; k < data.data.length; k += 4) data.data[k] = data.data[k + 1] = data.data[k + 2] = 255;
+  };
+
+  const draw = (t: number) => {
+    if (!context || !maskContext) return;
+    if (!canvas.width || !data) layout();
+    if (!data || !turns) return;
+    for (let k = 0; k < turns.length; k++) {
+      const q = Math.min(1, Math.max(0, (t - turns[k] * REVEAL.turning) / REVEAL.fade));
+      data.data[k * 4 + 3] = Math.round((1 - q * (2 - q)) * 255);
+    }
+    maskContext.putImageData(data, 0, 0);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = "source-over";
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = dark;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.globalCompositeOperation = "destination-in";
+    context.imageSmoothingEnabled = false;
+    context.drawImage(mask, 0, 0, columns * CELL.w * (canvas.width / canvas.clientWidth), rows * CELL.h * (canvas.height / canvas.clientHeight));
+    context.imageSmoothingEnabled = true;
+    context.globalCompositeOperation = "source-over";
+  };
+
+  const finish = () => canvas.remove();
+
+  const play = () => {
+    const end = REVEAL.turning + REVEAL.fade;
+    tween = gsap.to(clock, { t: end, duration: end, ease: "none", onUpdate: () => draw(clock.t), onComplete: finish });
+    gsap.to(caption, {
+      autoAlpha: 1,
+      y: 0,
+      duration: 0.45,
+      delay: REVEAL.words,
+      ease: "power3.out",
+      stagger: 0.05,
+      force3D: true,
+      clearProps: "opacity,visibility,transform",
+    });
+    if (tags) gsap.to(tags, { autoAlpha: 1, duration: 0.25, delay: REVEAL.tags, clearProps: "opacity,visibility" });
+  };
+
+  /* Dark from the start, so the picture never shows before its turn. */
+  layout();
+  draw(0);
+  const resize = new ResizeObserver(() => {
+    if (!canvas.isConnected) return;
+    layout();
+    draw(clock.t);
+  });
+  resize.observe(canvas);
+
+  const watch = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      watch.disconnect();
+      play();
+    },
+    { rootMargin: "0px 0px -15% 0px" },
+  );
+  watch.observe(card);
+
+  return () => {
+    watch.disconnect();
+    resize.disconnect();
+    tween?.kill();
+    canvas.remove();
+    gsap.set([...caption, tags].filter(Boolean), { clearProps: "opacity,visibility,transform" });
   };
 }

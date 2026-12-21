@@ -226,7 +226,7 @@ main > .section:last-child {
    the rails. The rails themselves are drawn by .frame-rails, a layer over the
    whole section, so no panel or image inside can cover them. */
 .container.framed {
-  --_frame-inset: var(--space-7);
+  --_frame-inset: var(--frame-inset);
   max-width: var(--max-width-frame);
   padding-inline: var(--_frame-inset);
   @media (width < 48rem) {

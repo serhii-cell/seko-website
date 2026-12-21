@@ -1015,7 +1015,7 @@ const total = String(Math.min(problems.length, visuals.length));
          can't narrow it while it plays. */
       align-self: stretch;
       position: relative;
-      margin-inline: calc(var(--_frame-inset, var(--space-7)) * -1);
+      margin-inline: calc(var(--_frame-inset, var(--frame-inset)) * -1);
     }
 
     /* The header opens the panel on plain white; below it every problem sits
@@ -1026,9 +1026,13 @@ const total = String(Math.min(problems.length, visuals.length));
       flex-direction: column;
       align-items: center;
       gap: var(--_panel-gap);
-      padding-inline: var(--_frame-inset, var(--space-7));
+      padding-inline: var(--_frame-inset, var(--frame-inset));
       padding-bottom: var(--_panel-gap);
       background-color: var(--background-2);
+      /* Tablets: the section spacing (120px) under the last problem. */
+      @media (48rem <= width < 64rem) {
+        padding-bottom: var(--section-space-xlarge);
+      }
       overflow: clip;
       @media (width >= 64rem) {
         padding-inline: 0;
@@ -1043,18 +1047,22 @@ const total = String(Math.min(problems.length, visuals.length));
       /* Stretched, not 100% wide: with the negative margins a set width
          would stop short of the right edge. */
       width: auto;
-      margin-inline: calc(var(--_frame-inset, var(--space-7)) * -1);
-      padding: var(--section-space-small) var(--_frame-inset, var(--space-7));
+      margin-inline: calc(var(--_frame-inset, var(--frame-inset)) * -1);
+      padding: var(--section-space-small) var(--_frame-inset, var(--frame-inset));
       background-color: var(--background);
       @media (width >= 64rem) {
         margin-inline: 0;
+      }
+      /* Tablets: 48px from the heading down to the dashed line. */
+      @media (48rem <= width < 64rem) {
+        padding-bottom: 3rem;
       }
     }
 
     /* A problem spans the panel's full width. */
     .problems-main_problem {
       align-self: stretch;
-      margin-inline: calc(var(--_frame-inset, var(--space-7)) * -1);
+      margin-inline: calc(var(--_frame-inset, var(--frame-inset)) * -1);
       @media (width >= 64rem) {
         margin-inline: 0;
       }
@@ -1065,7 +1073,20 @@ const total = String(Math.min(problems.length, visuals.length));
       align-self: stretch;
       height: var(--border-width);
       @media (width >= 64rem) {
-        margin-inline: var(--_frame-inset, var(--space-7));
+        margin-inline: var(--_frame-inset, var(--frame-inset));
+      }
+      /* Tablets and phones: no line drawn, the space between the problems
+         kept (a trial, 2026-12-20; give it back by removing this). */
+      @media (width < 64rem) {
+        --_dash-top: 0rem;
+      }
+      /* Tablets: no divider at all, so one gap of 80px between two problems
+         instead of a gap either side of the line. */
+      @media (48rem <= width < 64rem) {
+        display: none;
+        & + .problems-main_problem {
+          margin-top: calc(5rem - var(--_panel-gap));
+        }
       }
     }
 
@@ -1104,7 +1125,7 @@ const total = String(Math.min(problems.length, visuals.length));
        (narrower screens), the row is its height, so both start at the top
        instead. Below 64rem they stack. */
     .problems-main_content {
-      --_pad: var(--_frame-inset, var(--space-7));
+      --_pad: var(--_frame-inset, var(--frame-inset));
       display: flex;
       flex-direction: column;
       gap: var(--_pad);
@@ -1212,6 +1233,10 @@ const total = String(Math.min(problems.length, visuals.length));
       display: flex;
       flex-direction: column;
       gap: var(--space-6);
+      /* Tablets: 24px between a problem's title and its text. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
     }
 
     .problems-main_title,

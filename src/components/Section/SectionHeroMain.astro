@@ -204,5 +204,32 @@ const { render = true, heading, text, facts = [], stats = [] } = Astro.props;
         height: 100%;
       }
     }
+
+    /* Tablet (portrait): the whole dark hero, title to stats, fits the
+       first screen. No rule under the title; the ASCII panel takes what
+       height is left (never under 10rem) instead of its own shape. */
+    @media (48rem <= width < 64rem) {
+      .hero-main_container {
+        justify-content: flex-start;
+        height: calc(100svh - var(--nav-height));
+        min-height: 40rem;
+      }
+      .hero-main_layout {
+        flex: 1 1 auto;
+        min-height: 0;
+        grid-template-rows: auto minmax(10rem, 1fr);
+      }
+      .hero-main_head {
+        --_dash-bottom: 0rem;
+        padding-bottom: 0;
+      }
+      .hero-main_visual {
+        min-height: 0;
+      }
+      .hero-main_stage.ascii-stage_wrap {
+        aspect-ratio: auto;
+        height: 100%;
+      }
+    }
   }
 </style>
