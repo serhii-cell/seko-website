@@ -81,14 +81,11 @@ const socials: { label: string; href?: string }[] = [
                 Close
               </span>
             </span>
-            <span class="nav_toggle_icon" data-sidenav-icon aria-hidden="true">
+            <span class="nav_toggle_icon" aria-hidden="true">
               <svg viewBox="0 0 16 16" fill="none">
-                <path d="M7.333 16V0h1.334v16H7.333Z" fill="currentColor" />
-                <path d="M16 8.667H0V7.333h16v1.334Z" fill="currentColor" />
-                <path
-                  d="M6 7.333h1.333V6c0 .737-.597 1.333-1.333 1.333ZM10 7.333H8.667V6c0 .737.597 1.333 1.333 1.333ZM6 8.667h1.333V10c0-.737-.597-1.333-1.333-1.333ZM10 8.667H8.667V10c0-.737.597-1.333 1.333-1.333Z"
-                  fill="currentColor"
-                />
+                <rect class="nav_toggle_bar" x="1" y="3" width="14" height="1.333" fill="currentColor" />
+                <rect class="nav_toggle_bar" x="1" y="7.333" width="14" height="1.333" fill="currentColor" />
+                <rect class="nav_toggle_bar" x="1" y="11.667" width="14" height="1.333" fill="currentColor" />
               </svg>
             </span>
           </button>
@@ -123,7 +120,7 @@ const socials: { label: string; href?: string }[] = [
       {/* Below 64rem the links open in Osmo's Side Navigation with Wipe
           Effect, drawn in the site's frame: the bar turns solid over it,
           the column hangs from the bar's rule against the end rail, and
-          three panels wipe in from that rail before the links rise in. */}
+          slides in from that rail, plain dark, before the links rise in. */}
       <div
         class="sidenav_wrap"
         id="nav-side"
@@ -139,11 +136,11 @@ const socials: { label: string; href?: string }[] = [
             data-lenis-prevent
           >
             <div class="sidenav_bg" aria-hidden="true">
-              <div class="sidenav_panel" data-sidenav-panel />
-              <div class="sidenav_panel" data-sidenav-panel />
-              <div class="sidenav_panel" data-sidenav-panel />
+              <div class="sidenav_panel dashed dashed-left" data-sidenav-panel />
             </div>
-            <div class="sidenav_inner dashed dashed-inline" data-sidenav-line>
+            {/* Its side rules are there from the start, the panel's edge
+                as it slides in; only the rules between the links draw. */}
+            <div class="sidenav_inner dashed dashed-inline">
               <ul class="sidenav_list" role="list">
                 {links.map((link, index) => (
                   <li class="sidenav_item dashed dashed-bottom" data-sidenav-line>
@@ -317,9 +314,10 @@ const socials: { label: string; href?: string }[] = [
     spy();
     cleanups.push(() => cancelAnimationFrame(frame));
 
-    /* Osmo's Side Navigation with Wipe Effect: the panels wipe in one after
-       another, the links rise in behind them and the socials fade up last.
-       Closing slides the whole menu back out. */
+    /* After Osmo's Side Navigation: the dark panel slides in, the links
+       rise in behind it and the socials fade up last. Closing slides the
+       whole menu back out. The button's burger turns into a cross by CSS,
+       on the bar's `open`. */
     if (toggle && side) {
       const overlay = side.querySelector("[data-sidenav-overlay]");
       const menu = side.querySelector("[data-sidenav-menu]");
@@ -328,7 +326,6 @@ const socials: { label: string; href?: string }[] = [
       const fades = side.querySelectorAll("[data-sidenav-fade]");
       const lines = side.querySelectorAll("[data-sidenav-line]");
       const labels = toggle.querySelectorAll("[data-sidenav-label]");
-      const icon = toggle.querySelector("[data-sidenav-icon]");
       const still = matchMedia("(prefers-reduced-motion: reduce)");
       const ctx = gsap.context(() => {});
       let tl: gsap.core.Timeline | null = null;
@@ -351,7 +348,6 @@ const socials: { label: string; href?: string }[] = [
           if (still.matches) {
             tl.set(panels, { xPercent: 0 })
               .set(labels, { yPercent: -100 })
-              .set(icon, { rotate: 315 })
               .set([sideLinks, fades], { yPercent: 0, rotate: 0, autoAlpha: 1 })
               .set(lines, { "--draw": 1 })
               .fromTo([overlay, menu], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 });
@@ -359,14 +355,8 @@ const socials: { label: string; href?: string }[] = [
           }
           tl.set(menu, { autoAlpha: 1 })
             .fromTo(labels, { yPercent: 0 }, { yPercent: -100, stagger: 0.2 })
-            .fromTo(icon, { rotate: 0 }, { rotate: 315 }, "<")
             .fromTo(overlay, { autoAlpha: 0 }, { autoAlpha: 1 }, "<")
-            .fromTo(
-              panels,
-              { xPercent: 101 },
-              { xPercent: 0, stagger: 0.16, duration: 0.85 },
-              "<",
-            )
+            .fromTo(panels, { xPercent: 101 }, { xPercent: 0, duration: 0.85 }, "<")
             .fromTo(
               sideLinks,
               { yPercent: 140, rotate: 10 },
@@ -396,9 +386,7 @@ const socials: { label: string; href?: string }[] = [
         ctx.add(() => {
           tl = gsap.timeline({ defaults: { ease: "osmo", duration: 0.9 } });
           if (instant) {
-            tl.set(labels, { yPercent: 0 })
-              .set(icon, { rotate: 0 })
-              .set(side, { display: "none" });
+            tl.set(labels, { yPercent: 0 }).set(side, { display: "none" });
             return;
           }
           tl.to(overlay, { autoAlpha: 0 })
@@ -408,7 +396,6 @@ const socials: { label: string; href?: string }[] = [
               "<",
             )
             .to(labels, { yPercent: 0 }, "<")
-            .to(icon, { rotate: 0 }, "<")
             .set(side, { display: "none" });
         });
       };
@@ -472,7 +459,7 @@ const socials: { label: string; href?: string }[] = [
     /* Fixed over the page and see-through; only its own parts take clicks,
        so the band it covers stays usable when it hides. */
     .nav_wrap {
-      --_inset: var(--space-7);
+      --_inset: var(--frame-inset);
       position: fixed;
       inset-inline: 0;
       top: 0;
@@ -522,7 +509,8 @@ const socials: { label: string; href?: string }[] = [
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
       align-items: center;
-      gap: 0 var(--space-3);
+      /* 12px between Book a Call and the Menu button. */
+      gap: 0 0.75rem;
       & > * {
         pointer-events: auto;
       }
@@ -575,22 +563,31 @@ const socials: { label: string; href?: string }[] = [
       }
     }
 
-    /* Osmo's Menu / Close button: the label rolls up to Close and the
-       plus turns into a cross. */
+    /* Osmo's Menu / Close button, outlined as the bar's links are and sized
+       as the Book a Call beside it (Button, medium: 32 high, 12 at the
+       sides, 13px): the label rolls up to Close and the burger turns into
+       a cross. */
     .nav_toggle {
       display: flex;
       align-items: center;
       justify-self: end;
-      gap: 0.625rem;
-      padding: var(--space-3) 0 var(--space-3) var(--space-3);
+      gap: 0.5rem;
+      height: 2rem;
+      padding: 0 0.75rem;
       background: none;
-      border: 0;
-      border-radius: 0.125rem;
+      border: var(--border-width) solid var(--stroke);
+      border-radius: var(--radius-button);
       color: var(--text);
       font: inherit;
-      font-size: var(--text-main);
+      font-size: 0.8125rem;
       font-weight: var(--primary-medium);
       cursor: pointer;
+      transition: border-color var(--hover-duration) var(--hover-ease);
+      @media (hover: hover) {
+        &:hover {
+          border-color: color-mix(in lab, var(--text) 40%, transparent);
+        }
+      }
       &:focus-visible {
         outline: var(--focus-width) solid var(--brand-500);
         outline-offset: 0;
@@ -612,11 +609,34 @@ const socials: { label: string; href?: string }[] = [
 
     .nav_toggle_icon {
       display: flex;
-      width: 1em;
-      height: 1em;
+      width: 0.875rem;
+      height: 0.875rem;
       color: var(--brand-500);
       & svg {
         width: 100%;
+      }
+    }
+
+    /* Three bars; open, the outer two cross and the middle one goes. */
+    .nav_toggle_bar {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        translate 0.45s cubic-bezier(0.65, 0, 0.35, 1),
+        rotate 0.45s cubic-bezier(0.65, 0, 0.35, 1),
+        opacity 0.2s ease;
+      .nav_wrap.open & {
+        &:nth-child(1) {
+          translate: 0 4.333px;
+          rotate: 45deg;
+        }
+        &:nth-child(2) {
+          opacity: 0;
+        }
+        &:nth-child(3) {
+          translate: 0 -4.333px;
+          rotate: -45deg;
+        }
       }
     }
 
@@ -678,23 +698,18 @@ const socials: { label: string; href?: string }[] = [
       inset: 0;
     }
 
-    /* Green, then grey, then the page's own colour. */
+    /* The page's own colour, sliding in from the end rail, its dashed left
+       edge with it from the first frame (it lands on the column's own). */
     .sidenav_panel {
       position: absolute;
       inset: 0;
       background-color: var(--background);
-      &:nth-child(1) {
-        background-color: var(--brand-500);
-      }
-      &:nth-child(2) {
-        background-color: var(--dark-700);
-      }
     }
 
     /* Inset like the bar, so the links line up under the logo on a phone
        and under Book a Call's column on a tablet. */
     .sidenav_inner {
-      --_inset: var(--space-7);
+      --_inset: var(--frame-inset);
       position: relative;
       margin-inline-end: var(--_rail);
       @media (width < 48rem) {
@@ -725,9 +740,10 @@ const socials: { label: string; href?: string }[] = [
       overflow: hidden;
     }
 
+    /* The link and its number, the number centred on the link's line. */
     .sidenav_link {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: var(--space-4);
       width: 100%;
@@ -755,6 +771,10 @@ const socials: { label: string; href?: string }[] = [
       line-height: 1;
       letter-spacing: -0.03em;
       white-space: nowrap;
+      /* Tablets: the size of the site's H2 there (29px). */
+      @media (48rem <= width < 64rem) {
+        font-size: var(--h2);
+      }
     }
 
     .sidenav_eyebrow {

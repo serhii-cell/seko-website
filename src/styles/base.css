@@ -259,6 +259,9 @@
   --space-6: clamp(var(--space-6-min) / 16 * 1rem, ((var(--space-6-min) - ((var(--space-6-max) - var(--space-6-min)) / (var(--viewport-max) - var(--viewport-min)) * var(--viewport-min))) / 16 * 1rem + ((var(--space-6-max) - var(--space-6-min)) / (var(--viewport-max) - var(--viewport-min))) * 100vw), var(--space-6-max) / 16 * 1rem);
   --space-6-min: 32;
   --space-6-max: 40;
+  /* The working area's inset from its rails: 32px on tablets, the fluid
+     space-7 (36 to 48) elsewhere; phones use the site gutter. */
+  --frame-inset: var(--space-7);
   --space-7: clamp(var(--space-7-min) / 16 * 1rem, ((var(--space-7-min) - ((var(--space-7-max) - var(--space-7-min)) / (var(--viewport-max) - var(--viewport-min)) * var(--viewport-min))) / 16 * 1rem + ((var(--space-7-max) - var(--space-7-min)) / (var(--viewport-max) - var(--viewport-min))) * 100vw), var(--space-7-max) / 16 * 1rem);
   --space-7-min: 36;
   --space-7-max: 48;
@@ -333,6 +336,9 @@
 }
 @media (width >= 48rem) and (width < 64rem) {
   :root {
+    --frame-inset: 2rem;
+    /* The largest section spacing (240px on desktop), fixed on tablets. */
+    --section-space-xlarge: 7.5rem;
     --h1: 2.5625rem;
     --h2: 1.8125rem;
     --h3: 1.5rem;

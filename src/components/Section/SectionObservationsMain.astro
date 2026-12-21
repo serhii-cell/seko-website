@@ -387,12 +387,21 @@ const at = (x: number, y: number) =>
       @media (width >= 64rem) {
         white-space: nowrap;
       }
+      /* Tablets and phones leave both labels out ("Our observations",
+         "Product complexity"); the column they sit in is desktop's. */
+      @media (width < 64rem) {
+        display: none;
+      }
     }
 
     .observations-main_statement {
       display: flex;
       flex-direction: column;
       gap: var(--space-8);
+      /* Tablets: 24px between the statement and its paragraph. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
     }
 
     /* Trimmed to Archivo's cap height and baseline as Figma trims it: the

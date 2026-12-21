@@ -864,6 +864,10 @@ const ANSWER =
         --_inset: var(--space-5);
         --_band: var(--space-3);
       }
+      /* Tablets: the site's working-area inset. */
+      @media (48rem <= width < 64rem) {
+        --_inset: var(--frame-inset);
+      }
     }
 
     .service-modal_centered {

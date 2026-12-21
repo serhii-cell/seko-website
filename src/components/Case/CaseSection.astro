@@ -124,6 +124,10 @@ const { theme = "light", hatched = false, frameClass, class: className, ...rest 
     .case-section_frame {
       --case-px: calc(100cqw / 1736);
       --case-inset: max(var(--site-gutter), 146 * var(--case-px));
+      /* Tablets: the site's working-area inset. */
+      @media (48rem <= width < 64rem) {
+        --case-inset: var(--frame-inset);
+      }
       position: relative;
       width: min(100% - var(--site-margin) * 2, var(--max-width-frame));
       margin-inline: auto;

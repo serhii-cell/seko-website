@@ -40,7 +40,8 @@ const { render = true } = Astro.props;
   onPage(() => {
     const cursor = document.querySelector<HTMLElement>(".scramble-cursor_wrap");
     const label = cursor?.querySelector<HTMLElement>(".scramble-cursor_text");
-    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    /* A desktop effect: with a mouse, from 64rem. */
+    const fine = matchMedia("(hover: hover) and (pointer: fine) and (width >= 64rem)").matches;
     if (!cursor || !label || !fine) return;
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -127,7 +128,7 @@ const { render = true } = Astro.props;
       z-index: 150;
       padding: 1.25rem 1rem 0 0.75rem;
       pointer-events: none;
-      @media not ((hover: hover) and (pointer: fine)) {
+      @media not ((hover: hover) and (pointer: fine)), (width < 64rem) {
         display: none;
       }
     }

@@ -107,6 +107,10 @@ const { render = true, heading, text, plans = [] } = Astro.props;
     }
     .pricing-main_container {
       padding-block: var(--section-space-large);
+      /* Tablets: the section spacing (120px) under the plans. */
+      @media (48rem <= width < 64rem) {
+        padding-bottom: var(--section-space-xlarge);
+      }
     }
 
     /* ========== Layout ==========
@@ -132,6 +136,10 @@ const { render = true, heading, text, plans = [] } = Astro.props;
       flex-direction: column;
       gap: var(--space-7);
       max-width: 32.4375rem;
+      /* Tablets: 24px between the heading and its paragraph. */
+      @media (48rem <= width < 64rem) {
+        gap: 1.5rem;
+      }
       @media (width >= 90rem) {
         max-width: min(32.4375rem, 100% - var(--space-8));
       }
@@ -158,6 +166,10 @@ const { render = true, heading, text, plans = [] } = Astro.props;
       display: grid;
       align-content: start;
       row-gap: var(--space-5);
+      /* Tablets: 20px either side of each of the plan's rules. */
+      @media (48rem <= width < 64rem) {
+        row-gap: 1.25rem;
+      }
       padding: calc(var(--space-5) + var(--border-width))
         calc(var(--space-4) + var(--border-width));
       border-radius: var(--radius-card);

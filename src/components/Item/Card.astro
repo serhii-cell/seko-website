@@ -426,6 +426,16 @@ if (import.meta.env.DEV && render) {
       }
     }
 
+    /* The tablet reveal's dark cover, cut away cell by cell (glyph-hover.ts),
+       over the whole picture. */
+    .card_reveal {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
     /* The ASCII drawn on hover, over the picture. */
     .card_glyphs {
       position: absolute;
@@ -581,13 +591,15 @@ if (import.meta.env.DEV && render) {
 
 <script>
   import { onPage } from "@/utils/lifecycle.ts";
-  import { glyphHover } from "@/utils/glyph-hover.ts";
+  import { cardReveal, glyphHover } from "@/utils/glyph-hover.ts";
 
-  /* Work cards with ASCII bring it in on hover. */
+  /* Work cards with ASCII bring it in on hover (desktop); where the home
+     page's cards stack (below 64rem), each comes in once as it scrolls into
+     view instead, its picture coming through cell by cell. */
   onPage(() => {
-    const stops = [...document.querySelectorAll<HTMLElement>(".card_wrap.work")]
-      .filter((card) => card.querySelector(".card_glyphs"))
-      .map(glyphHover);
-    return () => stops.forEach((stop) => stop());
+    const cards = [...document.querySelectorAll<HTMLElement>(".card_wrap.work")];
+    const stops = cards.filter((card) => card.querySelector(".card_glyphs")).map(glyphHover);
+    const reveals = cards.filter((card) => card.closest(".works-main_list")).map(cardReveal);
+    return () => [...stops, ...reveals].forEach((stop) => stop());
   });
 </script>

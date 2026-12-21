@@ -51,11 +51,16 @@ const uid = Math.random().toString(36).slice(2, 8);
       containerClass="reviews-main_frame hatched"
       {...rest}
     >
-      <header class="reviews-main_header dashed dashed-bottom">
+      <header
+        class="reviews-main_header dashed dashed-bottom"
+        style={`--_clients: ${reviews.length}`}
+      >
         <div class="reviews-main_title">
-          <Paragraph variant="label" class="reviews-main_label">
-            {label}
-          </Paragraph>
+          {label && (
+            <Paragraph variant="label" class="reviews-main_label">
+              {label}
+            </Paragraph>
+          )}
           <Heading tag="h2">{heading}</Heading>
         </div>
         <Paragraph class="reviews-main_intro color-faded">{text}</Paragraph>
@@ -369,9 +374,17 @@ const uid = Math.random().toString(36).slice(2, 8);
       /* Runs out to the rails but stops inside them, as the 1px rails do in
          Figma; the bottom padding leaves room for the 1px dashed rule. */
       margin-inline: calc((var(--_frame-inset) - var(--border-width)) * -1);
-      padding: calc(var(--section-space-medium) + var(--_label-trim))
+      padding: calc(var(--section-space-medium) + var(--_lead-trim, 0px))
         var(--_frame-inset)
         calc(var(--section-space-small) + var(--border-width));
+      /* A label above the heading sits a hair lower, as drawn. */
+      &:has(.reviews-main_label) {
+        --_lead-trim: var(--_label-trim);
+      }
+      /* Tablets: the section spacing (120px) above the first line. */
+      @media (48rem <= width < 64rem) {
+        padding-top: calc(var(--section-space-xlarge) + var(--_lead-trim, 0px));
+      }
       @media (width >= 64rem) {
         grid-template-columns: minmax(0, 681fr) minmax(0, 957fr);
         align-items: end;
@@ -408,6 +421,32 @@ const uid = Math.random().toString(36).slice(2, 8);
         grid-template-columns: minmax(0, 681fr) minmax(0, 957fr);
         grid-template-rows: auto 1fr;
         grid-template-areas: "list panels" "arrows panels";
+      }
+      /* Tablets: the client list moves up beside the heading (below) and
+         the arrows onto the logo row, at its right end. */
+      @media (48rem <= width < 64rem) {
+        grid-template-areas: "panels";
+      }
+    }
+    /* Tablets: the list sits at the header's right, its top level with
+       the heading's. */
+    @media (48rem <= width < 64rem) {
+      .reviews-main_frame {
+        position: relative;
+      }
+      /* Tall enough for the list, with the usual space under it. */
+      .reviews-main_header {
+        min-height: calc(
+          var(--section-space-xlarge) + var(--_clients) * 1.5rem +
+            (var(--_clients) - 1) * var(--space-2) + var(--section-space-small) +
+            var(--border-width)
+        );
+      }
+      .reviews-main_list {
+        position: absolute;
+        top: var(--section-space-xlarge);
+        right: var(--_frame-inset);
+        align-items: end;
       }
     }
     .reviews-main_list {
@@ -448,6 +487,14 @@ const uid = Math.random().toString(36).slice(2, 8);
       align-self: start;
       display: flex;
       gap: 1rem;
+      /* Tablets: over the stories' cell, on the logo row at its right. */
+      @media (48rem <= width < 64rem) {
+        grid-area: panels;
+        align-self: end;
+        justify-self: end;
+        position: relative;
+        z-index: 1;
+      }
     }
     .reviews-main_step {
       display: inline-flex;

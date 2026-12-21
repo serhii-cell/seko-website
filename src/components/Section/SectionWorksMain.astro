@@ -71,6 +71,10 @@ const cards = await slotContent(Astro.slots);
       /* While held, set from the script to the space left above the
          heading, so the cards sit as far above the bottom line. */
       padding-bottom: var(--_hold-gap, var(--section-space-small));
+      /* Tablets: the section spacing (120px) under the last card. */
+      @media (48rem <= width < 64rem) {
+        padding-bottom: var(--section-space-xlarge);
+      }
 
       &::after {
         content: "";
@@ -211,6 +215,35 @@ const cards = await slotContent(Astro.slots);
         scroll-snap-align: start;
       }
     }
+
+    /* Tablets and phones: no sideways row. The cards stack one under the
+       other, each as wide as the working area, and the page simply scrolls
+       through them. */
+    @media (width < 64rem) {
+      .works-main_viewport {
+        margin: 0;
+      }
+      .works-main_scroll {
+        padding: 0;
+        overflow: visible;
+        cursor: auto;
+        /* 24px between the stacked cards on tablets. */
+        @media (width >= 48rem) {
+          --_gap: 1.5rem;
+        }
+        & .card_link {
+          cursor: pointer;
+        }
+      }
+      .works-main_list {
+        flex-direction: column;
+        width: auto;
+        padding-inline: 0;
+        .works-main_scroll & > * {
+          width: 100%;
+        }
+      }
+    }
   }
 </style>
 
@@ -253,12 +286,15 @@ const cards = await slotContent(Astro.slots);
   /* How far a flick carries on, in ms of its release speed. */
   const CARRY = 260;
 
-  /* The row scrolls sideways by itself on small screens and with reduced
-     motion: mouse drag here, trackpads and touch natively, keys once it or a
-     card has focus, and on release it glides on to the nearest card. From
-     48rem up, with motion, the page's scroll drives it instead (below). */
+  /* From 64rem up the row scrolls sideways by itself with reduced motion:
+     mouse drag here, trackpads and touch natively, keys once it or a card
+     has focus, and on release it glides on to the nearest card; with motion
+     the page's scroll drives it instead (below). Below 64rem the cards
+     stack and the page scrolls through them. */
   function setup(row: HTMLElement) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    /* Below 64rem the cards stack (CSS), so there is no row to drag. */
+    const sideways = window.matchMedia("(width >= 64rem)");
     const section = row.closest<HTMLElement>(".works-main_wrap");
     const header = section?.querySelector<HTMLElement>(".works-main_header");
     const viewport = row.parentElement;
@@ -314,7 +350,7 @@ const cards = await slotContent(Astro.slots);
     };
 
     const onDown = (event: PointerEvent) => {
-      if (pinned || event.pointerType !== "mouse" || event.button !== 0) return;
+      if (pinned || !sideways.matches || event.pointerType !== "mouse" || event.button !== 0) return;
       stopGlide();
       pointer = event.pointerId;
       startX = lastX = event.clientX;
@@ -411,13 +447,13 @@ const cards = await slotContent(Astro.slots);
     row.addEventListener("focusin", onFocus);
     row.addEventListener("wheel", stopGlide, { passive: true });
 
-    /* From 48rem up, with motion, the section holds once its heading and
+    /* From 64rem up, with motion, the section holds once its heading and
        row sit centred on the screen, and scrolling the page moves the row
        along until its last card is in, holds there a moment, then the page
        carries on. */
     const mm = gsap.matchMedia();
     if (section && header && viewport && list && !document.documentElement.classList.contains("stacki-designer")) {
-      mm.add("(width >= 48rem) and (prefers-reduced-motion: no-preference)", () => {
+      mm.add("(width >= 64rem) and (prefers-reduced-motion: no-preference)", () => {
         stopGlide();
         row.scrollLeft = 0;
         row.classList.add("is-pinned");
