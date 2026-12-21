@@ -59,6 +59,10 @@ const { title, facts, closeHref = "/" } = Astro.props;
       flex-direction: column;
       gap: var(--space-9);
       padding-block: var(--section-space-medium) calc(var(--section-space-small) * 1.5);
+      /* Tablets: no section spacing over 80px. */
+      @media (48rem <= width < 64rem) {
+        padding-bottom: min(5rem, calc(var(--section-space-small) * 1.5));
+      }
     }
 
     .case-intro_head {

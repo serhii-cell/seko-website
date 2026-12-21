@@ -1166,6 +1166,10 @@ const ANSWER =
       gap: var(--space-1);
       padding: var(--space-5) var(--space-5) var(--space-3);
       background-color: var(--background-2);
+      /* Tablets: 24px in from the top and sides. */
+      @media (48rem <= width < 64rem) {
+        padding: 1.5rem 1.5rem var(--space-3);
+      }
 
       .service-modal_stage:first-child > & {
         --_dash-left: var(--border-width);
@@ -1192,6 +1196,11 @@ const ANSWER =
       gap: var(--space-2);
       margin: 0;
       padding: var(--space-5);
+      /* Tablets: 24px all round, 8px between the items. */
+      @media (48rem <= width < 64rem) {
+        padding: 1.5rem;
+        gap: 0.5rem;
+      }
     }
 
     /* Cards */
@@ -1220,6 +1229,10 @@ const ANSWER =
       @media (width < 64rem) {
         grid-template-columns: minmax(0, 1fr);
       }
+      /* Tablets: the cards stack edge to edge, one line between them. */
+      @media (48rem <= width < 64rem) {
+        gap: 0;
+      }
     }
 
     /* Its grey covers the band's lines above and below the row, so each
@@ -1232,6 +1245,20 @@ const ANSWER =
       gap: var(--space-5);
       padding: var(--space-5);
       background-color: var(--background-2);
+      /* Tablets: the picture on the left, the title and text beside it;
+         the cards run together as one block, no lines between them, and
+         one padding's space between one card's picture and the next. */
+      @media (48rem <= width < 64rem) {
+        flex-direction: row;
+        align-items: center;
+        & + & {
+          --_dash-top: 0px;
+          padding-top: 0;
+        }
+        &:not(:last-child) {
+          --_dash-bottom: 0px;
+        }
+      }
     }
 
     .service-modal_art {
@@ -1241,6 +1268,11 @@ const ANSWER =
       justify-content: center;
       height: 14.8125rem;
       background-color: var(--background);
+      @media (48rem <= width < 64rem) {
+        flex: 0 0 45%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+      }
     }
 
     .service-modal_art-picture {
@@ -1265,6 +1297,12 @@ const ANSWER =
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
+      /* Tablets: 12px from the title to its text. */
+      @media (48rem <= width < 64rem) {
+        flex: 1;
+        min-width: 0;
+        gap: 0.75rem;
+      }
     }
 
     /* Testimonial */

@@ -434,13 +434,20 @@ const uid = Math.random().toString(36).slice(2, 8);
       .reviews-main_frame {
         position: relative;
       }
-      /* Tall enough for the list, with the usual space under it. */
+      /* Tall enough for the list, with 32px under it to the dashed rule;
+         24px from the heading to the introduction. */
       .reviews-main_header {
+        row-gap: 1.5rem;
+        align-content: start;
+        padding-bottom: calc(2rem + var(--border-width));
         min-height: calc(
           var(--section-space-xlarge) + var(--_clients) * 1.5rem +
-            (var(--_clients) - 1) * var(--space-2) + var(--section-space-small) +
-            var(--border-width)
+            (var(--_clients) - 1) * var(--space-2) + 2rem + var(--border-width)
         );
+      }
+      /* And 32px from the rule to the quote. */
+      .reviews-main_body {
+        padding-top: 2rem;
       }
       .reviews-main_list {
         position: absolute;
@@ -556,6 +563,10 @@ const uid = Math.random().toString(36).slice(2, 8);
       display: flex;
       flex-direction: column;
       gap: var(--section-space-small);
+      /* Tablets: 48px from the quote to the logo row. */
+      @media (48rem <= width < 64rem) {
+        gap: 3rem;
+      }
       /* Figma's column is 860, but Archivo sets a touch narrower here than in
          Figma; 856 gives every quote the line breaks drawn in Figma. */
       max-width: 53.5rem;
