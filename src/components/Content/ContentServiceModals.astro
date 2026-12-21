@@ -872,6 +872,10 @@ const ANSWER =
 
     .service-modal_centered {
       text-align: center;
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        text-align: left;
+      }
     }
 
     /* Bar: stuck to the top of the screen over the sheet (taking no room of
@@ -1315,6 +1319,11 @@ const ANSWER =
       padding: var(--_gap) var(--_inset);
       background-color: var(--background-2);
       text-align: center;
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        align-items: flex-start;
+        text-align: left;
+      }
 
       & blockquote {
         margin: 0;

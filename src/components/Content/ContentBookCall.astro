@@ -107,6 +107,11 @@ const { render = true } = Astro.props;
       align-items: center;
       text-align: center;
       gap: var(--space-5);
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        align-items: flex-start;
+        text-align: left;
+      }
     }
 
     .book-call_head {

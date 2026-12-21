@@ -423,9 +423,45 @@ const uid = Math.random().toString(36).slice(2, 8);
         grid-template-areas: "list panels" "arrows panels";
       }
       /* Tablets: the client list moves up beside the heading (below) and
-         the arrows onto the logo row, at its right end. */
-      @media (48rem <= width < 64rem) {
+         the arrows onto the logo row, at its right end. Phones: no list,
+         the arrows the same. */
+      @media (width < 64rem) {
         grid-template-areas: "panels";
+      }
+    }
+    /* Phones: the stories stepped through with Prev and Next alone, the
+       two buttons across the full width, 24px under the introduction and
+       48px over the quote; no rule under the header; each story's logo
+       48px under its own quote (so it moves with the quote's length); the
+       section's 64px above and below, 24px from the heading to its
+       introduction, as elsewhere on a phone. */
+    @media (width < 48rem) {
+      .reviews-main_body .reviews-main_list {
+        display: none;
+      }
+      .reviews-main_header {
+        --_dash-bottom: 0rem;
+        row-gap: 1.5rem;
+        padding-top: calc(var(--section-space-xlarge) + var(--_lead-trim, 0px));
+        padding-bottom: 0;
+      }
+      .reviews-main_body {
+        grid-template-areas: "arrows" "panels";
+        row-gap: 3rem;
+        padding-block: 1.5rem var(--section-space-xlarge);
+      }
+      .reviews-main_body .reviews-main_arrows {
+        grid-area: arrows;
+        align-self: stretch;
+        justify-self: stretch;
+        gap: 0.5rem;
+        & .reviews-main_step {
+          flex: 1;
+          justify-content: center;
+        }
+      }
+      .reviews-main_panels .reviews-main_source {
+        margin-top: 0;
       }
     }
     /* Tablets: the list sits at the header's right, its top level with
@@ -494,8 +530,9 @@ const uid = Math.random().toString(36).slice(2, 8);
       align-self: start;
       display: flex;
       gap: 1rem;
-      /* Tablets: over the stories' cell, on the logo row at its right. */
-      @media (48rem <= width < 64rem) {
+      /* Tablets and phones: over the stories' cell, on the logo row at its
+         right. */
+      @media (width < 64rem) {
         grid-area: panels;
         align-self: end;
         justify-self: end;
@@ -563,8 +600,8 @@ const uid = Math.random().toString(36).slice(2, 8);
       display: flex;
       flex-direction: column;
       gap: var(--section-space-small);
-      /* Tablets: 48px from the quote to the logo row. */
-      @media (48rem <= width < 64rem) {
+      /* Tablets and phones: 48px from the quote to the logo row. */
+      @media (width < 64rem) {
         gap: 3rem;
       }
       /* Figma's column is 860, but Archivo sets a touch narrower here than in

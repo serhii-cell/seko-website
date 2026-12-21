@@ -564,6 +564,55 @@ if (import.meta.env.DEV && render) {
       }
     }
 
+    /* Phones: the thumbnail is too small for words over it, so the name
+       and subtitle move under the picture (16px below it), the shade goes,
+       and the tags sit 12px in from the picture's edges. */
+    @media (width < 48rem) {
+      .card_wrap.work:not(.is-captioned-below) {
+        > .card_visual {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+          aspect-ratio: auto;
+        }
+        .card_media {
+          position: relative;
+          aspect-ratio: var(--_visual-ratio);
+          overflow: clip;
+          border-radius: var(--radius-card);
+        }
+        .card_reveal {
+          inset: 0 0 auto;
+          height: auto;
+          aspect-ratio: var(--_visual-ratio);
+        }
+        .card_shade {
+          display: none;
+        }
+        .card_tags {
+          top: 0.75rem;
+          left: 0.75rem;
+          right: 0.75rem;
+        }
+        .card_caption {
+          align-self: stretch;
+          gap: 0.5rem;
+          padding: 0;
+          /* The name in the H4 style (H3 on larger screens), 8px over its
+             subtitle. */
+          > .heading {
+            font-family: var(--h4-font-family);
+            font-size: var(--h4);
+            font-weight: var(--h4-font-weight);
+            line-height: var(--h4-line-height);
+            letter-spacing: var(--h4-letter-spacing);
+            --_trim-top: var(--h4-trim-top);
+            --_trim-bottom: var(--h4-trim-bottom);
+          }
+        }
+      }
+    }
+
     .card_wrap:has(.button_wrap) {
       .button_wrap::after {
         content: "";

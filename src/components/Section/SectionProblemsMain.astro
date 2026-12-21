@@ -1029,8 +1029,8 @@ const total = String(Math.min(problems.length, visuals.length));
       padding-inline: var(--_frame-inset, var(--frame-inset));
       padding-bottom: var(--_panel-gap);
       background-color: var(--background-2);
-      /* Tablets: the section spacing (120px) under the last problem. */
-      @media (48rem <= width < 64rem) {
+      /* Tablets and phones: the section spacing under the last problem. */
+      @media (width < 64rem) {
         padding-bottom: var(--section-space-xlarge);
       }
       overflow: clip;
@@ -1053,9 +1053,13 @@ const total = String(Math.min(problems.length, visuals.length));
       @media (width >= 64rem) {
         margin-inline: 0;
       }
-      /* Tablets: 48px from the heading down to the dashed line. */
+      /* Tablets: 48px from the heading down to the dashed line; phones
+         24px. */
       @media (48rem <= width < 64rem) {
         padding-bottom: 3rem;
+      }
+      @media (width < 48rem) {
+        padding-bottom: 1.5rem;
       }
     }
 
@@ -1063,6 +1067,12 @@ const total = String(Math.min(problems.length, visuals.length));
     .problems-main_problem {
       align-self: stretch;
       margin-inline: calc(var(--_frame-inset, var(--frame-inset)) * -1);
+      /* Phones: the first problem 24px under the header's dashed line. */
+      @media (width < 48rem) {
+        .problems-main_header + & {
+          margin-top: calc(1.5rem - var(--_panel-gap));
+        }
+      }
       @media (width >= 64rem) {
         margin-inline: 0;
       }
@@ -1081,11 +1091,17 @@ const total = String(Math.min(problems.length, visuals.length));
         --_dash-top: 0rem;
       }
       /* Tablets: no divider at all, so one gap of 80px between two problems
-         instead of a gap either side of the line. */
+         instead of a gap either side of the line (56px on phones). */
       @media (48rem <= width < 64rem) {
         display: none;
         & + .problems-main_problem {
           margin-top: calc(5rem - var(--_panel-gap));
+        }
+      }
+      @media (width < 48rem) {
+        display: none;
+        & + .problems-main_problem {
+          margin-top: calc(3.5rem - var(--_panel-gap));
         }
       }
     }
@@ -1129,6 +1145,11 @@ const total = String(Math.min(problems.length, visuals.length));
       display: flex;
       flex-direction: column;
       gap: var(--_pad);
+      /* Phones: 24px from the drawing to the title, as from the title to
+         its text. */
+      @media (width < 48rem) {
+        gap: 1.5rem;
+      }
       padding-inline: var(--_pad);
       @media (width >= 64rem) {
         display: grid;
@@ -1233,8 +1254,8 @@ const total = String(Math.min(problems.length, visuals.length));
       display: flex;
       flex-direction: column;
       gap: var(--space-6);
-      /* Tablets: 24px between a problem's title and its text. */
-      @media (48rem <= width < 64rem) {
+      /* Tablets and phones: 24px between a problem's title and its text. */
+      @media (width < 64rem) {
         gap: 1.5rem;
       }
     }

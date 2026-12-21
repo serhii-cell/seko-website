@@ -203,6 +203,10 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
       justify-items: start;
       align-content: start;
       row-gap: var(--space-5);
+      /* Phones: 12px from the label to its figure. */
+      @media (width < 48rem) {
+        row-gap: 0.75rem;
+      }
       min-width: 0;
       padding: var(--_inset);
       padding-bottom: calc(var(--_inset) + 0.25rem);
@@ -239,6 +243,15 @@ const { render = true, stats = [], class: className, ...rest } = Astro.props;
       --_trim-bottom: 0.28em;
       align-self: end;
       white-space: nowrap;
+      /* Phones: set as H3 (H2 elsewhere). */
+      @media (width < 48rem) {
+        font-family: var(--h3-font-family);
+        font-size: var(--h3);
+        font-weight: var(--h3-font-weight);
+        line-height: var(--h3-line-height);
+        letter-spacing: var(--h3-letter-spacing);
+        --_trim-top: var(--h3-trim-top);
+      }
     }
 
     /* A figure with people beside it: a row of 32px photos with corners

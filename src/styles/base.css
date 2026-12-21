@@ -356,6 +356,12 @@
 }
 @media (width < 48rem) {
   :root {
+    /* Phones: the dashed rails 16px from the screen's edges on every
+       phone (the content keeps its inset inside them). */
+    --site-margin: 1rem;
+    /* Phones: 64px between sections (the two largest section spacings). */
+    --section-space-xlarge: 4rem;
+    --section-space-large: 4rem;
     --h1: max(2.125rem, calc(2.125rem + 0.017812 * (100vw - 23.4375rem)));
     --h2: max(1.625rem, calc(1.625rem + 0.007634 * (100vw - 23.4375rem)));
     --h3: 1.5rem;

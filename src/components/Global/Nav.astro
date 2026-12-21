@@ -592,6 +592,16 @@ const socials: { label: string; href?: string }[] = [
         outline: var(--focus-width) solid var(--brand-500);
         outline-offset: 0;
       }
+      /* Phones: the burger alone, in a square as tall as Book a Call (the
+         button keeps its "Menu" name for screen readers). */
+      @media (width < 48rem) {
+        justify-content: center;
+        width: 2rem;
+        padding: 0;
+        & .nav_toggle_text {
+          display: none;
+        }
+      }
     }
 
     .nav_toggle_text {

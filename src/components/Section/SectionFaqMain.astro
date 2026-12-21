@@ -76,6 +76,11 @@ const { render = true, label, heading, items = [] } = Astro.props;
       align-self: stretch;
       padding-block: var(--section-space-xlarge) var(--section-space-small);
       text-align: center;
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        align-items: flex-start;
+        text-align: left;
+      }
       & > * {
         margin: 0;
       }
@@ -106,6 +111,43 @@ const { render = true, label, heading, items = [] } = Astro.props;
           var(--border-width) 100%,
           var(--border-width) 100%,
           100% 0;
+      }
+    }
+
+    /* Phones: the questions run the working area's full width, out to the
+       rails (stopping inside them, as the site's rules do); the rails stand
+       in for their sides, so each keeps only its bottom rule. Their content
+       keeps to the working area's text line. */
+    @media (width < 48rem) {
+      .faq-main_list {
+        --_bleed: calc(var(--_frame-inset, var(--frame-inset)) - var(--border-width));
+        align-self: stretch;
+        width: calc(100% + var(--_bleed) * 2);
+        max-width: none;
+        margin-inline: calc(var(--_bleed) * -1);
+        /* The arrow tiles and the answers on the heading's line. */
+        & .accordion_toggle {
+          padding-inline: calc(var(--_bleed) - var(--border-width));
+        }
+        & .accordion_body {
+          padding-left: calc(var(--_bleed) + var(--_tile) + var(--_gap) - var(--border-width));
+          padding-right: calc(var(--_bleed) - var(--border-width));
+        }
+        & .accordion_item {
+          background-size:
+            0 100%,
+            0 100%,
+            100% var(--border-width);
+        }
+        &
+          .accordion_item:last-child:not(
+            :is([data-accordion-status="active"], .stacki-opened, :hover)
+          ) {
+          background-size:
+            0 100%,
+            0 100%,
+            100% 0;
+        }
       }
     }
 

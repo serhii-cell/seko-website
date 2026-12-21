@@ -99,6 +99,12 @@ const { render = true, heading, text, facts = [], stats = [] } = Astro.props;
        the divider on its right as the rail on its left. */
     .hero-main_head {
       padding: var(--_frame-inset);
+      /* Phones: no rule under the title, which keeps the space it had
+         above the rule as its space to the text. */
+      @media (width < 48rem) {
+        --_dash-bottom: 0rem;
+        padding-bottom: 0;
+      }
     }
 
     .hero-main_title {

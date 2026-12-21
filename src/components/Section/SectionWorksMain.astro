@@ -97,6 +97,13 @@ const cards = await slotContent(Astro.slots);
       align-items: center;
       gap: var(--space-5);
       text-align: center;
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        align-items: flex-start;
+        text-align: left;
+        /* 8px from the label to the heading. */
+        gap: 0.5rem;
+      }
 
       > * {
         margin: 0;
@@ -227,9 +234,13 @@ const cards = await slotContent(Astro.slots);
         padding: 0;
         overflow: visible;
         cursor: auto;
-        /* 24px between the stacked cards on tablets. */
+        /* 24px between the stacked cards on tablets; on phones 32px from
+           a card's subtitle (under its picture) to the next picture. */
         @media (width >= 48rem) {
           --_gap: 1.5rem;
+        }
+        @media (width < 48rem) {
+          --_gap: 2rem;
         }
         & .card_link {
           cursor: pointer;

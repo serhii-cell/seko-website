@@ -2,6 +2,8 @@
 import Section from "@/components/Wrapper/Section.astro";
 import Heading from "@/components/Typography/Heading.astro";
 import Paragraph from "@/components/Typography/Paragraph.astro";
+import Icon from "@/components/Media/Icon.astro";
+import chevron from "@/assets/icons/chevron-down.svg";
 
 type Stage = {
   /** The tab's label. */
@@ -59,7 +61,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
           panel below it. The interaction follows Osmo's Folder Tabs: a tab
           not open lifts a little under the cursor; opening one brings its
           text in line by line and opens its picture out. */}
-      <div class="workflow-main_folder" data-reveal="own">
+      <div class="workflow-main_folder dashed" data-reveal="own">
         <div
           class="workflow-main_tabs"
           role="tablist"
@@ -68,15 +70,20 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         >
           {stages.map((stage, i) => (
             <button
-              class="workflow-main_tab"
+              class="workflow-main_tab dashed"
               type="button"
               role="tab"
               id={`${uid}-tab-${i}`}
               aria-controls={`${uid}-panel-${i}`}
               aria-selected={i === 0 ? "true" : "false"}
               tabindex={i === 0 ? 0 : -1}
-              style={`--tab-share: ${(stage.tab.length / total).toFixed(4)}`}
+              style={`--tab-share: ${(stage.tab.length / total).toFixed(4)}; order: ${i * 2}`}
             >
+              {/* Phones: the FAQ's arrow tile, as the stages open there one
+                  under another. */}
+              <span class="workflow-main_tab-tile" aria-hidden="true">
+                <Icon class="workflow-main_tab-icon" src={chevron} />
+              </span>
               <span class="workflow-main_tab-label">{stage.tab}</span>
             </button>
           ))}
@@ -91,6 +98,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
               aria-labelledby={`${uid}-tab-${i}`}
               tabindex="0"
               inert={i !== 0}
+              style={`order: ${i * 2 + 1}`}
             >
               <div class="workflow-main_copy">
                 <div class="workflow-main_text">
@@ -190,9 +198,13 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         return element && make ? [{ index, scene: make(element) }] : [];
       });
       let onScreen = false;
+      /* Phones: the stages open one under another, and the open one can be
+         closed again, leaving none open. */
+      const phone = window.matchMedia("(width < 48rem)");
+      let closed = false;
       const sync = () =>
         scenes.forEach(({ index, scene }) =>
-          onScreen && index === current ? scene.play() : scene.pause(),
+          onScreen && index === current && !closed ? scene.play() : scene.pause(),
         );
 
       /* As Osmo's folders do: the text rises in line by line and the
@@ -229,10 +241,20 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 
       /* Opens a stage: its tab joins the panel, the last panel goes and the
          new one reveals. */
-      const show = (next: number, focus = false) => {
+      const show = (next: number, focus = false, toggle = false) => {
         const index = (next + tabs.length) % tabs.length;
         if (focus) tabs[index].focus();
-        if (index === current) return;
+        if (index === current && toggle && phone.matches) {
+          closed = !closed;
+          panels[current].classList.toggle("is-active", !closed);
+          panels[current].inert = closed;
+          tabs[current].setAttribute("aria-selected", String(!closed));
+          sync();
+          if (!closed && !reduce.matches) playing = reveal(current);
+          return;
+        }
+        if (index === current && !closed) return;
+        closed = false;
         if (playing) playing.progress(1).kill();
         panels[current].classList.remove("is-active");
         panels[current].inert = true;
@@ -247,7 +269,16 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         if (!reduce.matches) playing = reveal(index);
       };
 
-      tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i), { signal }));
+      tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i, false, true), { signal }));
+      /* Back to a larger screen with every stage closed: the last one opens
+         again, as the folder always has one open. */
+      phone.addEventListener(
+        "change",
+        () => {
+          if (!phone.matches && closed) show(current, false, true);
+        },
+        { signal },
+      );
       tabs[0].parentElement?.addEventListener(
         "keydown",
         (event) => {
@@ -345,6 +376,11 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
     .workflow-main_heading {
       max-width: 43rem;
       text-align: center;
+      /* Phones: left-aligned, as everything is on a phone. */
+      @media (width < 48rem) {
+        align-self: flex-start;
+        text-align: left;
+      }
     }
 
     /* ---------- Folder ---------- */
@@ -528,9 +564,13 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       display: flex;
       flex-direction: column;
       gap: var(--space-7);
-      /* Tablets: 16px between the stage's title and its text. */
+      /* Tablets: 16px between the stage's title and its text; phones
+         24px. */
       @media (48rem <= width < 64rem) {
         gap: 1rem;
+      }
+      @media (width < 48rem) {
+        gap: 1.5rem;
       }
     }
 
@@ -1077,5 +1117,102 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         scale: 0.97;
       }
     }
+
+    /* ---------- Phones: the stages open one under another ---------- */
+
+    /* The tabs and panels interleave (each item's order is set inline): a
+       row per stage with the FAQ's arrow tile and the stage's name, its
+       panel opening under it, a line between stages. */
+    @media (width < 48rem) {
+      /* The rows' dashed rules, as the site's, run out to the rails (and
+         stop inside them); the folder's foot rule closes the last row. */
+      .workflow-main_folder {
+        --_bleed: calc(var(--_frame-inset, var(--frame-inset)) - var(--border-width));
+        --_dash-bottom: var(--border-width);
+        display: flex;
+        flex-direction: column;
+        width: auto;
+        align-self: stretch;
+        margin-inline: calc(var(--_bleed) * -1);
+        padding-inline: var(--_bleed);
+      }
+      .workflow-main_folder :is(.workflow-main_tabs, .workflow-main_panels) {
+        display: contents;
+      }
+      /* The stage's title one step down, H4. */
+      .workflow-main_folder .workflow-main_title {
+        font-family: var(--h4-font-family);
+        font-size: var(--h4);
+        font-weight: var(--h4-font-weight);
+        line-height: var(--h4-line-height);
+        letter-spacing: var(--h4-letter-spacing);
+        --_trim-top: var(--h4-trim-top);
+        --_trim-bottom: var(--h4-trim-bottom);
+      }
+      .workflow-main_folder .workflow-main_tab {
+        flex: none;
+        width: auto;
+        justify-content: flex-start;
+        gap: 1rem;
+        height: auto;
+        margin-inline: calc(var(--_bleed) * -1);
+        padding: 1.25rem var(--_bleed);
+        --_dash-top: var(--border-width);
+        border-radius: 0;
+        background-color: transparent;
+        color: color-mix(in srgb, var(--text) 60%, transparent);
+        font-size: var(--h5);
+        text-align: start;
+        &[aria-selected="true"] {
+          color: var(--text);
+          cursor: pointer;
+        }
+        &:focus-visible {
+          outline: var(--focus-width) solid var(--brand-500);
+          outline-offset: calc(var(--focus-width) * -1);
+        }
+      }
+      .workflow-main_folder .workflow-main_tab-tile {
+        display: grid;
+      }
+      /* A closed stage takes no room; its content keeps its size inside, so
+         its picture and lines are measured right when it opens. */
+      .workflow-main_folder .workflow-main_panel {
+        padding: 0 0 1.5rem;
+        &:not(.is-active) {
+          height: 0;
+          padding: 0;
+          overflow: hidden;
+        }
+      }
+    }
+
+    /* The arrow tile, as the FAQ's: faded until its stage is open, then
+       green and turned up. Phones only. */
+    .workflow-main_tab-tile {
+      display: none;
+      flex: none;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.125rem;
+      color: color-mix(in srgb, var(--text) 50%, transparent);
+      background-color: color-mix(in srgb, var(--text) 6%, transparent);
+      transition:
+        color var(--hover-duration) var(--hover-ease),
+        background-color var(--hover-duration) var(--hover-ease);
+      [aria-selected="true"] > & {
+        color: var(--brand-500);
+        background-color: var(--brand-tint, color-mix(in srgb, var(--brand-500) 20%, transparent));
+      }
+    }
+    .workflow-main_tab-icon {
+      --_size: 1.25rem;
+      transition: rotate var(--hover-duration) var(--hover-ease);
+      [aria-selected="true"] & {
+        rotate: 180deg;
+      }
+    }
+
   }
 </style>
