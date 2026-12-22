@@ -8,7 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
-import CaseMore from "@/components/Case/CaseMore.astro";
+import CaseNext from "@/components/Case/CaseNext.astro";
 import logo from "@/assets/case/bidl/logo.svg?raw";
 import hero1 from "@/assets/case/bidl/hero-1.webp";
 import hero2 from "@/assets/case/bidl/hero-2.webp";
@@ -41,6 +41,7 @@ const WIDE: [number, number] = [1442, 753];
 <Layout
   theme="light"
   nav={false}
+  footer={false}
   reveal
   title={`${TITLE} case study`}
   description="How Seko designed BIDL, one product that follows a contractor’s job from the first quote to the final payment: estimates, invoices, change orders, signatures and payments across mobile, desktop and an admin panel."
@@ -240,5 +241,5 @@ const WIDE: [number, number] = [1442, 753];
     text="By the end of the engagement, BIDL had a complete MVP across mobile, desktop and an admin panel: onboarding, a six-step estimate builder, estimate statuses, invoices, work orders, change orders, signatures, payments and client profiles. We also prepared a five-stage upgrade with help, notifications, QuickBooks sync, homeowner financing, a calendar, reports, tasks and search, giving the team a clear path to keep building."
   />
 
-  <CaseMore current="bidl" />
+  <CaseNext current="bidl" />
 </Layout>

@@ -22,12 +22,15 @@ type Props = SeoProps & {
   reveal?: boolean;
   /** Show the site navigation. Case studies turn it off for their own bar. */
   nav?: boolean;
+  /** Show the site footer. A page shared on its own leaves it out. */
+  footer?: boolean;
 };
 
 const {
   theme = "inherit",
   reveal = false,
   nav = true,
+  footer = true,
   ...seo
 } = Astro.props;
 
@@ -53,7 +56,7 @@ const namespace = path === "/" ? "home" : path.startsWith("/case/") ? "case" : "
         <main id="main" tabindex="-1" data-reveal={reveal ? "" : undefined}>
           <slot />
         </main>
-        <Footer />
+        {footer && <Footer />}
       </div>
     </div>
     <ContentBookCall />

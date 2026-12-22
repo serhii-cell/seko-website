@@ -8,7 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
-import CaseMore from "@/components/Case/CaseMore.astro";
+import CaseNext from "@/components/Case/CaseNext.astro";
 import logo from "@/assets/case/adaptive/logo.svg?raw";
 import heroHome from "@/assets/case/adaptive/hero-home.webp";
 import heroAnalytics from "@/assets/case/adaptive/hero-analytics.webp";
@@ -35,6 +35,7 @@ const WIDE: [number, number] = [1442, 753];
 <Layout
   theme="light"
   nav={false}
+  footer={false}
   reveal
   title={`${TITLE} case study`}
   description="How Seko redesigned Adaptive & Co's website: a clear information architecture, a navigation for dozens of services, a new visual language and a Webflow build the team runs on its own."
@@ -222,5 +223,5 @@ const WIDE: [number, number] = [1442, 753];
     text="Adaptive & Co launched its new website in about eleven weeks, from strategy to QA. It now has a clear information architecture, a navigation system that holds the full range of services, a refreshed visual identity, templates for service, training, team and article pages, and a Webflow build with a CMS the team manages on its own. The site finally presents the company as what it has become: a senior data-intelligence partner for global brands."
   />
 
-  <CaseMore current="adaptive" />
+  <CaseNext current="adaptive" />
 </Layout>
