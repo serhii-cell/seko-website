@@ -180,6 +180,7 @@ const at = (x: number, y: number) =>
 <script>
   import { gsap, ScrollTrigger } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { whenNear } from "@/utils/near.ts";
 
   /* The visible plot is 861 wide. */
   const WIDTH = 861;
@@ -290,19 +291,28 @@ const at = (x: number, y: number) =>
        back past it doesn't replay or reverse it. */
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const timeline = buildTimeline(chart);
-      if (!timeline) return;
+      /* Built shortly before it comes into view, not as the page loads. */
+      let timeline: ReturnType<typeof buildTimeline>;
+      let built = false;
+      const build = () => {
+        if (built) return;
+        built = true;
+        timeline = buildTimeline(chart);
+      };
+      const stopNear = whenNear([chart], build);
       const trigger = ScrollTrigger.create({
         trigger: chart,
         start: "top 80%",
         once: true,
         onEnter: () => {
-          timeline.play();
+          build();
+          timeline?.play();
         },
       });
       return () => {
+        stopNear();
         trigger.kill();
-        timeline.progress(1).kill();
+        timeline?.progress(1).kill();
       };
     });
     return () => mm.revert();

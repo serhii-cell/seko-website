@@ -11,6 +11,7 @@
  */
 import { gsap } from "@/utils/gsap.ts";
 import { ACCENT, RAMP } from "@/utils/dial-scene.ts";
+import { whenNear } from "@/utils/near.ts";
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 
@@ -210,6 +211,34 @@ export function skyOver(visual: Element, className = "problems-main_glyphs") {
     context.globalAlpha = 1;
   }
 
+  /* The glyph sheets made ahead, so the first frame doesn't wait for them. */
+  function warm() {
+    const box = canvas.getBoundingClientRect();
+    if (box.width === 0) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    for (const cloud of clouds) {
+      const place = cloud.anchor.getScreenCTM();
+      if (place) sheetFor(cloud.ink, cloud.size, place.a * ratio);
+    }
+  }
+  const stopNear = whenNear([visual], warm);
+
+  /* A device that takes long over a frame draws every other one, so there is
+     time left for the scroll. */
+  const HEAVY = 6;
+  let cost = 0;
+  let skipped = false;
+  const drawInTime = (t: number, last: boolean) => {
+    if (cost > HEAVY && !skipped && !last) {
+      skipped = true;
+      return;
+    }
+    skipped = false;
+    const since = performance.now();
+    draw(t);
+    cost = performance.now() - since;
+  };
+
   return {
     add,
     /* Draws the clouds as `timeline` plays, from its start until `until`,
@@ -222,13 +251,14 @@ export function skyOver(visual: Element, className = "problems-main_glyphs") {
           t: until,
           duration: until,
           ease: "none",
-          onUpdate: () => draw(clock.t),
+          onUpdate: () => drawInTime(clock.t, clock.t >= until),
           onComplete: clear,
         },
         0,
       );
     },
     remove() {
+      stopNear();
       clouds.forEach((cloud) => cloud.anchor.remove());
       clouds.length = 0;
       sheets.clear();

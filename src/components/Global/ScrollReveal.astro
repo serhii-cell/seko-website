@@ -3,6 +3,7 @@
   import { onPage } from "@/utils/lifecycle.ts";
   import { createLines, isLineText, type Lines } from "@/utils/lines.ts";
   import { createWave, isWaveText, type Wave } from "@/utils/wave.ts";
+  import { whenNear } from "@/utils/near.ts";
   import { afterChange, introLead, onIntroStep, stepOf } from "@/utils/intro.ts";
 
   const blocks = [
@@ -68,7 +69,7 @@
         gsap.utils
           .toArray<HTMLElement>(".heading", main)
           .filter((element) => isWaveText(element) && shown(element))
-          .map((element) => [element, createWave(element)]),
+          .map((element) => [element, createWave(element, true)]),
       );
       const texts = gsap.utils
         .toArray<HTMLElement>(TEXT, main)
@@ -91,7 +92,7 @@
       );
 
       const lines = new Map<Element, Lines>(
-        texts.map((element) => [element, createLines(element)]),
+        texts.map((element) => [element, createLines(element, true)]),
       );
       const opacity = new Map<Element, string>(
         faders.map((block) => [block, getComputedStyle(block).opacity]),
@@ -167,6 +168,18 @@
       const first = [...texts, ...faders, ...waves.keys()]
         .filter(onFirstScreen)
         .sort(byReadingOrder) as HTMLElement[];
+      /* Text is split into its lines or letters now if it is on screen; the
+         rest shortly before it scrolls into view, so the page doesn't do all
+         of it as it loads. */
+      const prepare = (element: Element) =>
+        (lines.get(element) ?? waves.get(element))?.prepare();
+      first.forEach(prepare);
+      const stopNear = whenNear(
+        [...lines.keys(), ...waves.keys()].filter(
+          (element) => !first.includes(element as HTMLElement),
+        ),
+        prepare,
+      );
       const steps = new Map<number, HTMLElement[]>();
       first.forEach((element) => {
         const step = stepOf(element, LAST_STEP);
@@ -269,6 +282,7 @@
       }
 
       return () => {
+        stopNear();
         drawing();
         settleRules();
         waits.forEach((stop) => stop());

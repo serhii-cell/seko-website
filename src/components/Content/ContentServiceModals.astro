@@ -1439,5 +1439,87 @@ const ANSWER =
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+
+    /* ---------- Phones ---------- */
+
+    /* The home page's phone spacing: 64px between the sheet's sections, 32
+       from the title to what follows it and from the process text to the
+       stages, 24 from a heading to its content and inside every box, 8 from
+       a label to its text. No rule under the title or the booking's head:
+       one gap instead of one either side of it. */
+    @media (width < 48rem) {
+      .service-modal_wrap {
+        --_gap: 4rem;
+        --_inset: 1.5rem;
+      }
+      .service-modal_header {
+        --_dash-bottom: 0rem;
+        padding-block: 1.5rem 0;
+      }
+      .service-modal_process {
+        gap: 0.5rem;
+        margin-block: calc(2rem - var(--_gap));
+      }
+      .service-modal_stage-head {
+        padding: 1.5rem 1.5rem var(--space-3);
+      }
+      .service-modal_stage-items {
+        gap: 0.5rem;
+        padding: 1.5rem;
+      }
+      .service-modal_offer {
+        gap: 1.5rem;
+      }
+      /* The side rules run on through the space between the cards: one
+         pair down the whole list, over the cards, instead of each card's
+         own, so the dashes never fall out of step. */
+      .service-modal_cards {
+        --_rule-v: repeating-linear-gradient(
+          to bottom,
+          var(--stroke) 0 var(--dash),
+          transparent 0 calc(var(--dash) * 2)
+        );
+        position: relative;
+        gap: 1rem;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background:
+            var(--_rule-v) left top / var(--border-width) 100% no-repeat,
+            var(--_rule-v) right top / var(--border-width) 100% no-repeat;
+        }
+      }
+      .service-modal_card {
+        --_dash-left: 0rem;
+        --_dash-right: 0rem;
+        gap: 1.5rem;
+        padding: 1.5rem;
+      }
+      .service-modal_card-text {
+        gap: 0.75rem;
+      }
+      .service-modal_quote {
+        gap: 2rem;
+      }
+      .service-modal_faq-title {
+        padding-bottom: 1.5rem;
+      }
+      .service-modal_contact {
+        gap: 1.5rem;
+        /* In line with the quote and headings, not the cards: the calendar
+           needs the width for its day names. */
+        padding: var(--_gap) var(--_inset);
+      }
+      .service-modal_contact-head {
+        --_dash-bottom: 0rem;
+        gap: 1.5rem;
+        padding-bottom: 0;
+      }
+      .service-modal_contact-intro {
+        gap: 0.5rem;
+      }
+    }
   }
 </style>

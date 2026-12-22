@@ -31,11 +31,16 @@ const content = await slotContent(Astro.slots);
 <script>
   import { SplitText } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { whenNear } from "@/utils/near.ts";
 
   onPage(() => {
     const root = document.documentElement;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still || root.classList.contains("stacki-designer")) return;
+    /* Only where there is something to hover with: on a touch screen the
+       letters never flip, so they aren't split. */
+    const flips = matchMedia(
+      "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+    ).matches;
+    if (!flips || root.classList.contains("stacki-designer")) return;
 
     const wraps = [
       ...document.querySelectorAll<HTMLElement>(
@@ -44,31 +49,33 @@ const content = await slotContent(Astro.slots);
     ];
     if (wraps.length === 0) return;
 
-    const splits = wraps.flatMap((wrap) => {
+    /* Split shortly before it is on screen, not all as the page loads. */
+    const splits: SplitText[] = [];
+    const splitUp = (wrap: HTMLElement) => {
       wrap.dataset.split = "";
-      return [...wrap.querySelectorAll<HTMLElement>(".flip-text_copy")].map(
-        (copy) => {
-          const split = SplitText.create(copy, {
-            type: "chars",
-            tag: "span",
-            charsClass: "flip-text_char",
-            aria: "none",
-          });
-          const chars = split.chars as HTMLElement[];
-          const center = (chars.length - 1) / 2;
-          copy.style.setProperty("--max-index", String(Math.floor(center)));
-          chars.forEach((char, index) => {
-            const distance = Math.floor(Math.abs(index - center));
-            const signed = index < center ? distance : index > center ? -distance : 0;
-            char.style.setProperty("--index", String(distance));
-            char.style.setProperty("--signed-index", String(signed));
-          });
-          return split;
-        },
-      );
-    });
+      wrap.querySelectorAll<HTMLElement>(".flip-text_copy").forEach((copy) => {
+        const split = SplitText.create(copy, {
+          type: "chars",
+          tag: "span",
+          charsClass: "flip-text_char",
+          aria: "none",
+        });
+        const chars = split.chars as HTMLElement[];
+        const center = (chars.length - 1) / 2;
+        copy.style.setProperty("--max-index", String(Math.floor(center)));
+        chars.forEach((char, index) => {
+          const distance = Math.floor(Math.abs(index - center));
+          const signed = index < center ? distance : index > center ? -distance : 0;
+          char.style.setProperty("--index", String(distance));
+          char.style.setProperty("--signed-index", String(signed));
+        });
+        splits.push(split);
+      });
+    };
+    const stopNear = whenNear(wraps, splitUp, false);
 
     return () => {
+      stopNear();
       splits.forEach((split) => split.revert());
       wraps.forEach((wrap) => delete wrap.dataset.split);
     };

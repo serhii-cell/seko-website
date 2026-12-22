@@ -359,3 +359,7 @@ main > .section:last-child {
   opacity: var(--_hatch-alpha, 1);
   clip-path: inset(0 calc(2rem + var(--_hatch-x, 0rem)) 0 calc(2rem - var(--_hatch-x, 0rem)));
 }
+/* Out of sight until they come in. */
+.hatched.hatch-in[data-hatch="waiting"]::before {
+  opacity: 0;
+}

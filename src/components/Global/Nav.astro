@@ -159,17 +159,21 @@ const socials: { label: string; href?: string }[] = [
                     Socials
                   </p>
                   <div class="sidenav_socials">
-                    {socials.map(({ label, href }) => (
-                      <a
-                        class="sidenav_label"
-                        href={href}
-                        target={href?.startsWith("http") ? "_blank" : undefined}
-                        rel={href?.startsWith("http") ? "noopener" : undefined}
-                        data-sidenav-fade
-                      >
-                        {label}
-                      </a>
-                    ))}
+                    {socials.map(({ label, href }) => {
+                      /* A link once it has an address. */
+                      const Tag = href ? "a" : "span";
+                      return (
+                        <Tag
+                          class="sidenav_label"
+                          href={href}
+                          target={href?.startsWith("http") ? "_blank" : undefined}
+                          rel={href?.startsWith("http") ? "noopener" : undefined}
+                          data-sidenav-fade
+                        >
+                          {label}
+                        </Tag>
+                      );
+                    })}
                   </div>
                 </div>
                 <div class="sidenav_detail">

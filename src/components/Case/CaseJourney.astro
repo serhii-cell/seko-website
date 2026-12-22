@@ -19,8 +19,9 @@ const { steps } = Astro.props;
     start to a hole at the end, in step with the row, and drops in: light and
     ASCII confetti burst out (roll-scene.ts). The first time, the
     page waits there until they have.
-    Below 48rem, or with reduced motion, the row scrolls sideways by itself
-    and the ball follows that. */}
+    From 48rem up with reduced motion, the row scrolls sideways by itself
+    and the ball follows that. On phones there is no ball and no row: the
+    steps stand one under another. */}
 <CaseSection theme="dark" class="case-journey">
   <div class="case-journey_block" data-journey-block>
     <div class="case-journey_track case-inner">
@@ -46,7 +47,7 @@ const { steps } = Astro.props;
                 src={step.image}
                 alt={step.alt}
                 widths={[798, 1596].map((w) => Math.min(w, step.image.width))}
-                sizes="(width < 48rem) 85vw, 42vw"
+                sizes="(width < 48rem) 92vw, 42vw"
                 loading="lazy"
                 decoding="async"
               />
@@ -76,7 +77,11 @@ const { steps } = Astro.props;
   const WAIT_AT = 1 - END * 0.7;
   const WAIT_MOST = 2500;
 
+  /* Phones: the steps are a plain list, so nothing is set up. */
+  const phone = window.matchMedia("(width < 48rem)");
+
   function setup(section: HTMLElement) {
+    if (phone.matches) return () => {};
     const block = section.querySelector<HTMLElement>("[data-journey-block]");
     const view = section.querySelector<HTMLElement>("[data-journey-view]");
     const row = section.querySelector<HTMLElement>("[data-journey-row]");
@@ -86,7 +91,7 @@ const { steps } = Astro.props;
     const scene = canvas ? createRollScene(canvas) : null;
     const shift = () => Math.max(0, row.scrollWidth - view.clientWidth);
 
-    /* The row's own scroll (small screens, reduced motion) moves the ball. */
+    /* The row's own scroll (reduced motion) moves the ball. */
     const follow = () => {
       const max = view.scrollWidth - view.clientWidth;
       scene?.setProgress(max > 0 ? view.scrollLeft / max : 0);
@@ -185,13 +190,22 @@ const { steps } = Astro.props;
   }
 
   onPage(() => {
-    const undo = Array.from(document.querySelectorAll<HTMLElement>(".case-journey"), setup);
+    const start = () => Array.from(document.querySelectorAll<HTMLElement>(".case-journey"), setup);
+    let undo = start();
+    /* A phone turned on its side (or a window resized) can cross over. */
+    const restart = () => {
+      undo.forEach((fn) => fn());
+      undo = start();
+      ScrollTrigger.refresh();
+    };
+    phone.addEventListener("change", restart);
     /* Pictures and fonts can change the row's width after the first
        measure. */
     const refresh = () => ScrollTrigger.refresh();
     window.addEventListener("load", refresh, { once: true });
     return () => {
       window.removeEventListener("load", refresh);
+      phone.removeEventListener("change", restart);
       undo.forEach((fn) => fn());
     };
   });
@@ -256,10 +270,6 @@ const { steps } = Astro.props;
       padding: 0 var(--case-inset);
       list-style: none;
       will-change: transform;
-
-      @media (width < 48rem) {
-        --_gap: var(--space-7);
-      }
     }
 
     .case-journey_step {
@@ -268,12 +278,6 @@ const { steps } = Astro.props;
       gap: var(--_gap);
       scroll-snap-align: start;
       scroll-margin-inline-start: var(--case-inset);
-
-      @media (width < 48rem) {
-        flex-direction: column;
-        gap: var(--space-6);
-        width: 85cqw;
-      }
     }
 
     .case-journey_text {
@@ -286,10 +290,6 @@ const { steps } = Astro.props;
         margin-block: 0;
       }
 
-      @media (width < 48rem) {
-        width: auto;
-        gap: var(--space-5);
-      }
     }
 
     .case-journey_title {
@@ -309,8 +309,32 @@ const { steps } = Astro.props;
         height: 100%;
         object-fit: cover;
       }
+    }
 
-      @media (width < 48rem) {
+    /* Phones: no ball, and the steps one under another, spaced as the
+       story's blocks further down the page are. */
+    @media (width < 48rem) {
+      .case-journey_track {
+        display: none;
+      }
+      .case-journey_view {
+        overflow: visible;
+      }
+      .case-journey_row {
+        flex-direction: column;
+        gap: var(--section-space-xlarge);
+        width: auto;
+        will-change: auto;
+      }
+      .case-journey_step {
+        flex-direction: column;
+        gap: var(--space-8);
+      }
+      .case-journey_text {
+        width: auto;
+        gap: var(--space-5);
+      }
+      .case-journey_picture {
         width: 100%;
       }
     }

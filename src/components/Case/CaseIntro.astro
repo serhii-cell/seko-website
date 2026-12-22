@@ -63,6 +63,11 @@ const { title, facts, closeHref = "/" } = Astro.props;
       @media (48rem <= width < 64rem) {
         padding-bottom: min(5rem, calc(var(--section-space-small) * 1.5));
       }
+      /* Phones: 32px from the title to the facts, and under them. */
+      @media (width < 48rem) {
+        gap: 2rem;
+        padding-bottom: 2rem;
+      }
     }
 
     .case-intro_head {
@@ -79,6 +84,11 @@ const { title, facts, closeHref = "/" } = Astro.props;
     .case-intro_close {
       flex: none;
       display: grid;
+      /* Phones: the bar over the title has the way back; the title takes
+         the whole width. */
+      @media (width < 48rem) {
+        display: none;
+      }
       place-items: center;
       width: 2.5rem;
       height: 2.5rem;
@@ -110,6 +120,10 @@ const { title, facts, closeHref = "/" } = Astro.props;
 
     .case-intro_rule {
       height: var(--border-width);
+      /* Phones: no rule, one gap from the title to the facts. */
+      @media (width < 48rem) {
+        display: none;
+      }
     }
 
     /* Spread across the width, the last against the right edge. */

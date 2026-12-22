@@ -21,6 +21,9 @@ export const isWaveText = (element: Element) =>
   !element.closest('[data-lines="off"]');
 
 export type Wave = {
+  /** Splits the headline into its letters; it does so itself once it is
+   *  reached, if it hasn't been. */
+  prepare: () => void;
   /** Lights the letters one after another over time, after `delay` seconds. */
   play: (delay?: number) => void;
   /** Ties the letters to the scroll from here on: the page's, or that of
@@ -39,7 +42,8 @@ const dim = (color: string) => {
   return `rgba(${r}, ${g}, ${b}, ${a * 0.2})`;
 };
 
-export function createWave(element: HTMLElement): Wave {
+/** `later` leaves the headline as it is until it is prepared or reached. */
+export function createWave(element: HTMLElement, later = false): Wave {
   const style = getComputedStyle(element);
   const stops = (style.getPropertyValue("--wave-color").trim() || style.getPropertyValue("--brand-500").trim()).split(
     /\s+/,
@@ -73,6 +77,7 @@ export function createWave(element: HTMLElement): Wave {
     });
 
   const update = () => {
+    prepare();
     if (!ready) return;
     loose.ignore(() => step());
   };
@@ -109,24 +114,32 @@ export function createWave(element: HTMLElement): Wave {
     });
   };
 
-  const split = SplitText.create(element, {
-    type: "words, chars",
-    wordsClass: "scroll-reveal_word",
-    charsClass: "scroll-reveal_char",
-    autoSplit: true,
-    onSplit(self) {
-      chars = self.chars as HTMLElement[];
-      ends = chars.map((char) => getComputedStyle(char).color);
-      flashes = chars.map((_, index) => flashAt(index / Math.max(1, chars.length - 1)));
-      starts = ends.map(dim);
-      active.clear();
-      sync();
-    },
-  });
+  let split: SplitText | undefined;
+  let gone = false;
+  const prepare = () => {
+    if (split || gone) return;
+    split = SplitText.create(element, {
+      type: "words, chars",
+      wordsClass: "scroll-reveal_word",
+      charsClass: "scroll-reveal_char",
+      autoSplit: true,
+      onSplit(self) {
+        chars = self.chars as HTMLElement[];
+        ends = chars.map((char) => getComputedStyle(char).color);
+        flashes = chars.map((_, index) => flashAt(index / Math.max(1, chars.length - 1)));
+        starts = ends.map(dim);
+        active.clear();
+        sync();
+      },
+    });
+  };
+  if (!later) prepare();
 
   return {
+    prepare,
     play(delay = 0) {
       if (tween) return;
+      prepare();
       ready = true;
       tween = gsap.to(progress, {
         value: 1,
@@ -159,8 +172,9 @@ export function createWave(element: HTMLElement): Wave {
     revert() {
       tween?.scrollTrigger?.kill();
       tween?.kill();
+      gone = true;
       chars.forEach((char) => gsap.killTweensOf(char));
-      split.revert();
+      split?.revert();
     },
   };
 }

@@ -121,7 +121,7 @@ const uid = Math.random().toString(36).slice(2, 8);
           {reviews.map((review, i) => {
             const Logo = review.logo;
             return (
-              <figure
+              <div
                 class:list={["reviews-main_panel", i === 0 && "is-active"]}
                 id={`review-panel-${uid}-${i}`}
                 role="tabpanel"
@@ -131,7 +131,7 @@ const uid = Math.random().toString(36).slice(2, 8);
                 <blockquote class="reviews-main_quote">
                   <Paragraph variant="h3">{review.quote}</Paragraph>
                 </blockquote>
-                <figcaption class="reviews-main_source">
+                <div class="reviews-main_source">
                   {Logo && (
                     <Logo
                       class="reviews-main_logo"
@@ -144,8 +144,8 @@ const uid = Math.random().toString(36).slice(2, 8);
                       {review.tagline}
                     </Paragraph>
                   )}
-                </figcaption>
-              </figure>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -221,6 +221,7 @@ const uid = Math.random().toString(36).slice(2, 8);
                 type: "lines",
                 mask: "lines",
                 linesClass: "reviews-main_line",
+                aria: "none",
                 autoSplit: true,
                 onSplit(self) {
                   gsap.set(self.lines, {
