@@ -144,6 +144,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 <script>
   import { gsap, SplitText } from "@/utils/gsap.ts";
   import { onPage } from "@/utils/lifecycle.ts";
+  import { whenNear } from "@/utils/near.ts";
   import { networkScene } from "@/utils/network-scene.ts";
   import { beltScene } from "@/utils/belt-scene.ts";
   import { greenEmbers } from "@/utils/ascii-particles.ts";
@@ -174,13 +175,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       const panels = [...root.querySelectorAll<HTMLElement>(".workflow-main_panel")];
       if (!folder || tabs.length === 0 || tabs.length !== panels.length) return;
 
-      /* Every line of text in each panel, split once and re-split when the
-         width changes. */
-      const splits = panels.map((panel) =>
-        [...panel.querySelectorAll<HTMLElement>("[data-reveal-lines]")].map((element) =>
-          SplitText.create(element, { type: "lines", autoSplit: true }),
-        ),
-      );
+      /* Every line of text in each panel, split once, as the panel is first
+         needed, and re-split when the width changes. */
+      const splits: (SplitText[] | undefined)[] = panels.map(() => undefined);
+      const linesOf = (index: number) =>
+        (splits[index] ??= [
+          ...panels[index].querySelectorAll<HTMLElement>("[data-reveal-lines]"),
+        ].map((element) =>
+          SplitText.create(element, { type: "lines", autoSplit: true, aria: "none" }),
+        )).flatMap((split) => split.lines);
       const models = panels.map((panel) => panel.querySelector<HTMLElement>(".workflow-main_model"));
 
       let current = Math.max(
@@ -191,12 +194,15 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
 
       /* Each panel's scene plays only while its tab is open and the folder
          is on screen. */
-      const scenes = panels.flatMap((panel, index) => {
+      const scenes: { index: number; scene: Scene }[] = [];
+      const makeScene = (panel: HTMLElement) => {
+        const index = panels.indexOf(panel);
+        if (scenes.some((made) => made.index === index)) return;
         /* A canvas, or for the agents a plain box. */
         const element = panel.querySelector<HTMLCanvasElement>(".workflow-main_scene");
         const make = element ? SCENES[element.dataset.scene ?? ""] : undefined;
-        return element && make ? [{ index, scene: make(element) }] : [];
-      });
+        if (element && make) scenes.push({ index, scene: make(element) });
+      };
       let onScreen = false;
       /* Phones: the stages open one under another, and the open one can be
          closed again, leaving none open. */
@@ -211,7 +217,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
          picture opens out from a slightly smaller frame, the scene inside
          settling from a little larger. */
       const reveal = (index: number) => {
-        const lines = splits[index].flatMap((split) => split.lines);
+        const lines = linesOf(index);
         const model = models[index];
         const inner = model?.firstElementChild ?? null;
         const tl = gsap.timeline();
@@ -265,6 +271,7 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
         });
         panels[index].classList.add("is-active");
         panels[index].inert = false;
+        makeScene(panels[index]);
         sync();
         if (!reduce.matches) playing = reveal(index);
       };
@@ -300,11 +307,23 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       /* The first time the folder comes into view, the open panel reveals
          the same way. */
       let revealed = reduce.matches;
-      if (!revealed) gsap.set(splits[current].flatMap((split) => split.lines), { autoAlpha: 0 });
+      /* Made ready shortly before the section comes into view, not as the
+         page loads: the open panel's text, out of sight until it reveals,
+         and its scene; the other panels' as they are opened. */
+      let made = false;
+      const make = () => {
+        if (made) return;
+        made = true;
+        if (!revealed) gsap.set(linesOf(current), { autoAlpha: 0 });
+        makeScene(panels[current]);
+        sync();
+      };
+      const stopNear = whenNear([folder], make);
       const watch = new IntersectionObserver(
         (entries) => {
           const entry = entries[entries.length - 1];
           onScreen = entry.isIntersecting;
+          if (onScreen) make();
           sync();
           if (onScreen && !revealed && entry.intersectionRatio > 0.25) {
             revealed = true;
@@ -328,10 +347,11 @@ const total = stages.reduce((sum, stage) => sum + stage.tab.length, 0) || 1;
       stops.push(() => {
         burning.disconnect();
         particles?.stop();
+        stopNear();
         watch.disconnect();
         playing?.kill();
         scenes.forEach(({ scene }) => scene.stop());
-        splits.flat().forEach((split) => split.revert());
+        splits.flat().forEach((split) => split?.revert());
       });
     });
 

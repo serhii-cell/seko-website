@@ -13,7 +13,9 @@ const { title, backHref = "/" } = Astro.props;
 
 {/* Fixed along the top of the screen, hidden until the dashed rule under
     the case's title has scrolled past it; then it slides down: the way
-    back, the project's name and the call. Same as a service sheet's bar. */}
+    back, the project's name and the call. Same as a service sheet's bar.
+    On phones it is there from the start, over the title, and stands in for
+    the title's close button. */}
 <div class="case-bar dashed dashed-bottom theme-light" data-case-bar inert>
   <div class="case-bar_inner">
     <a class="case-bar_back" href={backHref}>
@@ -49,7 +51,10 @@ const { title, backHref = "/" } = Astro.props;
     const rule = document.querySelector<HTMLElement>("[data-case-bar-after]");
     if (!bar) return;
 
-    /* Shown once the rule is above the top of the screen. */
+    /* Shown once the rule is above the top of the screen; on phones,
+       always. */
+    const phone = window.matchMedia("(width < 48rem)");
+    let past = false;
     let shown = false;
     const show = (on: boolean) => {
       if (on === shown) return;
@@ -57,10 +62,14 @@ const { title, backHref = "/" } = Astro.props;
       bar.classList.toggle("is-shown", on);
       bar.inert = !on;
     };
+    const update = () => show(past || phone.matches);
+    update();
+    phone.addEventListener("change", update);
     const observer = rule
-      ? new IntersectionObserver(([entry]) =>
-          show(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
-        )
+      ? new IntersectionObserver(([entry]) => {
+          past = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
+          update();
+        })
       : null;
     if (rule) observer?.observe(rule);
 
@@ -80,6 +89,7 @@ const { title, backHref = "/" } = Astro.props;
 
     return () => {
       observer?.disconnect();
+      phone.removeEventListener("change", update);
       clearTimeout(timer);
       show(false);
     };
@@ -124,6 +134,14 @@ const { title, backHref = "/" } = Astro.props;
       @media (width < 64rem) {
         --_bar: 4rem;
       }
+
+      /* Phones: in place from the first moment, no sliding in. */
+      @media (width < 48rem) {
+        opacity: 1;
+        translate: 0 0;
+        visibility: visible;
+        transition: none;
+      }
     }
 
     /* Lined up with the case's rails: Back's chevron just inside the left
@@ -138,8 +156,10 @@ const { title, backHref = "/" } = Astro.props;
       width: min(100% - var(--site-margin) * 2, var(--max-width-frame));
       margin-inline: auto;
 
+      /* Phones: in from the rails as the title and text under it are. */
       @media (width < 48rem) {
         width: calc(100% - var(--site-margin) * 2);
+        padding-inline: var(--site-gutter);
       }
     }
 
@@ -150,6 +170,10 @@ const { title, backHref = "/" } = Astro.props;
       gap: 0.25rem;
       height: 2.5rem;
       margin-inline-start: -0.5rem;
+      /* Phones: the chevron itself, not its 20px box, on the title's line. */
+      @media (width < 48rem) {
+        margin-inline-start: -0.875rem;
+      }
       padding: 0 1rem 0 0.5rem;
       border-radius: 0.5rem;
       color: var(--dark-750);

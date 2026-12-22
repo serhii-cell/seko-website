@@ -24,13 +24,17 @@ export const isLineText = (element: Element) =>
   !element.closest('[data-lines="off"]');
 
 export type Lines = {
+  /** Splits the text and hides it, ready to come in; `play` does so itself
+   *  if it hasn't been. */
+  prepare: () => void;
   /** Brings the lines in, after `delay` seconds; on Osmo's ease if asked. */
   play: (delay?: number, osmo?: boolean) => void;
   /** Puts the text back as it was. */
   revert: () => void;
 };
 
-export function createLines(element: HTMLElement): Lines {
+/** `later` leaves the text as it is until it is prepared or played. */
+export function createLines(element: HTMLElement, later = false): Lines {
   let lines: HTMLElement[] = [];
   let state: "waiting" | "playing" | "done" = "waiting";
   let tween: gsap.core.Timeline | undefined;
@@ -43,7 +47,7 @@ export function createLines(element: HTMLElement): Lines {
         delay,
         onComplete: () => {
           state = "done";
-          split.revert();
+          split?.revert();
         },
       })
       /* Quick off the mark and smooth to rest; on the GPU the whole way
@@ -71,26 +75,33 @@ export function createLines(element: HTMLElement): Lines {
 
   /* Re-split when fonts load or the width changes, so the lines are always
      the real ones. */
-  const split = SplitText.create(element, {
-    type: "lines",
-    mask: "lines",
-    aria: "none",
-    linesClass: "scroll-reveal_line",
-    autoSplit: true,
-    onSplit(self) {
-      if (state === "done") return;
-      lines = self.lines as HTMLElement[];
-      gsap.set(lines, { yPercent: 110, opacity: 0 });
-      if (state === "playing") {
-        const time = tween?.totalTime() ?? 0;
-        return rise(0).totalTime(time);
-      }
-    },
-  });
+  let split: SplitText | undefined;
+  const prepare = () => {
+    if (split || state !== "waiting") return;
+    split = SplitText.create(element, {
+      type: "lines",
+      mask: "lines",
+      aria: "none",
+      linesClass: "scroll-reveal_line",
+      autoSplit: true,
+      onSplit(self) {
+        if (state === "done") return;
+        lines = self.lines as HTMLElement[];
+        gsap.set(lines, { yPercent: 110, opacity: 0 });
+        if (state === "playing") {
+          const time = tween?.totalTime() ?? 0;
+          return rise(0).totalTime(time);
+        }
+      },
+    });
+  };
+  if (!later) prepare();
 
   return {
+    prepare,
     play(delay = 0, osmo = false) {
       if (state !== "waiting") return;
+      prepare();
       state = "playing";
       eased = osmo;
       rise(delay);
@@ -98,7 +109,7 @@ export function createLines(element: HTMLElement): Lines {
     revert() {
       tween?.kill();
       state = "done";
-      split.revert();
+      split?.revert();
     },
   };
 }
