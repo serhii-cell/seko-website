@@ -181,6 +181,10 @@ take no `render` prop; the layout decides where they appear.
   is no white to see them by, its cells burn green as they go. The page's
   first screen comes in from `OVERLAP` of the way on. A new tab opened from
   the site shows the page at once.
+- A case study ends on the next one (`CaseNext`), in place of a footer. Its
+  picture rises to fill the screen and holds there (sticky) for one more
+  screen of scrolling (`--_run`), which counts from 0 to 100%, back down too.
+  At 100% it follows its link, so Barba makes the change as for any other.
 - `BaseLayout` wraps the nav, `<main>` and the footer in Barba's wrapper and
   container, both `display: contents`, so the layout is as if they weren't
   there; they become boxes only during a change. The container's namespace is

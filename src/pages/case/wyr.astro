@@ -8,7 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
-import CaseMore from "@/components/Case/CaseMore.astro";
+import CaseNext from "@/components/Case/CaseNext.astro";
 import logo from "@/assets/case/wyr/logo.svg?raw";
 import hero1 from "@/assets/case/wyr/hero-1.webp";
 import hero2 from "@/assets/case/wyr/hero-2.webp";
@@ -39,6 +39,7 @@ const WIDE: [number, number] = [1442, 753];
 <Layout
   theme="light"
   nav={false}
+  footer={false}
   reveal
   title={`${TITLE} case study`}
   description="How Seko turned WYR’s early fintech concept into a structured mobile MVP: core financial journeys, the product logic that connects them and a reusable foundation for development."
@@ -220,5 +221,5 @@ const WIDE: [number, number] = [1442, 753];
     quote="Seko helped us take the initial direction for WYR and turn it into a complete product. They brought structure to a complex set of financial features, helped define how the core journeys should work, and created a system our team could confidently take into development. By the end of the project, we had much more than a visual concept — we had a clear product foundation."
   />
 
-  <CaseMore current="wyr" />
+  <CaseNext current="wyr" />
 </Layout>

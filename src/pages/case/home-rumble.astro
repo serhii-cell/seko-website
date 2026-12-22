@@ -8,7 +8,7 @@ import CaseJourney from "@/components/Case/CaseJourney.astro";
 import CaseStory from "@/components/Case/CaseStory.astro";
 import CaseCta from "@/components/Case/CaseCta.astro";
 import CaseOutcome from "@/components/Case/CaseOutcome.astro";
-import CaseMore from "@/components/Case/CaseMore.astro";
+import CaseNext from "@/components/Case/CaseNext.astro";
 import logo from "@/assets/case/home-rumble/logo.svg?raw";
 import hero1 from "@/assets/case/home-rumble/hero-1.webp";
 import hero2 from "@/assets/case/home-rumble/hero-2.webp";
@@ -35,6 +35,7 @@ const BOX: [number, number] = [860, 500];
 <Layout
   theme="light"
   nav={false}
+  footer={false}
   reveal
   title={`${TITLE} case study`}
   description="How Seko turned Home Rumble’s idea, comparing homes two at a time, into a complete product model: preference onboarding, matching, filters, comparison rounds and a shortlist built from decisions."
@@ -269,5 +270,5 @@ const BOX: [number, number] = [860, 500];
     quote="Seko helped us take something that existed mostly as an idea and turn it into a product our team could actually build. They did more than design screens — they challenged the logic, simplified complex decisions, and helped us define how Home Rumble should work from the user’s point of view. By the end, we had a much clearer product, a stronger user flow, and a design direction we felt confident taking into development."
   />
 
-  <CaseMore current="home-rumble" />
+  <CaseNext current="home-rumble" />
 </Layout>
