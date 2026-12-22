@@ -525,7 +525,7 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
         const opener = order[0];
         const openerLines = [
           ...opener.querySelectorAll<HTMLElement>(".services-main_body :is(.heading, p.text)"),
-        ].map(createLines);
+        ].map((element) => createLines(element));
         const openerTags = [...opener.querySelectorAll<HTMLElement>(".services-main_outcome")];
         gsap.set(openerTags, { y: "0.75rem", autoAlpha: 0 });
         const arrival = ScrollTrigger.create({
