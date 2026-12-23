@@ -158,11 +158,12 @@ const at = (x: number, y: number) =>
               </div>
             </div>
             {/* Phones: the same timeline as a plain list, each period's
-                time over its issue, coming in row by row as the rest of the
-                site's content does. */}
+                time over its issue beside its number, coming in row by row as
+                the rest of the site's content does. */}
             <ol class="observations-main_steps" data-reveal-together>
               {issues.map((issue, index) => (
                 <li class="observations-main_step">
+                  <span class="observations-main_step-number" aria-hidden="true" data-fade>{index + 1}</span>
                   <span class="observations-main_step-time" data-lines>{ticks[index].text}</span>
                   <span class="observations-main_tag observations-main_step-tag" data-fade>
                     <span class="observations-main_tag_text">{issue.text}</span>
@@ -467,7 +468,7 @@ const at = (x: number, y: number) =>
     /* ---------- Phones: the standing timeline ---------- */
 
     /* 24px between periods, the issue 8px under its time (Figma, 360
-       wide). */
+       wide), the number's square to the left of both. */
     .observations-main_steps {
       display: none;
       flex-direction: column;
@@ -481,25 +482,44 @@ const at = (x: number, y: number) =>
     }
 
     .observations-main_step {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.5rem;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      justify-items: start;
+      gap: 0.5rem 0.75rem;
+    }
+
+    /* As tall as the time and the issue together: 12 + 8 + 24. The
+       colours of the service cards' expand button. */
+    .observations-main_step-number {
+      grid-row: span 2;
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: var(--radius-card);
+      background-color: color-mix(in srgb, var(--brand-500) 20%, transparent);
+      color: var(--brand-500);
+      font-family: var(--mono-family);
+      font-size: 1.125rem;
+      line-height: 1;
     }
 
     .observations-main_step-time {
       font-family: var(--mono-family);
       font-size: 0.75rem;
-      line-height: 1.5;
+      /* No spare line height, so its capitals start level with the top of
+         the number's square. */
+      line-height: 1;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      /* Lighter than the issue under it (75%), so the issue leads: #707070
-         on white, 4.95:1, past WCAG AA's 4.5:1 for small text. */
-      color: color-mix(in srgb, var(--text) 58%, var(--background));
+      /* Lighter than the issue under it, so the issue leads: #767676 on
+         white, 4.54:1, the lightest grey that passes WCAG AA's 4.5:1 for
+         small text. */
+      color: color-mix(in srgb, var(--text) 55.5%, var(--background));
     }
 
     /* The issue: the chart's tag, set down in the flow (12px, 5px by 7px
-       inside, as drawn). */
+       inside, as drawn), its text in the headings' black. */
     .observations-main_steps .observations-main_step-tag {
       position: static;
       translate: none;
@@ -507,7 +527,7 @@ const at = (x: number, y: number) =>
       background-color: color-mix(in srgb, var(--text) 5%, var(--background));
       border: var(--border-width) solid
         color-mix(in srgb, var(--text) 13%, var(--background));
-      color: color-mix(in srgb, var(--text) 75%, transparent);
+      color: var(--dark-900);
       font-family: var(--mono-family);
       font-size: 0.75rem;
       letter-spacing: 0.02em;

@@ -23,7 +23,9 @@
  *   end.
  * - The body bobs with each beat; the head is held steadier, as a bird's is.
  *
- * `pigeonScene(canvas, view?)` returns `play`, `pause` and `stop`. With
+ * `pigeonScene(canvas, view?, right?)` returns `play`, `pause` and `stop`.
+ * While `right` (a media query) matches, the bird faces right instead: the
+ * same drawing, its glyphs placed from the other edge. With
  * reduced motion it draws one still frame, wings raised. The bird is sized
  * and centred to fill the canvas over a whole beat.
  */
@@ -584,7 +586,11 @@ export function birdGlyphs(
   return meshGlyphs(mesh, R, place.scale, place.cx, place.cy, look, paintAt(clock), surface, SHADE);
 }
 
-export function pigeonScene(canvas: HTMLCanvasElement, view: { yaw: number; tilt: number } = VIEW) {
+export function pigeonScene(
+  canvas: HTMLCanvasElement,
+  view: { yaw: number; tilt: number } = VIEW,
+  right?: Pick<MediaQueryList, "matches">,
+) {
   const context = canvas.getContext("2d");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const style = getComputedStyle(document.documentElement);
@@ -615,9 +621,10 @@ export function pigeonScene(canvas: HTMLCanvasElement, view: { yaw: number; tilt
     const glyphs = birdGlyphs(clock, view, place, look);
     context.font = font;
     context.textBaseline = "top";
+    const turned = right?.matches ?? false;
     for (const glyph of glyphs) {
       context.fillStyle = `rgb(${glyph.col[0] | 0},${glyph.col[1] | 0},${glyph.col[2] | 0})`;
-      context.fillText(glyph.c, glyph.x, glyph.y);
+      context.fillText(glyph.c, turned ? width - glyph.x - cw : glyph.x, glyph.y);
     }
   };
 
