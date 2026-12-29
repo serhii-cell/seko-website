@@ -718,6 +718,14 @@ const { render = true, label, heading, stats = [], services = [] } = Astro.props
 
 <style is:global>
   @layer components {
+    /* Phones: the hatching reaches 2rem past the working area, further than
+       the 16px beside it, which would let the page slide sideways. */
+    @media (width < 48rem) {
+      .services-main_wrap {
+        overflow-x: clip;
+      }
+    }
+
     .services-main_container {
       align-items: center;
       /* Closer together on short screens while held (set from the script). */

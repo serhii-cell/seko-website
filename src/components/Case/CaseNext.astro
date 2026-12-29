@@ -472,14 +472,15 @@ const drums = ["01", "01234567890", "01234567890"];
       text-align: center;
     }
 
-    /* The loader's bar: a row of slashes along the bottom. */
+    /* The loader's bar: a row of slashes along the bottom. Centred by its
+       margins, not a translate, which GSAP takes over and then clears. */
     .case-next_bar {
       position: absolute;
-      left: 50%;
+      inset-inline: 0;
       bottom: calc(var(--_row) + env(safe-area-inset-bottom, 0px));
       width: min(32rem, 100% - 2 * var(--_x));
       height: 2rem;
-      translate: -50% 50%;
+      margin-inline: auto;
       overflow: visible;
 
       & line {
