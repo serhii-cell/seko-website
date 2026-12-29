@@ -7,7 +7,7 @@ interface Props {
   heading?: string;
   /** What the project came to. */
   text: string;
-  /** The client's words; placeholder text until there is one. */
+  /** The client's words. Leave out until there are some: the block goes too. */
   quote?: string;
   /** The small tag over the client's words. */
   quoteLabel?: string;
@@ -16,27 +16,29 @@ interface Props {
 const {
   heading = "Outcome",
   text,
-  /* Placeholder text, about as long as a real quote, until there is one. */
-  quote = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+  quote,
   quoteLabel = "Client feedback",
 } = Astro.props;
 ---
 
 {/* What came of it and what the client says, side by side on white: the
     heading with the summary under it on the left, the client's words under
-    a small tag on the right. */}
+    a small tag on the right. Without the client's words, the summary takes
+    their place on the right. */}
 <CaseSection theme="light" class="case-outcome">
   <div class="case-outcome_row case-inner">
     <div class="case-outcome_lead">
       <Heading tag="h2" class="case-outcome_heading">{heading}</Heading>
       <Paragraph variant="main" class="case-outcome_text color-faded">{text}</Paragraph>
     </div>
-    <figure class="case-outcome_feedback">
-      <figcaption class="case-outcome_tag">{quoteLabel}</figcaption>
-      <blockquote class="case-outcome_quote">
-        <Paragraph variant="h5" data-lines>{quote}</Paragraph>
-      </blockquote>
-    </figure>
+    {quote && (
+      <figure class="case-outcome_feedback">
+        <figcaption class="case-outcome_tag">{quoteLabel}</figcaption>
+        <blockquote class="case-outcome_quote">
+          <Paragraph variant="h5" data-lines>{quote}</Paragraph>
+        </blockquote>
+      </figure>
+    )}
   </div>
 </CaseSection>
 
@@ -67,6 +69,12 @@ const {
       /* Tablets: 24px from the heading to its text. */
       @media (48rem <= width < 64rem) {
         gap: 1.5rem;
+      }
+      /* No client's words: the heading and the summary take a column each. */
+      &:only-child {
+        @media (width >= 64rem) {
+          display: contents;
+        }
       }
     }
 
