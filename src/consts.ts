@@ -3,7 +3,7 @@ export const SITE_NAME = "Seko";
 /** Fallback meta description for pages that don't set their own. */
 export const SITE_DESCRIPTION = "The official website of Seko.";
 /** Canonical origin. Resolves canonical URLs, social images, and the sitemap. */
-export const SITE_URL = "https://seko-website-seven.vercel.app";
+export const SITE_URL = "https://seko.design";
 /** BCP 47 locale tag used to format dates and numbers. */
 export const SITE_LOCALE = "en-US";
 /**
