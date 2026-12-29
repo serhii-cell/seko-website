@@ -24,9 +24,10 @@ const team: { role: string; name: string; photo?: ImageMetadata }[] = [
   { role: "Founding designer", name: "Vladyslav Skorych", photo: vladyslav },
 ];
 
+/* Only what has somewhere to go. */
 const columns: {
   heading: string;
-  links: { label: string; href?: string; modal?: string }[];
+  links: { label: string; href: string; modal?: string }[];
 }[] = [
   {
     heading: "Links",
@@ -37,15 +38,7 @@ const columns: {
   },
   {
     heading: "Company",
-    links: [{ label: "About" }, { label: "Contact us", href: "#contact", modal: "book-call" }],
-  },
-  {
-    heading: "Legal",
-    links: [{ label: "Privacy policy" }, { label: "Terms and conditions" }],
-  },
-  {
-    heading: "Socials",
-    links: [{ label: "Instagram" }, { label: "Facebook" }],
+    links: [{ label: "Contact us", href: "#contact", modal: "book-call" }],
   },
 ];
 ---
@@ -114,8 +107,8 @@ const columns: {
                       class="footer_link"
                       href={href}
                       data-modal-open={modal}
-                      target={href?.startsWith("http") ? "_blank" : undefined}
-                      rel={href?.startsWith("http") ? "noopener" : undefined}
+                      target={href.startsWith("http") ? "_blank" : undefined}
+                      rel={href.startsWith("http") ? "noopener" : undefined}
                     >
                       <FlipText>{label}</FlipText>
                     </a>

@@ -89,9 +89,8 @@ type Service = {
   cards: { title: string; text: string; art: string; glows: PartGlow[]; shine?: string[] }[];
   /** A client's words that fit this service, with who they are. */
   testimonial: { quote: string; client: string; about: string };
-  /** Its questions, each with its answer, or for now just the question
-      (the placeholder answer shows). */
-  faq: (string | { question: string; answer: string })[];
+  /** Its questions, each with its answer. */
+  faq: { question: string; answer: string }[];
 };
 
 const SERVICES: Service[] = [
@@ -415,9 +414,6 @@ const SERVICES: Service[] = [
     ],
   },
 ];
-
-const ANSWER =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.";
 ---
 
 {
@@ -560,9 +556,9 @@ const ANSWER =
           </div>
           <div class="service-modal_faq-list dashed dashed-bottom">
             <Accordion>
-              {service.faq.map((item) => (
-                <AccordionItem heading={typeof item === "string" ? item : item.question} headingTag="h4">
-                  <Paragraph variant="main">{typeof item === "string" ? ANSWER : item.answer}</Paragraph>
+              {service.faq.map(({ question, answer }) => (
+                <AccordionItem heading={question} headingTag="h4">
+                  <Paragraph variant="main">{answer}</Paragraph>
                 </AccordionItem>
               ))}
             </Accordion>
