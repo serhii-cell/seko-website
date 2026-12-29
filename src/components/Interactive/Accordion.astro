@@ -146,7 +146,9 @@ const items = openFirst
 
 <style is:global>
   @layer components {
-    .accordion_wrap {
+    /* In :where(), so a section's own width for its list always wins,
+       whichever order the build puts the two in. */
+    :where(.accordion_wrap) {
       width: 100%;
     }
   }
